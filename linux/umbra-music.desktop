@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Umbra
+GenericName=Music Player
+Comment=Native YouTube Music client
+Exec=umbra-music %u
+Icon=umbra-music
+Terminal=false
+Categories=AudioVideo;Audio;Player;
+Keywords=youtube;yt;music;player;umbra-music;
+StartupWMClass=umbra-music
+MimeType=x-scheme-handler/umbra-music;x-scheme-handler/umbramusic;
