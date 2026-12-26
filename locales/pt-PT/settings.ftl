@@ -552,9 +552,6 @@ settings-update-rate-limited = { $minutes ->
    *[other] O GitHub está a limitar as verificações de atualização da sua rede. Tente outra vez em { $minutes } minutos.
 }
 settings-version = Versão { $version }.
-settings-automatic-updates-desc-packaged = Verificar novas versões e avisar quando uma sair.
-settings-automatic-updates-desc = Transferir novas versões em segundo plano e instalá-las ao fechar a aplicação.
-settings-automatic-updates = Atualizações automáticas
 settings-update-channel = Canal de atualização
 settings-nightly = Nightly
 settings-stable = Estável

@@ -5037,12 +5037,9 @@ fn settings_connections(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Updates.
 fn settings_updates(app: &mut App, ui: &mut Ui) {
-    if !crate::update::ENABLED {
-        return;
-    }
     let state = app.updater.as_ref().map(|u| u.state());
     let installed = super::updatable();
-    let (mut check, mut restart, mut channel) = (false, false, None);
+    let (mut check, mut restart, mut fetch, mut channel) = (false, false, false, None);
     settings_section(ui, tr!("settings-updates"), None, None, |ui| {
         use crate::update::State;
         let status = if !installed {
@@ -5053,6 +5050,7 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
                 Some(State::UpToDate) => tr!("settings-up-to-date", version = crate::update::current_version()),
                 Some(State::Downloading { version, percent }) => tr!("settings-update-downloading", version = version.as_str(), percent = *percent),
                 Some(State::Ready { version, .. }) => tr!("settings-update-ready", version = version.as_str()),
+                Some(State::Available { version, .. }) if !crate::update::packaged() => tr!("settings-update-out", version = version.as_str()),
                 Some(State::Available { version, .. }) => tr!("settings-update-available", version = version.as_str(), step = crate::update::package_step()),
                 Some(State::RateLimited { until }) => {
                     let secs = until.saturating_duration_since(std::time::Instant::now()).as_secs();
@@ -5062,17 +5060,26 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
                 _ => tr!("settings-version", version = crate::update::current_version()),
             }
         };
-        let auto_desc = if crate::update::packaged() {
-            tr!("settings-automatic-updates-desc-packaged")
-        } else {
-            tr!("settings-automatic-updates-desc")
-        };
-        setting_row(ui, tr!("settings-automatic-updates"), Some(auto_desc), |ui| {
-            ui.add_enabled_ui(installed, |ui| toggle(ui, &mut app.auto_update, tr!("settings-automatic-updates")));
+        // A package can only say that there's a new one.
+        let choices: &[super::Updates] = if crate::update::packaged() { &[super::Updates::Ask, super::Updates::Off] } else { &super::Updates::ALL };
+        let title = tr!("settings-updates-new-version");
+        setting_row(ui, title, Some(tr!("settings-updates-new-version-desc")), |ui| {
+            ui.add_enabled_ui(installed, |ui| {
+                let btn = dropdown_button(ui, app.updates.label(), 210.0, title);
+                widgets::menu_popup(&btn).show(|ui| {
+                    widgets::menu_body(ui, 210.0);
+                    for &u in choices {
+                        if option_row(ui, u.label(), u == app.updates).clicked() {
+                            app.updates = u;
+                            ui.close();
+                        }
+                    }
+                });
+            });
         });
         divider(ui);
         // A Flatpak gets whichever version Flatpak gives it: there's no channel to pick.
-        if !crate::update::flatpak() {
+        if crate::update::NIGHTLIES && !crate::update::flatpak() {
             let desc = tr!("extra-channel-release-desc");
             setting_row(ui, tr!("settings-update-channel"), Some(desc), |ui| {
                 ui.add_enabled_ui(installed, |ui| {
@@ -5096,6 +5103,7 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
             }
             match &state {
                 Some(State::Ready { .. }) => restart = pill(ui, tr!("settings-restart-to-update"), Some(icon::SPARKLES), true).clicked(),
+                Some(State::Available { .. }) if !crate::update::packaged() => fetch = pill(ui, tr!("settings-update-now"), Some(icon::SPARKLES), true).clicked(),
                 // A Flatpak has nothing to download: Flatpak updates it.
                 Some(State::Available { url, .. }) if !crate::update::flatpak() => {
                     if pill(ui, tr!("settings-download"), Some(icon::SPARKLES), true).clicked() {
@@ -5148,8 +5156,8 @@ fn settings_updates(app: &mut App, ui: &mut Ui) {
     if let Some(nightly) = channel {
         app.set_update_nightly(nightly);
     }
-    if check && let Some(u) = &app.updater {
-        u.check();
+    if (check || fetch) && let Some(u) = &app.updater {
+        u.check(fetch || app.updates == super::Updates::Auto);
     }
     if restart {
         app.restart_to_update(ui.ctx());

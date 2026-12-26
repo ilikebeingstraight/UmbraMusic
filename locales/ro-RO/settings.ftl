@@ -660,9 +660,6 @@ settings-update-rate-limited = { RO_PLURAL($minutes) ->
    *[other] GitHub limitează verificările de actualizări din rețeaua ta. Încearcă din nou peste { $minutes } de minute.
 }
 settings-version = Versiunea { $version }.
-settings-automatic-updates-desc-packaged = Caută versiuni noi și anunță-mă când apare una.
-settings-automatic-updates-desc = Descarcă versiunile noi în fundal și instalează-le la închiderea aplicației.
-settings-automatic-updates = Actualizări automate
 settings-update-channel = Canal de actualizare
 settings-nightly = Nightly
 settings-stable = Stabil

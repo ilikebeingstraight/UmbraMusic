@@ -12,6 +12,10 @@ use std::path::Path;
 
 const SERVICE: &str = "umbra-music";
 
+/// Every sign-in and secret the app saves, for taking them all off with it.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub const NAMES: [&str; 6] = ["google session", "spotify sp_dc", "lastfm", "listenbrainz", "proxy", "sources"];
+
 /// The credential names for `name`, scoped to the data folder when it isn't the
 /// default one (`YTM_DATA_DIR` dev profiles, tests), so those never share or touch
 /// the real sign-ins.

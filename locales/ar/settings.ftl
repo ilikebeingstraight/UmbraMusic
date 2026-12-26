@@ -583,9 +583,6 @@ settings-update-rate-limited = { $minutes ->
    *[other] يحد GitHub من التحقق من التحديثات على شبكتك. أعد المحاولة بعد { $minutes } دقيقة.
 }
 settings-version = الإصدار { $version }.
-settings-automatic-updates-desc-packaged = التحقق من وجود إصدارات جديدة وإعلامك عند توفر أحدها.
-settings-automatic-updates-desc = تنزيل الإصدارات الجديدة في الخلفية وتثبيتها عند إغلاق التطبيق.
-settings-automatic-updates = التحديثات التلقائية
 settings-update-channel = قناة التحديثات
 settings-nightly = تجريبية (Nightly)
 settings-stable = مستقرة (Stable)

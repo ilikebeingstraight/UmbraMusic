@@ -16,7 +16,7 @@ pub struct Variant {
     /// An ICO with entries from 16 to 256 px. Those up to 48 px are plain bitmaps with a mask
     /// and the larger ones PNGs: on some PCs the taskbar showed the small sizes with black
     /// patches, and a plain bitmap is the form every reader of icons handles.
-    ico: &'static [u8],
+    pub ico: &'static [u8],
     /// A 128 px square of it filled to the edges, for a badge cut to a circle (Discord's
     /// card): Discord loads the same file from [`Variant::badge_url`].
     pub badge: &'static [u8],
@@ -306,6 +306,9 @@ fn icon_file(v: &Variant, exe: &Path, data_dir: &Path) -> anyhow::Result<PathBuf
 }
 
 #[cfg(windows)]
+pub use shortcuts::known_folder;
+
+#[cfg(windows)]
 mod shortcuts {
     use std::path::{Path, PathBuf};
 
@@ -589,7 +592,7 @@ mod shortcuts {
         }
     }
 
-    fn known_folder(id: &GUID) -> Option<PathBuf> {
+    pub fn known_folder(id: &GUID) -> Option<PathBuf> {
         // SAFETY: the returned string is copied, then freed with CoTaskMemFree.
         unsafe {
             let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
@@ -1413,13 +1416,6 @@ mod tests {
                 assert_eq!(img.dimensions(), (size, size), "{}", v.id);
             }
         }
-    }
-
-    #[test]
-    fn the_installer_knows_every_icon() {
-        let ids: Vec<_> = ALL.iter().filter(|v| v.id != CLASSIC).map(|v| v.id).collect();
-        let list = format!("IconVariants = ',{},';", ids.join(","));
-        assert!(include_str!("../installer/umbra-music.iss").contains(&list), "installer/umbra-music.iss should have {list}");
     }
 
     #[test]

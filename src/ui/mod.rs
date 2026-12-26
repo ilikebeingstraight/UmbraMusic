@@ -46,6 +46,8 @@ mod resume;
 mod row_drag;
 mod saved;
 mod settings_file;
+#[cfg(windows)]
+pub mod setup;
 mod seek_wheel;
 mod shell;
 mod shuffle;
@@ -174,6 +176,42 @@ pub(super) const START_PAGES: [(&str, Page); 11] = [
     ("uploads", Page::Library(LibTab::Uploads)),
     ("downloads", Page::Library(LibTab::Downloads)),
 ];
+
+/// What a new version on GitHub does.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Updates {
+    /// Says so, and does nothing until told to.
+    #[default]
+    Ask,
+    /// Downloads by itself and goes in as the app closes.
+    Auto,
+    /// Never looks.
+    Off,
+}
+
+impl Updates {
+    pub(super) const ALL: [Self; 3] = [Self::Ask, Self::Auto, Self::Off];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Ask => "ask",
+            Self::Auto => "auto",
+            Self::Off => "off",
+        }
+    }
+
+    fn from_key(key: &str) -> Self {
+        Self::ALL.into_iter().find(|u| u.key() == key).unwrap_or_default()
+    }
+
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::Ask => crate::tr!("settings-updates-ask"),
+            Self::Auto => crate::tr!("settings-updates-auto"),
+            Self::Off => crate::tr!("settings-updates-off"),
+        }
+    }
+}
 
 /// Whose feed Home shows.
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
@@ -1156,7 +1194,7 @@ pub struct App {
     reveal: reveal::Reveal,
     /// The cache Settings › Storage measures and clears.
     storage: crate::cache::Storage,
-    auto_update: bool,
+    updates: Updates,
     /// Updates from the nightly channel rather than stable.
     update_nightly: bool,
     /// When the last automatic update check ran (app time, s).
@@ -1629,7 +1667,7 @@ impl App {
             updater: None,
             reveal: reveal::Reveal::new(get(reveal::SEEN_KEY).is_some()),
             storage: Default::default(),
-            auto_update: get("auto_update").is_none_or(|v| v == "1"),
+            updates: Updates::from_key(&get("updates").unwrap_or_default()),
             update_nightly: crate::update::launch_nightly(
                 get("update_channel").as_deref(),
                 get("last_version").as_deref(),
@@ -1680,7 +1718,7 @@ impl App {
             whats_new: {
                 let current = crate::update::current_version();
                 let last = get("last_version");
-                (std::env::var_os("YTM_WHATS_NEW").is_some() || crate::update::ENABLED && last.is_some_and(|v| crate::update::newer(&current, &v))).then_some(current)
+                (std::env::var_os("YTM_WHATS_NEW").is_some() || last.is_some_and(|v| crate::update::newer(&current, &v))).then_some(current)
             },
             restart_for_update: false,
             proxy_saved: crate::proxy::active().clone(),
@@ -3356,7 +3394,7 @@ impl eframe::App for App {
         // user asked to restart).
         let update_ready = self.updater.as_ref().is_some_and(|u| matches!(u.state(), crate::update::State::Ready { .. }));
         if let Some(u) = &self.updater
-            && (self.restart_for_update || self.auto_update || (self.restart_app && update_ready))
+            && (self.restart_for_update || self.updates != Updates::Off || (self.restart_app && update_ready))
         {
             u.install(self.restart_for_update || self.restart_app);
         }
@@ -3472,7 +3510,7 @@ impl App {
         storage.set_string("pinned_b", pb.map(|d| d.key()).unwrap_or_default());
         storage.set_string("pinned_b_name", pb_name.unwrap_or_default());
         storage.set_string("language", self.language.clone().unwrap_or_default());
-        storage.set_string("auto_update", b(self.auto_update));
+        storage.set_string("updates", self.updates.key().to_owned());
         storage.set_string(reveal::SEEN_KEY, "1".to_owned());
         storage.set_string("update_channel", if self.update_nightly { "nightly" } else { "stable" }.to_owned());
         // eframe has just saved the window's geometry. Minimized or in the tray that's
@@ -3966,7 +4004,7 @@ mod art_handover_tests {
 /// It can't change while running, and the check touches the disk, so it runs once.
 fn updatable() -> bool {
     static UPDATABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *UPDATABLE.get_or_init(|| crate::update::ENABLED && (crate::update::installed() || crate::update::portable_dir().is_some() || crate::update::packaged()))
+    *UPDATABLE.get_or_init(|| crate::update::installed() || crate::update::portable_dir().is_some() || crate::update::packaged())
 }
 
 pub fn fmt_time(secs: u32) -> String {

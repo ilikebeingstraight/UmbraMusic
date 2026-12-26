@@ -387,9 +387,6 @@ impl App {
     /// Automatic update checks: shortly after launch, then every six hours.
     pub(super) fn tick_updates(&mut self, ctx: &egui::Context, now: f64) {
         use crate::update::{State, Updater};
-        if !crate::update::ENABLED {
-            return;
-        }
         if self.updater.is_none() {
             let c = ctx.clone();
             self.updater = Some(Updater::new(self.backend.data_dir(), self.update_nightly, move || c.request_repaint()));
@@ -401,10 +398,10 @@ impl App {
             _ => self.update_checked.map_or(8.0, |t| t + 6.0 * 3600.0),
         };
         let due = now >= next && !matches!(u.state(), State::Ready { .. });
-        let enabled = self.auto_update && updatable() && dev_var("YTM_BACKGROUND").is_none_or(|_| dev_var("YTM_UPDATE_FORCE").is_some() || dev_var("YTM_UPDATE_FEED").is_some());
+        let enabled = self.updates != super::Updates::Off && updatable() && dev_var("YTM_BACKGROUND").is_none_or(|_| dev_var("YTM_UPDATE_FORCE").is_some() || dev_var("YTM_UPDATE_FEED").is_some());
         if enabled && due {
             self.update_checked = Some(now);
-            u.check();
+            u.check(self.updates == super::Updates::Auto);
         } else if enabled && !matches!(u.state(), State::Ready { .. }) {
             // An idle app doesn't repaint on its own: wake up when the next check is due.
             ctx.request_repaint_after(Duration::from_secs_f64((next - now).max(0.5) + 0.1));
@@ -414,7 +411,7 @@ impl App {
                 self.update_announced = true;
                 self.notes_dialog = Some(notes::NotesDialog { version, ready: true });
             }
-            // A packaged copy (.deb, .rpm, Arch, Flatpak): once per version, not every launch (the sidebar keeps saying so).
+            // Asked once per version, not at every launch: the sidebar keeps saying so.
             State::Available { version, .. } if !self.update_announced && self.update_seen.as_ref() != Some(&version) => {
                 self.update_announced = true;
                 self.update_seen = Some(version.clone());
@@ -434,8 +431,8 @@ impl App {
         log::info!("update channel: {}", if nightly { "nightly" } else { "stable" });
         if let Some(u) = &self.updater {
             u.set_nightly(nightly);
-            if self.auto_update && updatable() {
-                u.check();
+            if self.updates != super::Updates::Off && updatable() {
+                u.check(self.updates == super::Updates::Auto);
             }
         }
     }

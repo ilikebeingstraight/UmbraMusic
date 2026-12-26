@@ -42,6 +42,12 @@ impl Reveal {
     }
 
     /// Draw it over the window, if it's on. `playing`: music is, which it makes way for.
+    /// Whether it still covers what's under it.
+    #[cfg_attr(not(windows), allow(dead_code))]
+    pub fn playing(&self) -> bool {
+        matches!(self.0, Stage::Waiting | Stage::Playing { .. })
+    }
+
     pub fn show(&mut self, ctx: &egui::Context, now: f64, playing: bool) {
         if matches!(self.0, Stage::Idle) {
             return;
@@ -151,7 +157,7 @@ pub fn wordmark(painter: &egui::Painter, center: egui::Pos2, width: f32) {
     let id = egui::Id::unique("umbra-wordmark");
     let ctx = painter.ctx();
     let tex = ctx.data(|d| d.get_temp::<TextureHandle>(id)).or_else(|| {
-        let img = image::load_from_memory(include_bytes!("../../assets/umbra/wordmark.png")).ok()?.into_rgba8();
+        let img = image::load_from_memory(include_bytes!("../../assets/umbra/wordmark-large.png")).ok()?.into_rgba8();
         let image = ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], &img);
         let tex = ctx.load_texture("umbra-wordmark", image, TextureOptions { mipmap_mode: Some(egui::TextureFilter::Linear), ..TextureOptions::LINEAR });
         ctx.data_mut(|d| d.insert_temp(id, tex.clone()));

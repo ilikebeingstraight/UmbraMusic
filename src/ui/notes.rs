@@ -277,11 +277,17 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
         crate::update::State::Available { version, url } if d.ready && version == d.version => Some(url),
         _ => None,
     });
-    let deb_url = available.clone().filter(|_| !crate::update::flatpak());
+    let deb_url = available.clone().filter(|_| crate::update::packaged() && !crate::update::flatpak());
+    // An optional update: yes downloads it, the dialog saying how far it is.
+    let offered = available.is_some() && !crate::update::packaged();
+    let percent = app.updater.as_ref().and_then(|u| match u.state() {
+        crate::update::State::Downloading { version, percent } if d.ready && version == d.version => Some(percent),
+        _ => None,
+    });
     // Only while that version is still the one downloaded: a later check moves the
     // state on (an Available one to Checking), and Restart would then install nothing.
     let ready = app.updater.as_ref().is_some_and(|u| matches!(u.state(), crate::update::State::Ready { version, .. } if d.ready && version == d.version));
-    let (mut close, mut restart) = (false, false);
+    let (mut close, mut restart, mut fetch) = (false, false, false);
     let accent = app.accent_color();
     let id = egui::Id::unique("release-notes");
     widgets::modal_extras(ctx, id);
@@ -293,7 +299,7 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
             ui.horizontal(|ui| {
                 widgets::icon_at(ui, ui.cursor().min + vec2(8.0, 8.0), icon::SPARKLES, 15.0, accent);
                 ui.add_space(22.0);
-                let label = if available.is_some() { crate::tr!("window-update-available") } else if ready { crate::tr!("window-update-ready") } else { crate::tr!("settings-whats-new") };
+                let label = if available.is_some() || percent.is_some() { crate::tr!("window-update-available") } else if ready { crate::tr!("window-update-ready") } else { crate::tr!("settings-whats-new") };
                 let mut j = LayoutJob::default();
                 j.append(&label.to_uppercase(), 0.0, TextFormat { font_id: theme::semibold(12.0), color: theme::text_dim(), extra_letter_spacing: 1.0, ..Default::default() });
                 ui.label(j);
@@ -301,7 +307,11 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
             ui.add_space(8.0);
             ui.label(egui::RichText::new(format!("Umbra {}", d.version)).font(theme::bold(26.0)).color(theme::text()));
             ui.add_space(6.0);
-            let sub = if available.is_some() {
+            let sub = if offered {
+                crate::tr!("window-update-optional", version = crate::update::current_version())
+            } else if let Some(percent) = percent {
+                crate::tr!("settings-update-downloading", version = d.version.as_str(), percent = percent)
+            } else if available.is_some() {
                 crate::tr!("window-notes-status", version = crate::update::current_version(), step = crate::update::package_step())
             } else if ready {
                 crate::tr!("window-installed-when-closed", version = d.version.as_str())
@@ -341,6 +351,12 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
                         close = true;
                     }
                     close |= widgets::pill(ui, crate::tr!("window-later"), None, false).clicked();
+                } else if offered {
+                    fetch = widgets::pill(ui, crate::tr!("settings-update-now"), None, true).clicked();
+                    close = widgets::pill(ui, crate::tr!("window-not-now"), None, false).clicked();
+                } else if percent.is_some() {
+                    close = widgets::pill(ui, crate::tr!("window-go-on"), None, false).clicked();
+                    widgets::loader(ui);
                 } else if available.is_some() {
                     close = widgets::pill(ui, crate::tr!("ui-close"), None, true).clicked();
                 } else if ready {
@@ -354,6 +370,11 @@ pub fn dialog(app: &mut App, ctx: &egui::Context) {
     }));
     if close || modal.should_close() {
         app.notes_dialog = None;
+    }
+    if fetch && let Some(u) = &app.updater {
+        // Said again once it's ready to go in.
+        app.update_announced = false;
+        u.check(true);
     }
     if restart {
         app.notes_dialog = None;

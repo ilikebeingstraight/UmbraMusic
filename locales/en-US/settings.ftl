@@ -673,6 +673,13 @@ settings-updates-dev-build = Updates only work in the installed or portable app 
 settings-checking-for-updates = Checking for updates…
 settings-up-to-date = You're on the latest version ({ $version }).
 settings-update-downloading = Downloading { $version }… { $percent }%
+settings-updates-new-version = New versions
+settings-updates-new-version-desc = Umbra looks on GitHub for a new version shortly after it opens, and every six hours.
+settings-updates-ask = Ask me first
+settings-updates-auto = Install by itself
+settings-updates-off = Don't look
+settings-update-now = Update now
+settings-update-out = Version { $version } is out. Update whenever you like.
 settings-update-ready = Version { $version } is ready. It installs when you close Umbra.
 settings-update-available = Version { $version } is out. { $step }
 settings-update-failed = Couldn't check for updates: { $error }
@@ -681,9 +688,6 @@ settings-update-rate-limited = { $minutes ->
    *[other] GitHub is limiting update checks from your network. Try again in { $minutes } minutes.
 }
 settings-version = Version { $version }.
-settings-automatic-updates-desc-packaged = Check for new versions and tell you when one is out.
-settings-automatic-updates-desc = Download new versions in the background and install them when you close the app.
-settings-automatic-updates = Automatic updates
 settings-update-channel = Update channel
 settings-nightly = Nightly
 settings-stable = Stable

@@ -1,9 +1,10 @@
 //! Automatic updates from GitHub releases.
 //!
-//! The installed app (Inno Setup, per-user) checks the latest release at startup and
-//! every few hours, downloads a newer installer in the background, and runs it
-//! silently when the app closes, or right away when the user picks "Restart to
-//! update". The portable build (a `portable.txt` beside the exe) downloads the new
+//! A copy that setup installed (`crate::setup`, whose `installed.txt` is beside the exe)
+//! looks for a newer release shortly after launch and every few hours. As set in Settings
+//! it then asks (the default), or downloads it by itself; or it never looks. The new exe
+//! comes in the portable zip and takes the old one's place as the app closes, or right away
+//! when the user picks "Restart to //! update". The portable build (a `portable.txt` beside the exe) downloads the new
 //! portable zip instead and swaps the exe in place as it closes. On Linux, a copy
 //! put in place by `install.sh` (an `install.txt` beside the binary) downloads the new
 //! tarball and renames the new binary over itself as it closes. On macOS, the copy
@@ -19,9 +20,7 @@
 //! `portable.txt` marker; inside the app bundle on macOS), which updates from the
 //! portable download. Dev builds never update themselves.
 //!
-//! Nothing waits a fixed time for the app to exit. The installer is run by a copy of
-//! this exe staged in the updates folder ([`apply_main`]), which waits for this process
-//! to exit, runs the installer, and starts the app again. A relaunch is passed this
+//! Nothing waits a fixed time for the app to exit. A relaunch is passed this
 //! process's id ([`start_after_exit`]) and waits for it to exit before going on.
 //!
 //! A download is checked against the SHA-256 GitHub's API gives for it before it's
@@ -51,7 +50,6 @@
 //! tries again when it ends ([`State::RateLimited`]).
 
 use std::cmp::Ordering;
-use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
@@ -60,19 +58,15 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use sha2::{Digest, Sha256};
 
-const ALL_RELEASES: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases";
-const BY_TAG: &str = "https://api.github.com/repos/grapedjuice/ytm-rs/releases/tags/v";
-/// Off in this fork: the releases are upstream's, and installing one would replace Umbra with Aeri.
-pub const ENABLED: bool = false;
-pub const RELEASES: &str = "https://github.com/grapedjuice/ytm-rs/releases";
+const ALL_RELEASES: &str = "https://api.github.com/repos/ilikebeingstraight/UmbraMusic/releases";
+const BY_TAG: &str = "https://api.github.com/repos/ilikebeingstraight/UmbraMusic/releases/tags/v";
+pub const RELEASES: &str = "https://github.com/ilikebeingstraight/UmbraMusic/releases";
+/// Whether there are nightly builds to pick in Settings. Umbra has none so far.
+pub const NIGHTLIES: bool = false;
 
-/// The first argument of the staged helper (see [`apply_main`]).
-const APPLY_FLAG: &str = "--apply-update";
 /// `--after=<pid>`: wait for that process to exit first (see [`wait_for_predecessor`]).
 const AFTER_FLAG: &str = "--after=";
-/// The staged helper, and the note it leaves when an install fails, in the updates folder.
-#[cfg_attr(not(windows), allow(dead_code))]
-const HELPER: &str = "update.exe";
+/// The note an install that failed leaves in the updates folder.
 const FAILED: &str = "install-failed.txt";
 
 /// Release notes by version: `None` while fetching or when there are none.
@@ -86,9 +80,9 @@ pub enum State {
     Downloading { version: String, percent: u8 },
     /// `installer` is the setup exe, or for the portable build the new umbra-music.exe.
     Ready { version: String, installer: PathBuf },
-    /// A newer version is out, for a copy that can't install it itself (the .deb, the
-    /// Arch package, the .rpm, a Flatpak): `url` is its package (for a Flatpak, the release's page,
-    /// unused).
+    /// A newer version is out and nothing was downloaded: the user is asked first, or this
+    /// copy can't install it itself (the .deb, the Arch package, the .rpm, a Flatpak). `url`
+    /// is its package (for a Flatpak, the release's page, unused).
     Available { version: String, url: String },
     /// GitHub's API turned the check down for its rate limit, until then.
     RateLimited { until: Instant },
@@ -145,7 +139,7 @@ pub fn launch_nightly(saved: Option<&str>, last_version: Option<&str>, current_v
     saved_nightly
 }
 
-/// Whether this copy was installed by the installer (which leaves its uninstaller
+/// Whether this copy was installed by setup (which leaves its `installed.txt`
 /// beside the exe, or on Linux `install.sh` its `install.txt`), or on macOS runs from
 /// an app bundle that isn't the portable one, so it's safe to update in place.
 pub fn installed() -> bool {
@@ -159,7 +153,7 @@ pub fn installed() -> bool {
     if appimage_file().is_some() {
         return true;
     }
-    let marker = if cfg!(windows) { "unins000.exe" } else { "install.txt" };
+    let marker = if cfg!(windows) { crate::setup::MARKER } else { "install.txt" };
     exe.parent().is_some_and(|d| d.join(marker).exists())
 }
 
@@ -311,7 +305,7 @@ pub(crate) fn bundle_of(exe: &Path) -> Option<&Path> {
 /// What a release's files start with: the app's name, and the one it had before, which is
 /// all that releases from then have. Copies from then look for the old one, so each file
 /// is published under both (.github/scripts/release-files.sh).
-const ASSET_APPS: [&str; 2] = ["aeri", "umbra-music"];
+const ASSET_APPS: [&str; 1] = ["umbra-music"];
 
 /// How this copy was installed, which decides the file it updates from.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -354,7 +348,8 @@ fn asset_name(app: &str, kind: Kind, version: &str, os: &str, arch: &str) -> Str
         }
         Kind::Installed | Kind::Portable => {}
     }
-    let portable = kind == Kind::Portable;
+    // On Windows an installed copy takes its new exe out of the portable zip.
+    let portable = kind == Kind::Portable || os == "windows";
     if os == "linux" {
         let kind = if portable { "portable-" } else { "" };
         return format!("{app}-{kind}{version}-linux-{arch}.tar.gz");
@@ -400,7 +395,7 @@ pub fn portable_dir() -> Option<PathBuf> {
 /// Remove the exe a portable update replaced (it was still running then), and any
 /// new one a failed swap left beside it.
 pub fn clean_portable() {
-    if portable_dir().is_some()
+    if (portable_dir().is_some() || installed())
         && let Ok(exe) = std::env::current_exe()
     {
         let _ = std::fs::remove_file(exe.with_extension("exe.old"));
@@ -471,49 +466,6 @@ fn wait_for_exit(pid: u32) {
     while alive() {
         std::thread::sleep(std::time::Duration::from_millis(50));
     }
-}
-
-/// The staged helper: when this process was started as one, apply the update and
-/// return true (the caller exits). Arguments: the old process's id, the installer, the
-/// folder to install to, `/ALLUSERS` or `/CURRENTUSER`, and `1` to start the app after.
-pub fn apply_main() -> bool {
-    let args: Vec<OsString> = std::env::args_os().skip(1).collect();
-    if args.first().is_none_or(|a| a != APPLY_FLAG) {
-        return false;
-    }
-    #[cfg(windows)]
-    if let [pid, installer, dir, scope, relaunch] = &args[1..] {
-        wait_for_exit(pid.to_str().and_then(|p| p.parse().ok()).unwrap_or(0));
-        let installer = Path::new(installer);
-        let updates = installer.parent().unwrap_or(Path::new("."));
-        let arg = |name: &str, value: &std::ffi::OsStr| {
-            let mut a = OsString::from(name);
-            a.push(value);
-            a
-        };
-        let status = Command::new(installer)
-            .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"])
-            .arg(scope)
-            .arg(arg("/DIR=", dir.as_os_str()))
-            .arg(arg("/LOG=", updates.join("install.log").as_os_str()))
-            .status();
-        // The next launch logs it (this process has no log of its own).
-        let failed = match status {
-            Ok(s) if s.success() => None,
-            Ok(s) => Some(format!("the installer exited with {s}")),
-            Err(e) => Some(format!("couldn't run the installer: {e}")),
-        };
-        if let Some(why) = failed {
-            let _ = std::fs::write(updates.join(FAILED), why);
-        }
-        // Even after a failure: the installer rolls back, so the old version is still there.
-        // After this helper exits, so the next launch can delete it.
-        let exe = Path::new(dir).join("umbra-music.exe");
-        if relaunch == "1" && exe.exists() {
-            start_after_exit(&exe);
-        }
-    }
-    true
 }
 
 /// Start a program that outlives this process; false if it couldn't be.
@@ -587,9 +539,6 @@ fn wanted(tag: &str, current: &str, nightly: bool) -> bool {
 impl Updater {
     pub fn new(data_dir: &Path, nightly: bool, wake: impl Fn() + Send + Sync + 'static) -> Self {
         let dir = data_dir.join("updates");
-        // What the last install's helper left behind.
-        #[cfg(windows)]
-        let _ = std::fs::remove_file(dir.join(HELPER));
         if let Ok(why) = std::fs::read_to_string(dir.join(FAILED)) {
             log::warn!("update: the last update didn't install: {why} (see {})", dir.join("install.log").display());
             let _ = std::fs::remove_file(dir.join(FAILED));
@@ -699,12 +648,14 @@ impl Updater {
         None
     }
 
-    /// Check for a newer release and download it, in the background.
-    pub fn check(&self) {
-        if matches!(self.state(), State::Checking | State::Downloading { .. } | State::Ready { .. }) {
-            return;
+    /// Check for a newer release, and with `fetch` download it, in the background.
+    pub fn check(&self, fetch: bool) {
+        match self.state() {
+            State::Checking | State::Downloading { .. } | State::Ready { .. } => return,
+            // Said yes to: on to the download, without a step back to "Checking".
+            State::Available { version, .. } if fetch && !packaged() => self.set(State::Downloading { version, percent: 0 }),
+            _ => self.set(State::Checking),
         }
-        self.set(State::Checking);
         let this = self.clone();
         std::thread::spawn(move || {
             let rt = match tokio::runtime::Builder::new_current_thread().enable_all().build() {
@@ -713,7 +664,7 @@ impl Updater {
             };
             loop {
                 let nightly = this.nightly.load(Relaxed);
-                let result = rt.block_on(this.run(nightly));
+                let result = rt.block_on(this.run(nightly, fetch));
                 // The channel changed while this ran: check again on the new one.
                 if this.nightly.load(Relaxed) != nightly {
                     continue;
@@ -736,13 +687,16 @@ impl Updater {
         });
     }
 
-    async fn run(&self, nightly: bool) -> anyhow::Result<State> {
+    async fn run(&self, nightly: bool, fetch: bool) -> anyhow::Result<State> {
         let http = client()?;
         // The list, on stable too: GitHub's latest release is the one copies before 2.0.3
         // read, so it can stay the 2.0.3 that brings 2.0.2 back to 0.x while 0.x goes on.
         let feed = std::env::var("YTM_UPDATE_FEED").unwrap_or_else(|_| format!("{ALL_RELEASES}?per_page=30"));
         let feed: serde_json::Value = github_api(&http, &feed).await?.json().await?;
-        let release = pick_release(feed, nightly).ok_or_else(|| anyhow::anyhow!("no releases found"))?;
+        let Some(release) = pick_release(feed, nightly) else {
+            log::info!("update: nothing released yet");
+            return Ok(State::UpToDate);
+        };
         let tag = release["tag_name"].as_str().unwrap_or_default();
         if let Some(body) = release["body"].as_str() {
             self.notes.lock().unwrap().insert(tag.trim_start_matches('v').to_owned(), Some(body.to_owned()));
@@ -769,7 +723,7 @@ impl Updater {
         };
         let want = asset["name"].as_str().unwrap_or_default();
         let url = asset["browser_download_url"].as_str().ok_or_else(|| anyhow::anyhow!("asset has no URL"))?;
-        if packaged() {
+        if packaged() || !fetch {
             log::info!("update: {version} is out");
             return Ok(State::Available { version, url: url.to_owned() });
         }
@@ -828,7 +782,7 @@ impl Updater {
         } else if appimage_file().is_some() {
             // The AppImage is the whole app, nothing to unpack.
             path
-        } else if portable || cfg!(unix) {
+        } else if portable || cfg!(any(unix, windows)) {
             unzip_exe(&path, &unpacked)?
         } else {
             path
@@ -862,60 +816,11 @@ impl Updater {
 
     #[cfg(windows)]
     fn apply(&self, installer: &Path, exe: &Path, relaunch: bool) -> bool {
-        if portable_dir().is_some() {
-            return swap_exe(installer, exe, relaunch);
-        }
-        // Update the copy that's running, where it is (an all-users install asks for
-        // admin rights).
-        let Some(dir) = exe.parent() else { return false };
-        let scope = if all_users(dir) { "/ALLUSERS" } else { "/CURRENTUSER" };
-        // A copy of this exe runs it, as this one can't be replaced while it runs.
-        let helper = self.dir.join(HELPER);
-        let mut cmd = Command::new(&helper);
-        cmd.arg(APPLY_FLAG).arg(std::process::id().to_string()).arg(installer).arg(dir).arg(scope).arg(if relaunch { "1" } else { "0" });
-        if std::env::var_os("YTM_UPDATE_DRYRUN").is_some() {
-            log::info!("update (dry run): {cmd:?}");
-            return true;
-        }
-        let _ = std::fs::remove_file(&helper);
-        if let Err(e) = std::fs::copy(exe, &helper) {
-            log::warn!("update: couldn't stage the updater: {e}");
-            return false;
-        }
-        log::info!("update: installing {}", installer.display());
-        spawn(&mut cmd)
+        swap_exe(installer, exe, relaunch)
     }
 }
 
-/// Whether the copy in `dir` is the all-users install: the installer records where it
-/// put that one under HKLM (else it's under Program Files, where per-user ones aren't).
-#[cfg(windows)]
-fn all_users(dir: &Path) -> bool {
-    use windows::Win32::System::Registry::{HKEY_LOCAL_MACHINE, RRF_RT_REG_SZ, RegGetValueW};
-    use windows::core::w;
-    let mut buf = [0u16; 1024];
-    let mut size = std::mem::size_of_val(&buf) as u32;
-    // SAFETY: an out-buffer of the size passed; the strings are static. The key is the
-    // installer's AppId.
-    let read = unsafe {
-        RegGetValueW(
-            HKEY_LOCAL_MACHINE,
-            w!(r"Software\Microsoft\Windows\CurrentVersion\Uninstall\{47C784CC-CED8-4EEA-AE5E-C83EE1F1719C}_is1"),
-            w!("InstallLocation"),
-            RRF_RT_REG_SZ,
-            None,
-            Some(buf.as_mut_ptr() as *mut _),
-            Some(&mut size),
-        )
-    };
-    let len = buf.iter().position(|&c| c == 0).unwrap_or(buf.len());
-    let recorded = String::from_utf16_lossy(&buf[..len]);
-    let here = dir.to_string_lossy();
-    let program_files = std::env::var_os("ProgramFiles").map(PathBuf::from);
-    (read.is_ok() && recorded.trim_end_matches('\\').eq_ignore_ascii_case(here.trim_end_matches('\\'))) || program_files.is_some_and(|p| dir.starts_with(p))
-}
-
-/// The portable update: Windows lets a running exe be renamed, so move this one aside
+/// Windows lets a running exe be renamed, so move this one aside
 /// and put the new one in its place (the next launch deletes the old one). The new one
 /// is copied beside it first, so the exe is only ever renamed: never missing or half
 /// written.
@@ -1224,8 +1129,8 @@ name=io.github.grapedjuice.umbra-music
     /// Every file a release has, as copies from before the app was renamed look for it, for
     /// a release and a nightly: those must never change.
     const OLD_NAMES: [(Kind, &str, &str, &str, &str); 14] = [
-        (Kind::Installed, "windows", "x86_64", "umbra-music-setup-0.4.1.exe", "umbra-music-setup-0.4.1-nightly.20261126.exe"),
-        (Kind::Installed, "windows", "aarch64", "umbra-music-setup-0.4.1-arm64.exe", "umbra-music-setup-0.4.1-nightly.20261126-arm64.exe"),
+        (Kind::Installed, "windows", "x86_64", "umbra-music-portable-0.4.1.zip", "umbra-music-portable-0.4.1-nightly.20261126.zip"),
+        (Kind::Installed, "windows", "aarch64", "umbra-music-portable-0.4.1-arm64.zip", "umbra-music-portable-0.4.1-nightly.20261126-arm64.zip"),
         (Kind::Portable, "windows", "x86_64", "umbra-music-portable-0.4.1.zip", "umbra-music-portable-0.4.1-nightly.20261126.zip"),
         (Kind::Portable, "windows", "aarch64", "umbra-music-portable-0.4.1-arm64.zip", "umbra-music-portable-0.4.1-nightly.20261126-arm64.zip"),
         (Kind::Installed, "macos", "aarch64", "umbra-music-setup-0.4.1-macos-aarch64.dmg", "umbra-music-setup-0.4.1-nightly.20261126-macos-aarch64.dmg"),
@@ -1250,19 +1155,20 @@ name=io.github.grapedjuice.umbra-music
 
     /// The app's own name first, and the old one where a release has no other.
     #[test]
-    fn a_release_is_read_by_either_name() {
+    fn a_release_is_read_by_its_own_name() {
         let release = |names: &[&str]| json!({ "assets": names.iter().map(|n| json!({ "name": n })).collect::<Vec<_>>() });
         let old: Vec<&str> = OLD_NAMES.iter().flat_map(|n| [n.3, n.4]).collect();
-        let new: Vec<String> = old.iter().map(|n| n.replacen("umbra-music", "aeri", 1)).collect();
-        let new: Vec<&str> = new.iter().map(String::as_str).collect();
-        let (before, both) = (release(&old), release(&[old.clone(), new.clone()].concat()));
-        assert_eq!(ASSET_APPS, ["aeri", "umbra-music"]);
+        // The files of Aeri, which Umbra comes from, are never Umbra's.
+        let aeri: Vec<String> = old.iter().map(|n| n.replacen("umbra-music", "aeri", 1)).collect();
+        let aeri: Vec<&str> = aeri.iter().map(String::as_str).collect();
+        let (before, both) = (release(&old), release(&[aeri.clone(), old.clone()].concat()));
+        assert_eq!(ASSET_APPS, ["umbra-music"]);
         for (kind, os, arch, stable, nightly) in OLD_NAMES {
             for (version, name) in [("0.4.1", stable), ("0.4.1-nightly.20261126", nightly)] {
                 let found = |r: &serde_json::Value| find_asset(r, kind, version, os, arch).map(|a| a["name"].as_str().unwrap().to_owned());
                 assert_eq!(found(&before).as_deref(), Some(name));
-                assert_eq!(found(&both), Some(name.replacen("umbra-music", "aeri", 1)));
-                assert_eq!(found(&release(&new)), Some(name.replacen("umbra-music", "aeri", 1)));
+                assert_eq!(found(&both).as_deref(), Some(name));
+                assert_eq!(found(&release(&aeri)), None);
                 // Never another kind's, nor another version's.
                 let others: Vec<&str> = old.iter().copied().filter(|n| *n != name).collect();
                 assert_eq!(found(&release(&others)), None);

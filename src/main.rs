@@ -65,6 +65,7 @@ mod preset;
 mod recognize;
 mod remote;
 mod shader;
+mod setup;
 mod sing;
 mod sources;
 mod sponsorblock;
@@ -113,12 +114,12 @@ fn main() -> eframe::Result {
     }
     // Sing's worker (a copy of the app, started by Sing): it never returns.
     sing::worker::run_if_asked();
-    // The updater's helper, run from its copy in the updates folder.
-    if update::apply_main() {
-        return Ok(());
-    }
     // A relaunch: let the copy that started this one finish exiting.
     update::wait_for_predecessor();
+    // Umbra-Setup.exe, or the installed copy started to take itself off.
+    if setup::run_if_asked() {
+        return Ok(());
+    }
     // Child-process modes for the webview windows (see login.rs / turnstile.rs).
     let mut args = std::env::args_os().skip(1);
     if let (Some(flag), Some(dir)) = (args.next(), args.next()) {
@@ -263,8 +264,11 @@ fn main() -> eframe::Result {
             notify::look_up();
             // Keep `umbramusic:` and `umbra-music:` links pointing at this copy; dev builds leave it alone
             // (even with YTM_UPDATE_FORCE).
-            if update::installed() && !cfg!(debug_assertions) {
+            // Nor does a try-out of setup.
+            if update::installed() && !cfg!(debug_assertions) && std::env::var_os("UMBRA_SETUP_TEST").is_none() {
                 deeplink::register_protocol();
+                #[cfg(windows)]
+                setup::note_version();
             }
 
             let volume = cc

@@ -552,9 +552,6 @@ settings-update-rate-limited = { $minutes ->
    *[other] GitHub आपके नेटवर्क से अपडेट जाँच सीमित कर रहा है। { $minutes } मिनट में फिर कोशिश करें।
 }
 settings-version = संस्करण { $version }।
-settings-automatic-updates-desc-packaged = नए संस्करणों की जांच करें और जब कोई संस्करण आ जाए तो आपको बताएं।
-settings-automatic-updates-desc = पृष्ठभूमि में नए संस्करण डाउनलोड करें और ऐप बंद करने पर उन्हें इंस्टॉल करें।
-settings-automatic-updates = स्वचालित अपडेट
 settings-update-channel = चैनल अपडेट करें
 settings-nightly = रात्रिकालीन
 settings-stable = स्थिर

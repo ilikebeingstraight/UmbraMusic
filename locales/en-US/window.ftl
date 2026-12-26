@@ -36,6 +36,10 @@ window-update-to = Restart to update to Umbra { $version }
 window-release-notes-github = Full release notes on GitHub
 window-current-version = The version you're running.
 window-loading-notes = Loading release notes…
+window-update-optional = You have { $version }. This update is optional: get it now, or whenever you like.
+window-not-now = Not now
+# Closes the dialog while the update downloads.
+window-go-on = Keep listening
 window-later = Later
 window-updated = Updated to { $version }
 window-what-changed = Here's what changed.

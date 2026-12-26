@@ -17,11 +17,19 @@ Umbra is a rebranded, restyled fork of [**Aeri**](https://github.com/grapedjuice
 - **Small motions.** Pages, highlights, covers and likes move a little, and everything stands still when nothing happens.
 - **The reveal.** On first launch a shadow reaches out and breaks up into the wordmark. Any click, key or song skips it, and so does turning animations off. Click the U in **Settings › About** to see it again.
 - **Its own app.** Umbra keeps its own data and sign-in, so it can sit beside Aeri.
-- **No automatic updates.** Aeri's updater is off, as it would replace Umbra with Aeri.
+- **Your feed, or feeds.** Home switches between YouTube Music's feed, Spotify's, and both mixed.
+- **Its own installer.** One file with Umbra's own look puts it on your computer, for you alone and without admin rights.
+- **Updates when you want them.** Umbra tells you when a new version is out here, and asks before it downloads anything. **Settings › About** also has "Install by itself" and "Don't look".
 
 Everything else is Aeri's: synced karaoke lyrics, playlists, downloads, equalizer, Listen together, Discord Rich Presence and dozens more themes.
 
 ![Now playing in Umbra](docs/now-playing.png)
+
+## Install
+
+Download `Umbra-Setup` from the [latest release](https://github.com/ilikebeingstraight/UmbraMusic/releases/latest) and open it. Then type **Umbra** in the Start menu. To take it off again, use Windows' list of installed apps.
+
+The file isn't signed, so Windows may warn that it doesn't know the publisher. The portable zip runs from any folder without installing.
 
 ## Sign in
 
@@ -40,7 +48,7 @@ You need [Rust](https://rustup.rs), CMake and, on Windows, the Visual Studio C++
 cargo build --release
 ```
 
-The app is then `target/release/umbra-music.exe`. With [Inno Setup](https://jrsoftware.org/isinfo.php) installed, `iscc installer\umbra-music.iss` makes an installer.
+The app is then `target/release/umbra-music.exe`. `installer\release.ps1` then makes the files of a release: named `Umbra-Setup-….exe`, the app installs itself.
 
 Last.fm needs your own API key at build time, in `YTM_LASTFM_API_KEY` and `YTM_LASTFM_API_SECRET`.
 

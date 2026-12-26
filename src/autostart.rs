@@ -50,6 +50,12 @@ pub fn supported() -> bool {
     !crate::update::flatpak()
 }
 
+/// [`set`] for the copy at `exe`, which setup has just put there.
+#[cfg_attr(not(windows), allow(dead_code))]
+pub fn set_for(on: bool, exe: &std::path::Path) -> anyhow::Result<()> {
+    imp::set(on, exe)
+}
+
 /// Have the system start this copy when the user signs in, or no longer. Copies share
 /// the one entry, so the last one that set it is the one that starts.
 pub fn set(on: bool) -> anyhow::Result<()> {

@@ -580,9 +580,6 @@ settings-update-rate-limited = { $minutes ->
    *[other] GitHub מגביל בדיקות עדכון מהרשת שלך. אפשר לנסות שוב בעוד { $minutes } דקות.
 }
 settings-version = גרסה { $version }.
-settings-automatic-updates-desc-packaged = בודק אם יש גרסאות חדשות ומודיע כשיוצאת אחת.
-settings-automatic-updates-desc = מוריד גרסאות חדשות ברקע ומתקין אותן כשסוגרים את האפליקציה.
-settings-automatic-updates = עדכונים אוטומטיים
 settings-update-channel = ערוץ עדכונים
 settings-nightly = Nightly
 settings-stable = יציב
