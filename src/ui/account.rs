@@ -49,20 +49,15 @@ impl App {
         }
     }
 
-    /// On Windows one signs in with a browser and brings its cookies: to where they go. A window
-    /// of our own would be WebView2, which not every PC has.
-    fn sign_in_with_browser(&mut self) {
-        self.settings_tab = super::pages::SettingsTab::Account;
-        self.settings_page = true;
-        self.go(super::Page::Settings);
-        self.toast(crate::tr!("login-with-browser"));
+    /// In the listener's own browser, with the accounts it's signed in to.
+    pub(super) fn start_spotify_sign_in(&self) {
+        if !self.transfer.signing_in.load(Ordering::Relaxed) {
+            self.transfer.sign_in_with_browser(&self.backend);
+        }
     }
 
-    pub(super) fn start_spotify_sign_in(&mut self, ctx: &egui::Context) {
-        if cfg!(windows) {
-            self.xfer.cookie_import_open = true;
-            return self.sign_in_with_browser();
-        }
+    /// In a window of its own, where the account is typed in.
+    pub(super) fn start_spotify_window(&self, ctx: &egui::Context) {
         let xfer = self.transfer.clone();
         if xfer.signing_in.swap(true, Ordering::Relaxed) {
             return;
@@ -79,11 +74,7 @@ impl App {
         });
     }
 
-    pub(super) fn start_sign_in(&mut self, ctx: &egui::Context) {
-        if cfg!(windows) {
-            self.cookie_import_open = true;
-            return self.sign_in_with_browser();
-        }
+    pub(super) fn start_sign_in(&self, ctx: &egui::Context) {
         if self.signing_in.swap(true, Ordering::Relaxed) {
             return;
         }

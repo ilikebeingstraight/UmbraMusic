@@ -58,6 +58,7 @@ mod model;
 mod node;
 mod notify;
 mod occluded;
+mod oauth;
 mod open;
 mod opus;
 mod playlist_export;
@@ -165,6 +166,11 @@ fn main() -> eframe::Result {
     // The user's own audio sources, read from the credential store: off this thread, so
     // the window doesn't wait for it. A song started before they're read plays from YouTube.
     std::thread::spawn(|| drop(sources::load(&data_dir())));
+    // A sign-in that was open when the app ended leaves its session there.
+    #[cfg(windows)]
+    for profile in ["webview", "webview-spotify"] {
+        login::delete(&data_dir().join(profile));
+    }
     // What a run that ended badly left of a download from one of them.
     std::thread::spawn(|| backend::sweep_own_parts(&data_dir()));
     rtss::init(&data_dir());

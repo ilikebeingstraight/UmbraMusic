@@ -2917,11 +2917,24 @@ impl Backend {
     async fn set_cookie(&self, cookie: &str) -> anyhow::Result<()> {
         let cookie = cookie.trim();
         anyhow::ensure!(!cookie.is_empty(), "no youtube.com cookies found");
-        let session = self.api.session_from_cookie(cookie).await.inspect_err(|e| {
-            // Names only, never values: enough to see whether SAPISID etc. arrived.
-            let names: Vec<&str> = cookie.split(';').filter_map(|kv| kv.trim().split('=').next()).take(40).collect();
-            log::warn!("cookie sign-in rejected: {e:#}; cookie names: {names:?}");
-        })?;
+        let mut tries = 0;
+        let session = loop {
+            match self.api.session_from_cookie(cookie).await {
+                Ok(session) => break session,
+                // The sign-in window is gone by now: a line that just dropped shouldn't cost it all.
+                Err(e) if tries < 2 && !e.is::<ytmapi::NotSignedIn>() => {
+                    tries += 1;
+                    log::info!("checking the new session again: {e:#}");
+                    tokio::time::sleep(std::time::Duration::from_secs(2)).await;
+                }
+                Err(e) => {
+                    // Names only, never values: enough to see whether SAPISID etc. arrived.
+                    let names: Vec<&str> = cookie.split(';').filter_map(|kv| kv.trim().split('=').next()).take(40).collect();
+                    log::warn!("cookie sign-in rejected: {e:#}; cookie names: {names:?}");
+                    return Err(e);
+                }
+            }
+        };
         self.api.sign_in(session);
         self.account_changed();
         // The sign-in window's copy of the session would go stale as the app takes new

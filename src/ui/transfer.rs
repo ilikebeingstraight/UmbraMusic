@@ -65,7 +65,7 @@ pub struct Setup {
     /// The review is open; until then the song list stays up so the matches can be looked over.
     reviewing: bool,
     /// Expandable "Paste sp_dc cookie" input in the Spotify account section.
-    pub(super) cookie_import_open: bool,
+    cookie_import_open: bool,
     cookie_input: String,
 }
 
@@ -592,7 +592,7 @@ fn synced(app: &mut App, ui: &mut Ui) {
                 Some(LinkAct::Adopt) => xfer.adopt_link(&link.key, &api),
                 Some(LinkAct::Stop) => xfer.unlink(&link.key),
                 Some(LinkAct::Remove(on)) => xfer.set_remove(&link.key, on),
-                Some(LinkAct::SignIn) => app.start_spotify_sign_in(ui.ctx()),
+                Some(LinkAct::SignIn) => app.start_spotify_sign_in(),
                 Some(LinkAct::Open) => match &link.playlist {
                     Some(id) => app.actions.push(Action::Open(Target::Playlist(id.clone()))),
                     None => app.actions.push(Action::Go(Page::Library(LibTab::Songs))),
@@ -769,6 +769,7 @@ fn source_row(ui: &mut Ui, e: &Entry, selected: bool, multiple: bool, accent: Co
 fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: bool) {
     let xfer = app.transfer.clone();
     let busy = xfer.signing_in.load(Ordering::Relaxed);
+    let in_browser = busy && xfer.in_browser.load(Ordering::Relaxed);
     let (mut sign_in, mut sign_out) = (false, false);
     let (title, desc) = match account {
         Account::SignedIn { name, .. } if compact => (
@@ -786,7 +787,11 @@ fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: b
     };
     let signed_in = matches!(account, Account::SignedIn { .. } | Account::Unknown | Account::Loading);
     setting_row(ui, &title, Some(&desc), |ui| {
-        if busy {
+        if in_browser {
+            if pill(ui, crate::tr!("ui-cancel"), None, false).clicked() {
+                xfer.call_off_sign_in();
+            }
+        } else if busy {
             widgets::loader(ui);
         } else if signed_in {
             sign_out = pill(ui, if compact { crate::tr!("settings-change") } else { crate::tr!("settings-sign-out") }, None, false).clicked();
@@ -795,9 +800,15 @@ fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: b
         }
     });
     if busy {
-        dim(ui, crate::tr!("settings-sign-in-finish"));
+        dim(ui, if in_browser { crate::tr!("settings-sign-in-finish-browser") } else { crate::tr!("settings-sign-in-finish") });
     }
     if !signed_in && !busy {
+        super::pages::divider(ui);
+        setting_row(ui, crate::tr!("settings-sign-in-window"), Some(crate::tr!("settings-sign-in-window-desc")), |ui| {
+            if pill(ui, crate::tr!("settings-sign-in-window-open"), None, false).clicked() {
+                app.start_spotify_window(ui.ctx());
+            }
+        });
         super::pages::divider(ui);
         setting_row(ui, crate::tr!("settings-sign-in-with-cookies"), Some(crate::tr!("transfer-sp-dc-desc")), |ui| {
             if pill(ui, crate::tr!("transfer-paste-sp-dc"), None, false).clicked() {
@@ -833,7 +844,7 @@ fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: b
         }
     }
     if sign_in {
-        app.start_spotify_sign_in(ui.ctx());
+        app.start_spotify_sign_in();
     }
 }
 

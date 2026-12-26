@@ -329,14 +329,22 @@ fn apply_via(b: reqwest::ClientBuilder, s: &Setting, via: Option<url::Url>) -> r
     }
 }
 
-/// Hand the active setting to a child process (the sign-in windows). A proxy the
-/// webview can't use itself goes through the local relay instead.
+/// The setting for a sign-in window. A proxy it can't use itself goes through the local
+/// relay instead.
+pub fn for_window() -> Setting {
+    match RELAY.get() {
+        Some(port) if needs_relay() => Setting::Custom(format!("http://127.0.0.1:{port}")),
+        _ => active().clone(),
+    }
+}
+
+/// Hand that to a child process, which shows the window.
+#[cfg(not(windows))]
 pub fn pass_to(cmd: &mut std::process::Command) {
-    let v = match (active(), RELAY.get()) {
-        (Setting::Off, _) => "off".to_owned(),
-        (_, Some(port)) if needs_relay() => format!("http://127.0.0.1:{port}"),
-        (Setting::Custom(u), _) => u.clone(),
-        (Setting::System, _) => "system".to_owned(),
+    let v = match for_window() {
+        Setting::Off => "off".to_owned(),
+        Setting::Custom(u) => u,
+        Setting::System => "system".to_owned(),
     };
     cmd.env(CHILD_ENV, v);
 }
@@ -345,7 +353,7 @@ static RELAY: OnceLock<u16> = OnceLock::new();
 
 /// Whether the sign-in windows need the relay: Chromium can't sign in to a SOCKS
 /// proxy at all, and for an HTTP one it would ask in a box of its own; WebKitGTK is
-/// only told a host and port. On Windows a system proxy is WebView2's own business.
+/// only told a host and port. On Windows a system proxy is the browser's own business.
 pub fn needs_relay() -> bool {
     let p = match active() {
         Setting::Custom(_) => active().resolve(),

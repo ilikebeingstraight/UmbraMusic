@@ -1,14 +1,19 @@
 //! "Sign in with Google" and "Sign in to Spotify" windows.
 //!
 //! Opens the service's normal sign-in page in the system webview (WKWebView on macOS,
-//! WebKitGTK on Linux; none on Windows, where one signs in with a browser: `App::start_sign_in`), waits until the flow lands on the app's
-//! site, then hands the session cookies (HttpOnly ones included) to the app.
+//! WebKitGTK on Linux), waits until the flow lands on the app's site, then hands the
+//! session cookies (HttpOnly ones included) to the app. On Windows the page opens in a
+//! browser that's installed instead (login/browser.rs): the webview there is WebView2,
+//! which not every PC has.
 //!
 //! The window runs in a child process (`umbra-music --login <dir>`): tao and winit crash
 //! when both pump windows in one process (STATUS_FATAL_USER_CALLBACK_EXCEPTION), and a
 //! separate process also returns all webview memory to the OS once sign-in ends.
 
 #![cfg_attr(windows, allow(dead_code))]
+
+#[cfg(windows)]
+mod browser;
 
 use std::path::PathBuf;
 
@@ -86,7 +91,14 @@ const SAFARI_UA: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWe
 pub const FLAG: &str = "--login";
 pub const SPOTIFY_FLAG: &str = "--login-spotify";
 
+/// Show the sign-in in a browser; `done` is called exactly once.
+#[cfg(windows)]
+pub fn spawn(site: Site, profile_dir: PathBuf, done: impl FnOnce(Outcome) + Send + 'static) {
+    std::thread::Builder::new().name("login".into()).spawn(move || done(browser::sign_in(site, &profile_dir))).expect("spawn login thread");
+}
+
 /// Show the sign-in window in a child process; `done` is called exactly once.
+#[cfg(not(windows))]
 pub fn spawn(site: Site, profile_dir: PathBuf, done: impl FnOnce(Outcome) + Send + 'static) {
     std::thread::Builder::new()
         .name("login".into())
@@ -271,10 +283,18 @@ fn domain_matches(host: &str, domain: &str) -> bool {
     !domain.is_empty() && (host == domain || host.ends_with(&format!(".{domain}")))
 }
 
+/// After signing in or out: the window's copy of the session goes too. On Windows
+/// `browser::sign_in` has deleted it by then, and the next sign-in may be using the folder.
+pub fn forget(profile_dir: &std::path::Path) {
+    if cfg!(not(windows)) {
+        delete(profile_dir);
+    }
+}
+
 /// Delete the webview profile so the next sign-in starts fresh (on sign-out, and after
 /// signing in). The browser processes can hold its files for a moment after the
 /// window closes, so it tries again for a few seconds; blocks meanwhile.
-pub fn forget(profile_dir: &std::path::Path) {
+pub fn delete(profile_dir: &std::path::Path) {
     for tries in 1..=10 {
         match std::fs::remove_dir_all(profile_dir) {
             Ok(()) => return,

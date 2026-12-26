@@ -10,8 +10,14 @@ nav-mood-genres = Moods & genres
 nav-your-mixes = Your mixes
 login-youtube = Sign in to YouTube Music
 login-lyrics = Verifying lyrics access
-# On Windows, over the steps to sign in. "Paste": in the box that has just opened.
-login-with-browser = Sign in with your browser, then paste your cookies here
+# On Windows, where signing in opens the listener's own browser. Shown after login-failed's colon.
+login-no-browser = no browser found that Umbra can open for it. Settings › Account also takes your cookies.
+# No browser could be used for it, or it stopped halfway.
+login-browser-failed = { $error }. Settings › Account also takes your cookies.
+# In the listener's browser, once they've agreed there.
+login-browser-done = Signed in. You can close this tab and go back to Umbra.
+# The same page after they said no.
+login-browser-not-done = Not signed in. You can close this tab.
 login-failed = Sign-in window failed: { $error }
 login-spotify-failed = Spotify sign-in window failed: { $error }
 # The sign-in window's Edit menu on macOS, which holds Cut, Copy, Paste and Select All.

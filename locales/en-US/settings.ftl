@@ -45,6 +45,11 @@ settings-not-signed-in = Not signed in
 settings-not-signed-in-desc = Sign in to get your home feed, library and likes.
 settings-sign-in-with-google = Sign in with Google
 settings-sign-in-finish = Finish signing in in the window that opened.
+settings-sign-in-finish-browser = Finish signing in in your browser.
+# A second way to sign in, for when the listener's own browser won't do.
+settings-sign-in-window = Sign in in a separate window
+settings-sign-in-window-desc = If it doesn't work in your browser. You type your account there once.
+settings-sign-in-window-open = Open window
 settings-sign-in-with-cookies = Sign in with cookies
 settings-sign-in-with-cookies-desc = Paste the Cookie header from youtube.com or music.youtube.com in your browser.
 settings-paste-cookies = Paste cookies

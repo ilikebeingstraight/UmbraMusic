@@ -264,6 +264,9 @@ pub struct Transfer {
     checking: Mutex<Option<String>>,
     /// Spotify sign-in window open.
     pub signing_in: AtomicBool,
+    /// The sign-in with the listener's own browser, when one is under way.
+    turn: crate::oauth::Turn,
+    pub in_browser: AtomicBool,
     /// Bumped on every sign-in or sign-out, so a slow account read can't undo a newer one.
     account_gen: std::sync::atomic::AtomicU64,
     cancel: AtomicBool,
@@ -314,6 +317,8 @@ impl Transfer {
             notices: Mutex::new(Vec::new()),
             checking: Mutex::new(None),
             signing_in: AtomicBool::new(false),
+            turn: Default::default(),
+            in_browser: AtomicBool::new(false),
             account_gen: Default::default(),
             cancel: AtomicBool::new(false),
             pinned: Mutex::new(None),
@@ -372,6 +377,34 @@ impl Transfer {
                 *self.account.lock().unwrap() = Account::SignedOut;
             }
         }
+    }
+
+    /// Signs in with the listener's own browser, or calls it off while it waits.
+    pub fn sign_in_with_browser(self: &Arc<Self>, rt: &crate::backend::Backend) {
+        let turn = self.turn.next();
+        self.signing_in.store(true, Ordering::Relaxed);
+        self.in_browser.store(true, Ordering::Relaxed);
+        let (this, backend) = (self.clone(), rt.clone());
+        rt.spawn(async move {
+            let res = spotify::sign_in(|page| Ok(crate::open::browser(page)?), || this.turn.is(turn)).await;
+            if !this.turn.is(turn) {
+                return;
+            }
+            match res {
+                Ok(Some(session)) => this.set_cookie(Some(session), &backend),
+                Ok(None) => {}
+                Err(e) => backend.report_error(crate::tr!("login-spotify-failed", error = format!("{e:#}"))),
+            }
+            this.signing_in.store(false, Ordering::Relaxed);
+            this.in_browser.store(false, Ordering::Relaxed);
+            this.wake();
+        });
+    }
+
+    pub fn call_off_sign_in(&self) {
+        self.turn.next();
+        self.signing_in.store(false, Ordering::Relaxed);
+        self.in_browser.store(false, Ordering::Relaxed);
     }
 
     /// Where the Spotify sign-in window keeps its browser profile.

@@ -2,9 +2,10 @@
 //! `PublicPlaylist`): a TOTP-gated access token, a client token, and persisted GraphQL
 //! queries.
 //!
-//! Anonymously it reads public playlists. With the `sp_dc` cookie the Spotify sign-in
-//! window captures, it reads as that user: their library, Liked Songs and private
-//! playlists, without a developer app or Premium.
+//! Anonymously it reads public playlists. Signed in it reads as that user: their library,
+//! Liked Songs and private playlists, without a developer app or Premium. A sign-in is kept
+//! as one line: what their own browser brought back (`APP`, see oauth.rs), or the `sp_dc`
+//! cookie of the sign-in window.
 
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -16,6 +17,7 @@ use hmac::{Hmac, Mac};
 use serde_json::{Value, json};
 use sha1::Sha1;
 
+use crate::oauth;
 use crate::ytmapi::between;
 
 const UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
@@ -25,6 +27,17 @@ const FALLBACK_SECRET: (u32, &[u8]) = (
     61,
     &[44, 55, 47, 42, 70, 40, 34, 114, 76, 74, 50, 111, 120, 97, 75, 76, 94, 102, 43, 69, 49, 120, 118, 80, 64, 78],
 );
+/// Before what a sign-in with the listener's own browser is renewed with.
+const APP: &str = "app:";
+/// That sign-in, as Spotify's own desktop app and the open-source players do it.
+const SIGN_IN: oauth::Service = oauth::Service {
+    authorize: "https://accounts.spotify.com/authorize",
+    token: "https://accounts.spotify.com/api/token",
+    client: "65b708073fc0480ea92a077233ca87bd",
+    scope: "user-read-private playlist-read-private playlist-read-collaborative user-library-read",
+    path: "/login",
+};
+static ACCESS: std::sync::LazyLock<oauth::Keeper> = std::sync::LazyLock::new(Default::default);
 /// The largest playlist page the pathfinder API serves.
 const PAGE: usize = 343;
 /// Liked Songs and the library come in smaller pages.
@@ -130,6 +143,9 @@ pub struct Account {
 pub struct Client {
     http: reqwest::Client,
     access_token: String,
+    /// Signed in with the listener's browser: what the web player's queries refuse is asked of
+    /// the Web API.
+    app: bool,
     client_token: String,
     client_version: String,
     /// Spotify's name for this browser, which it wants with the home feed.
@@ -166,13 +182,14 @@ struct Hashes {
 }
 
 impl Client {
-    /// `sp_dc` signs in as the user it belongs to; `None` is anonymous.
-    pub async fn connect(sp_dc: Option<&str>, data_dir: &Path) -> Result<Self> {
-        let http = crate::proxy::apply(reqwest::Client::builder())
-            .user_agent(UA)
-            .connect_timeout(crate::proxy::CONNECT)
-            .timeout(std::time::Duration::from_secs(20))
-            .build()?;
+    /// `session` signs in as the user it belongs to; `None` is anonymous.
+    pub async fn connect(session: Option<&str>, data_dir: &Path) -> Result<Self> {
+        let http = http()?;
+        let app = match session.and_then(|s| s.strip_prefix(APP)) {
+            Some(renew) => Some(app_access(&http, renew, data_dir).await?),
+            None => None,
+        };
+        let sp_dc = session.filter(|_| app.is_none());
 
         let resp = http.get("https://open.spotify.com").send().await?.error_for_status()?;
         let device_id = resp
@@ -197,7 +214,7 @@ impl Client {
         let (token, hashes) = tokio::try_join!(access_token(&http, sp_dc, &device_id), query_hashes(&http, &bundle, data_dir))?;
         let (access_token, client_id) = token;
         let client_token = client_token(&http, &client_version, &client_id, &device_id).await?;
-        Ok(Self { http, access_token, client_token, client_version, device_id, hashes })
+        Ok(Self { http, app: app.is_some(), access_token: app.unwrap_or(access_token), client_token, client_version, device_id, hashes })
     }
 
     fn hash(&self, operation: &str) -> Result<&str> {
@@ -234,7 +251,10 @@ impl Client {
     /// The signed-in user's name and their playlists, Liked Songs first.
     pub async fn account(&self) -> Result<Account> {
         let (profile, library) = tokio::join!(self.query("profileAttributes", json!({})), self.library());
-        let name = profile.ok().and_then(|p| p["data"]["me"]["profile"]["name"].as_str().map(str::to_owned)).unwrap_or_default();
+        let mut name = profile.ok().and_then(|p| p["data"]["me"]["profile"]["name"].as_str().map(str::to_owned)).unwrap_or_default();
+        if name.is_empty() && self.app {
+            name = self.web_api("https://api.spotify.com/v1/me").await?["display_name"].as_str().unwrap_or_default().to_owned();
+        }
         // The Web API lists the same playlists if the library query ever changes shape.
         let mut library = match library {
             Ok(l) if !l.is_empty() => l,
@@ -256,8 +276,12 @@ impl Client {
                 .query("fetchLibraryTracks", json!({"offset": 0, "limit": 1}))
                 .await
                 .ok()
-                .and_then(|b| b["data"]["me"]["library"]["tracks"]["totalCount"].as_u64())
-                .map(|c| c as usize);
+                .and_then(|b| b["data"]["me"]["library"]["tracks"]["totalCount"].as_u64());
+            let count = match count {
+                None if self.app => self.web_api("https://api.spotify.com/v1/me/tracks?limit=1").await.ok().and_then(|p| p["total"].as_u64()),
+                count => count,
+            }
+            .map(|c| c as usize);
             library.insert(0, Entry { source: Source::Liked, name: crate::tr!("transfer-liked-songs").to_owned(), owner: String::new(), count, art: None });
         }
         Ok(Account { name, library })
@@ -267,7 +291,7 @@ impl Client {
         let mut out = Vec::new();
         let mut url = Some("https://api.spotify.com/v1/me/playlists?limit=50".to_owned());
         while let Some(u) = url.take() {
-            let page: Value = self.http.get(&u).bearer_auth(&self.access_token).send().await?.error_for_status()?.json().await?;
+            let page = self.web_api(&u).await?;
             for p in page["items"].as_array().into_iter().flatten() {
                 let (Some(id), Some(name)) = (p["id"].as_str(), p["name"].as_str()) else { continue };
                 out.push(Entry {
@@ -281,6 +305,35 @@ impl Client {
             url = page["next"].as_str().map(str::to_owned);
         }
         Ok(out)
+    }
+
+    /// One page of the Web API, waiting as long as Spotify asks when there were too many.
+    async fn web_api(&self, url: &str) -> Result<Value> {
+        let mut tries = 0;
+        loop {
+            let resp = self.http.get(url).bearer_auth(&self.access_token).send().await?;
+            let wait = resp.headers().get("Retry-After").and_then(|v| v.to_str().ok()?.parse::<u64>().ok());
+            tries += 1;
+            match (resp.status().as_u16(), wait.unwrap_or(1)) {
+                (429, wait) if tries < 4 && wait <= 15 => tokio::time::sleep(std::time::Duration::from_secs(wait)).await,
+                (404, _) => bail!(NotFound),
+                _ => return Ok(resp.error_for_status().map_err(|e| e.without_url())?.json().await?),
+            }
+        }
+    }
+
+    /// Every song of a list in the Web API, from its first page on.
+    async fn web_api_songs(&self, first: Value, on_progress: impl Fn(usize, usize)) -> Result<Vec<Value>> {
+        let total = first["total"].as_u64().unwrap_or(0) as usize;
+        let (mut songs, mut page) = (Vec::new(), first);
+        loop {
+            if let Value::Array(items) = page["items"].take() {
+                songs.extend(items);
+            }
+            on_progress(songs.len(), total.max(songs.len()));
+            let Some(next) = page["next"].as_str().map(str::to_owned) else { return Ok(songs) };
+            page = self.web_api(&next).await?;
+        }
     }
 
     async fn library(&self) -> Result<Vec<Entry>> {
@@ -380,6 +433,17 @@ impl Client {
 
     /// The signed-in user's Liked Songs: the first page for the total, then the rest at once.
     pub async fn liked(&self, on_progress: impl Fn(usize, usize)) -> Result<Playlist> {
+        match self.liked_there(&on_progress).await {
+            Err(e) if self.app => {
+                log::warn!("spotify fetchLibraryTracks: {e:#}; trying the Web API");
+                let songs = self.web_api_songs(self.web_api("https://api.spotify.com/v1/me/tracks?limit=50").await?, on_progress).await?;
+                to_playlist(crate::tr!("transfer-liked-songs").to_owned(), None, &songs)
+            }
+            res => res,
+        }
+    }
+
+    async fn liked_there(&self, on_progress: impl Fn(usize, usize)) -> Result<Playlist> {
         let page = |offset: usize| async move {
             let body = self.query("fetchLibraryTracks", json!({"offset": offset, "limit": LIBRARY_PAGE})).await?;
             let tracks = &body["data"]["me"]["library"]["tracks"];
@@ -412,6 +476,19 @@ impl Client {
 
     /// The whole playlist: one page for the name and total, then every other page at once.
     pub async fn playlist(&self, id: &str, on_progress: impl Fn(usize, usize)) -> Result<Playlist> {
+        match self.playlist_there(id, &on_progress).await {
+            Err(e) if self.app => {
+                log::warn!("spotify fetchPlaylist: {e:#}; trying the Web API");
+                let list = self.web_api(&format!("https://api.spotify.com/v1/playlists/{id}")).await?;
+                let name = list["name"].as_str().map(str::trim).filter(|s| !s.is_empty()).context("Spotify returned no playlist name")?.to_owned();
+                let first = if list["tracks"].is_object() { &list["tracks"] } else { &list["items"] };
+                to_playlist(name, cover(&list["images"]), &self.web_api_songs(first.clone(), on_progress).await?)
+            }
+            res => res,
+        }
+    }
+
+    async fn playlist_there(&self, id: &str, on_progress: impl Fn(usize, usize)) -> Result<Playlist> {
         let first = self.page(id, 0, PAGE).await?;
         let name = first["name"].as_str().map(str::trim).filter(|s| !s.is_empty()).context("Spotify returned no playlist name")?.to_owned();
         let cover = first["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| cover(&i["sources"]));
@@ -570,8 +647,8 @@ fn parse_track(item: &Value) -> Option<Track> {
     }
     let name = track["name"].as_str()?.trim();
     let uri = track["uri"].as_str().filter(|u| !u.is_empty()).map(str::to_owned);
-    if track["__typename"] == "LocalTrack" {
-        let artists = split_artists(track["artistName"].as_str().unwrap_or_default());
+    if track["__typename"] == "LocalTrack" || track["is_local"] == true {
+        let artists = split_artists(track["artistName"].as_str().or(track["artists"][0]["name"].as_str()).unwrap_or_default());
         return (!name.is_empty()).then(|| Track { name: name.to_owned(), artists, local: true, art: None, duration: None, uri });
     }
     let artists = track["artists"]["items"].as_array().or(track["artists"].as_array())?;
@@ -582,7 +659,7 @@ fn parse_track(item: &Value) -> Option<Track> {
         .filter(|s| !s.is_empty())
         .map(str::to_owned)
         .collect();
-    let art = art(&track["albumOfTrack"]["coverArt"]["sources"]);
+    let art = art(&track["albumOfTrack"]["coverArt"]["sources"]).or_else(|| art(&track["album"]["images"]));
     let duration = [&track["trackDuration"]["totalMilliseconds"], &track["duration"]["totalMilliseconds"], &track["duration_ms"]]
         .into_iter()
         .find_map(Value::as_u64)
@@ -593,6 +670,32 @@ fn parse_track(item: &Value) -> Option<Track> {
 /// A local file's artist field, which lists every artist in one string.
 fn split_artists(s: &str) -> Vec<String> {
     s.split([',', ';']).map(str::trim).filter(|a| !a.is_empty()).map(str::to_owned).collect()
+}
+
+fn http() -> Result<reqwest::Client> {
+    Ok(crate::proxy::apply(reqwest::Client::builder())
+        .user_agent(UA)
+        .connect_timeout(crate::proxy::CONNECT)
+        .timeout(std::time::Duration::from_secs(20))
+        .build()?)
+}
+
+/// Signs in with the listener's own browser. What comes back is kept like an `sp_dc` cookie.
+pub async fn sign_in(open: impl FnOnce(&str) -> Result<()>, wanted: impl Fn() -> bool) -> Result<Option<String>> {
+    let Some(grant) = oauth::sign_in(&http()?, &SIGN_IN, open, wanted).await? else { return Ok(None) };
+    Ok(Some(format!("{APP}{}", grant.renew.context("Spotify gave nothing to stay signed in with")?)))
+}
+
+async fn app_access(http: &reqwest::Client, renew: &str, data_dir: &Path) -> Result<String> {
+    let changed = |new: &str| {
+        // Not when it was signed out meanwhile.
+        if crate::vault::get(super::VAULT, data_dir).is_some_and(|b| b == format!("{APP}{renew}").as_bytes())
+            && let Err(e) = crate::vault::set(super::VAULT, data_dir, format!("{APP}{new}").as_bytes())
+        {
+            log::warn!("couldn't keep the Spotify sign-in: {e:#}");
+        }
+    };
+    ACCESS.access(http, &SIGN_IN, renew, changed).await.map_err(|e| if e.is::<oauth::Refused>() { SignedOut.into() } else { e.context("Spotify refused access") })
 }
 
 async fn access_token(http: &reqwest::Client, sp_dc: Option<&str>, device_id: &str) -> Result<(String, String)> {
@@ -856,6 +959,21 @@ mod tests {
         assert!(matches!(&got[1].items[0], Item::Album { line, .. } if line == "Lil B"));
         assert!(matches!(&got[1].items[1], Item::Artist { name, .. } if name == "Lil B"));
         assert!(matches!(&got[2].items[0], Item::Song(t) if t.name == "B.O.R."));
+    }
+
+    #[test]
+    fn the_web_apis_songs_read_like_the_web_players() {
+        let items = [
+            json!({"added_at": "2026-01-01", "track": {"name": "Song", "uri": "spotify:track:1", "duration_ms": 61_600, "is_local": false,
+                "artists": [{"name": "One"}, {"name": "Two"}], "album": {"images": [{"url": "https://i/640", "height": 640, "width": 640}, {"url": "https://i/64", "height": 64, "width": 64}]}}}),
+            json!({"track": {"name": "File", "uri": "spotify:local:x", "is_local": true, "artists": [{"name": "One, Two"}], "album": {"images": []}}}),
+            json!({"track": null}),
+        ];
+        let list = to_playlist("List".into(), None, &items).unwrap();
+        assert_eq!((list.tracks.len(), list.skipped), (2, 1));
+        let (song, file) = (&list.tracks[0], &list.tracks[1]);
+        assert_eq!((song.artist_line().as_str(), song.duration, song.art.as_deref()), ("One, Two", Some(62), Some("https://i/64")));
+        assert!(file.local && file.artists == ["One", "Two"]);
     }
 
     #[test]

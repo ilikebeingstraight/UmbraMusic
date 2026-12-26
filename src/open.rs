@@ -59,6 +59,23 @@ fn command(target: &OsStr, original: Option<&Original>) -> Command {
     cmd
 }
 
+/// Show a page in the listener's own browser.
+pub fn browser(page: &str) -> std::io::Result<()> {
+    #[cfg(windows)]
+    {
+        use windows::Win32::UI::Shell::ShellExecuteW;
+        use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
+        use windows::core::{HSTRING, w};
+        // SAFETY: strings that outlive the call. Up to 32 it's an error.
+        let res = unsafe { ShellExecuteW(None, w!("open"), &HSTRING::from(page), None, None, SW_SHOWNORMAL) };
+        if res.0 as usize <= 32 { Err(std::io::Error::other("no browser opened")) } else { Ok(()) }
+    }
+    #[cfg(target_os = "macos")]
+    return std::process::Command::new("open").arg(page).spawn().map(drop);
+    #[cfg(all(unix, not(target_os = "macos")))]
+    url(page)
+}
+
 /// Open a link or a path with the desktop's opener.
 #[cfg(all(unix, not(target_os = "macos")))]
 pub fn url(target: impl AsRef<OsStr>) -> std::io::Result<()> {
