@@ -13,7 +13,7 @@ Umbra is a rebranded, restyled fork of [**Aeri**](https://github.com/grapedjuice
 - **Smoke from the cover.** The album art drifts behind the app as silver smoke. With nothing playing, dark folds of fabric take its place.
 - **Floating layout.** The player bar and sidebar are glass panels that float over the page.
 - **Dissolving lyrics.** The current line glows silver, and the ones before it blur into the dark.
-- **Spotify playlists beside your YouTube Music ones.** Sign in to both under **Settings › Account** and the sidebar and library list them in two groups. A Spotify playlist opens and plays like any other: its songs are found on YouTube Music as the list loads. Nothing is copied or changed on Spotify.
+- **Spotify playlists beside your YouTube Music ones.** Sign in to both under **Settings › Account**, and the sidebar and library list them in two groups. A Spotify playlist opens and plays like any other: its songs are found on YouTube Music as the list loads. Nothing is copied or changed on Spotify.
 - **Small motions.** Pages, highlights, covers and likes move a little, and everything stands still when nothing happens.
 - **The reveal.** On first launch a shadow reaches out and breaks up into the wordmark. Any click, key or song skips it, and so does turning animations off. Click the U in **Settings › About** to see it again.
 - **Its own app.** Umbra keeps its own data and sign-in, so it can sit beside Aeri.
@@ -28,6 +28,8 @@ Everything else is Aeri's: synced karaoke lyrics, playlists, downloads, equalize
 ## Install
 
 Download `Umbra-Setup` from the [latest release](https://github.com/ilikebeingstraight/UmbraMusic/releases/latest) and open it. Then type **Umbra** in the Start menu. To take it off again, use Windows' list of installed apps.
+
+![Umbra's installer](docs/installer.png)
 
 The file isn't signed, so Windows may warn that it doesn't know the publisher. The portable zip runs from any folder without installing.
 
