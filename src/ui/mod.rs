@@ -175,6 +175,40 @@ pub(super) const START_PAGES: [(&str, Page); 11] = [
     ("downloads", Page::Library(LibTab::Downloads)),
 ];
 
+/// Whose feed Home shows.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Debug, Default)]
+pub enum HomeFeed {
+    #[default]
+    YouTube,
+    Spotify,
+    /// Both, a shelf of each in turn.
+    Mixed,
+}
+
+impl HomeFeed {
+    pub(super) const ALL: [Self; 3] = [Self::YouTube, Self::Spotify, Self::Mixed];
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::YouTube => "youtube",
+            Self::Spotify => "spotify",
+            Self::Mixed => "mixed",
+        }
+    }
+
+    fn from_key(key: &str) -> Self {
+        Self::ALL.into_iter().find(|f| f.key() == key).unwrap_or_default()
+    }
+
+    pub(super) fn label(self) -> &'static str {
+        match self {
+            Self::YouTube => "YouTube Music",
+            Self::Spotify => "Spotify",
+            Self::Mixed => crate::tr!("nav-feed-mixed"),
+        }
+    }
+}
+
 fn start_page_label(page: &Page) -> String {
     match page {
         Page::Explore => crate::tr!("nav-explore").to_owned(),
@@ -1226,6 +1260,7 @@ pub struct App {
     good_window: Option<String>,
     /// The sidebar is a narrow icon rail.
     sidebar_collapsed: bool,
+    home_feed: HomeFeed,
     /// The sidebar's YouTube Music and Spotify playlists folded away.
     lists_folded: [bool; 2],
     actions: Vec<Action>,
@@ -1633,6 +1668,7 @@ impl App {
             trim: Trim::No,
             good_window: get("window"),
             sidebar_collapsed: get("sidebar_collapsed").is_some_and(|v| v == "1"),
+            home_feed: HomeFeed::from_key(&get("home_feed").unwrap_or_default()),
             lists_folded: ["lists_folded_youtube", "lists_folded_spotify"].map(|k| get(k).is_some_and(|v| v == "1")),
             update_checked: None,
             update_announced: false,
@@ -2045,6 +2081,9 @@ impl App {
         }
         if self.page == Page::Home {
             self.home_stale = true;
+            if self.home_feed != HomeFeed::YouTube {
+                self.transfer.feed(&self.backend, true);
+            }
         }
         let changed = self.page_changed;
         self.page_loaded();
@@ -3465,6 +3504,7 @@ impl App {
         let start = START_PAGES.iter().find(|(.., p)| *p == self.start_page).map_or("home", |(k, ..)| k);
         storage.set_string("start_page", start.to_owned());
         storage.set_string("sidebar_collapsed", b(self.sidebar_collapsed));
+        storage.set_string("home_feed", self.home_feed.key().to_owned());
         storage.set_string("lists_folded_youtube", b(self.lists_folded[0]));
         storage.set_string("lists_folded_spotify", b(self.lists_folded[1]));
         storage.set_string("youtube_links", b(self.youtube_links));

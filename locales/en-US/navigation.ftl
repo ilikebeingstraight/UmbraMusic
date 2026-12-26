@@ -18,6 +18,19 @@ nav-sign-in = Sign in
 nav-sign-in-playlists = Sign in to see your playlists
 # Above the name of a playlist that's on Spotify.
 nav-spotify-playlist = Spotify playlist
+nav-spotify-album = Spotify album
+nav-spotify-artist = Artist on Spotify
+# Under an artist's name on a card in the Spotify feed.
+nav-spotify-artist-card = Artist
+# What an artist's page from Spotify lists.
+nav-spotify-popular = Popular songs
+# The heading Spotify leaves out over what was played lately.
+nav-spotify-recent = Recently played
+# The switch over Home, beside "YouTube Music" and "Spotify": both feeds in one.
+nav-feed-mixed = Mixed
+nav-feed-switch = Whose feed Home shows
+nav-spotify-feed-sign-in = Sign in to Spotify to see your feed here.
+nav-spotify-feed-failed = Couldn't load your Spotify feed
 # Under the Spotify sign-in in Settings › Account.
 nav-spotify-plays = Your Spotify playlists show under your YouTube Music ones, in the sidebar and the library. Their songs play from YouTube Music, and nothing is copied or changed on Spotify.
 nav-playlists-failed = Couldn't load your playlists

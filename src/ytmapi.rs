@@ -133,6 +133,11 @@ impl Api {
         *self.locale.read().unwrap()
     }
 
+    /// This computer's time zone by its IANA name.
+    pub fn time_zone(&self) -> &str {
+        &self.tz.0
+    }
+
     pub fn account(&self) -> Option<Arc<Session>> {
         self.account.read().unwrap().clone()
     }

@@ -26,7 +26,7 @@ pub const KEYS: &[&str] = &[
     "crossfade_skips", "eq", "eq_gains", "eq_no_clip", "crossfeed", "mono", "balance", "tempo", "keep_pitch", "reverb_room", "sing_on", "sing_level", "sing_model",
     // Content
     "hide_search_videos", "home_videos", "home_video_widescreen", "hide_explicit", "playlist_suggestions", "podcasts", "comments", "restricted_mode", "content_language", "content_country",
-    "hidden_home_sections", "hidden_tracks", "start_page", "youtube_links",
+    "hidden_home_sections", "hidden_tracks", "start_page", "home_feed", "youtube_links",
     // Likes and dislikes
     "ratings_player_button", "ratings_list_icons", "ratings_dim_disliked", "ratings_skip_disliked", "ratings_confirm_unlike",
     "ratings_unlike_notices", "ratings_dislike_notices", "ratings_unlike_hold_ms",
@@ -58,7 +58,7 @@ const NUMBERS: &[&str] = &[
 ];
 /// The preferences saved as a word or a short line of text.
 const TEXT: &[&str] = &[
-    "normalize", "crossfade_style", "crossfeed", "reverb_room", "content_language", "content_country", "start_page", "download_lyrics",
+    "normalize", "crossfade_style", "crossfeed", "reverb_room", "content_language", "content_country", "start_page", "home_feed", "download_lyrics",
     "download_format", "language", "appearance", "custom_accent", "theme", "font", "lyric_providers", "lyric_lang", "lyric_skip_languages", "lyric_weight",
     "lyric_look", "lyric_font", "update_channel", "sing_model",
 ];

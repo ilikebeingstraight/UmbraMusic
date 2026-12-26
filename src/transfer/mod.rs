@@ -210,6 +210,27 @@ pub enum Lists {
     Failed(String),
 }
 
+/// Spotify's home feed, as Home shows it.
+pub enum Feed {
+    SignedOut,
+    Loading,
+    Ready(Arc<Vec<crate::model::Shelf>>),
+    /// What went wrong, in words to show.
+    Failed(String),
+}
+
+#[derive(Default)]
+struct FeedState {
+    shelves: Option<Arc<Vec<crate::model::Shelf>>>,
+    error: Option<String>,
+    loading: bool,
+    /// When it was last asked for.
+    at: Option<Instant>,
+}
+
+/// A feed older than this is read again when Home shows it: it changes through the day.
+const FEED_LIFE: Duration = Duration::from_secs(30 * 60);
+
 /// A transfer that stopped part way, from an earlier run.
 #[derive(Clone)]
 pub struct Resumable {
@@ -228,6 +249,7 @@ pub struct Transfer {
     pub account: Mutex<Account>,
     /// Its playlists as cards, made once: they're drawn every frame.
     cards: Mutex<Arc<Vec<crate::model::Card>>>,
+    feed: Mutex<FeedState>,
     pub resumable: Mutex<Option<Resumable>>,
     pub lookup: Mutex<Option<Lookup>>,
     /// Playlists kept in sync with Spotify, and each as its row shows it.
@@ -282,6 +304,7 @@ impl Transfer {
             job: Mutex::new(None),
             account: Mutex::new(if crate::vault::get(VAULT, data_dir).is_some() { Account::Unknown } else { Account::SignedOut }),
             cards: Default::default(),
+            feed: Default::default(),
             lookup: Mutex::new(None),
             resumable: Mutex::new(None),
             links: Mutex::new(Vec::new()),
@@ -332,6 +355,7 @@ impl Transfer {
     /// Sign the Spotify side in or out; `None` signs out.
     pub fn set_cookie(self: &Arc<Self>, sp_dc: Option<String>, rt: &crate::backend::Backend) {
         listen::forget();
+        *self.feed.lock().unwrap() = FeedState::default();
         match sp_dc {
             Some(c) => {
                 if let Err(e) = crate::vault::set(VAULT, &self.data_dir, c.as_bytes()) {
@@ -401,6 +425,42 @@ impl Transfer {
     pub fn ensure_account(self: &Arc<Self>, rt: &crate::backend::Backend) {
         if matches!(*self.account.lock().unwrap(), Account::Unknown) {
             self.load_account(rt);
+        }
+    }
+
+    /// Spotify's home feed. Asked for the first time it's shown, when it's old, and `again`
+    /// when the listener refreshes it; the last one stays until the new one is here.
+    pub fn feed(self: &Arc<Self>, rt: &crate::backend::Backend, again: bool) -> Feed {
+        if matches!(*self.account.lock().unwrap(), Account::SignedOut) {
+            return Feed::SignedOut;
+        }
+        let mut f = self.feed.lock().unwrap();
+        let due = again || f.at.is_none_or(|at| at.elapsed() > FEED_LIFE);
+        if due && !f.loading {
+            (f.loading, f.at, f.error) = (true, Some(Instant::now()), None);
+            let (this, api) = (self.clone(), rt.api());
+            let generation = self.account_gen.load(Ordering::Relaxed);
+            rt.spawn(async move {
+                let got = listen::feed(&api).await;
+                // Signed out, or in as someone else, meanwhile: that one asks for its own.
+                if this.account_gen.load(Ordering::Relaxed) == generation {
+                    let mut f = this.feed.lock().unwrap();
+                    f.loading = false;
+                    match got {
+                        Ok(shelves) => f.shelves = Some(Arc::new(shelves)),
+                        Err(e) => {
+                            log::warn!("spotify home: {e:#}");
+                            f.error = Some(if e.is::<spotify::SignedOut>() { e.to_string() } else { crate::tr!("nav-spotify-feed-failed").to_owned() });
+                        }
+                    }
+                }
+                this.wake();
+            });
+        }
+        match (&f.shelves, &f.error) {
+            (Some(shelves), _) => Feed::Ready(shelves.clone()),
+            (None, Some(e)) if !f.loading => Feed::Failed(e.clone()),
+            _ => Feed::Loading,
         }
     }
 

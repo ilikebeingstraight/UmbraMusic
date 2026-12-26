@@ -10,11 +10,11 @@ use super::{arrive, motion};
 use super::widgets::{self, HeaderButton, RowOpts, card, card_sized, chip, h_scroll, h_scroll_widths, named, paint_cover, pill, shelf_arrows, shelf_header, shelf_header_action, track_row};
 use super::find::{ListFind, Sort};
 use super::row_drag::{self, RowDrag};
-use super::{Action, App, LibTab, Page, Selection};
+use super::{Action, App, HomeFeed, LibTab, Page, Selection};
 use crate::backend::{ArtistReleaseLoad, Collection, PlaylistSort, SearchResults, SearchSection};
 use crate::model::{Card, Link, ShelfKind, Target, Track};
 use crate::theme::{self, icon};
-use crate::transfer::{Lists, listen};
+use crate::transfer::{Feed, Lists, listen};
 use crate::ytm::{Scope, Spelling};
 
 const CARD: f32 = 180.0;
@@ -76,7 +76,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
     motion::note_scroll(ui.ctx(), &page, app.page_scrolled);
     selection_bar(app, ui.ctx(), &page, out.inner_rect);
     // Infinite scroll on home: fetch the next shelves when nearing the bottom.
-    if page == Page::Home {
+    if page == Page::Home && app.home_feed != HomeFeed::Spotify {
         let remaining = out.content_size.y - (out.state.clamped_offset().y + out.inner_rect.height());
         if let Some(h) = &mut app.home {
             // A failed fetch reports nothing (it's a quiet request): allow a retry later.
@@ -693,11 +693,117 @@ fn selection_bar(app: &mut App, ctx: &egui::Context, page: &Page, area: Rect) {
 
 // ------------------------------------------------------------------ home
 
+/// What a list from Spotify is, over its name.
+fn spotify_kind(kind: listen::Kind) -> &'static str {
+    match kind {
+        listen::Kind::Album(_) => tr!("nav-spotify-album"),
+        listen::Kind::Artist(_) => tr!("nav-spotify-artist"),
+        listen::Kind::Liked | listen::Kind::Playlist(_) => tr!("nav-spotify-playlist"),
+    }
+}
+
+/// The switch over Home: YouTube Music's feed, Spotify's, or both.
+fn feed_switch(app: &mut App, ui: &mut Ui) {
+    const H: f32 = 40.0;
+    const PAD: f32 = 4.0;
+    let font = theme::semibold(14.0);
+    let widths = HomeFeed::ALL.map(|f| ui.painter().layout_no_wrap(f.label().to_owned(), font.clone(), Color32::WHITE).size().x + 34.0);
+    let (row, _) = ui.allocate_exact_size(vec2(widths.iter().sum::<f32>() + 2.0 * PAD, H), Sense::hover());
+    let r = theme::corner(H / 2.0);
+    ui.painter().rect_filled(row, r, theme::glass(0.05));
+    ui.painter().rect_stroke(row, r, egui::Stroke::new(1.0, theme::glass(0.08)), egui::StrokeKind::Inside);
+    let mut x = row.left() + PAD;
+    let places = widths.map(|w| {
+        let at = Rect::from_min_size(pos2(x, row.top() + PAD), vec2(w, H - 2.0 * PAD));
+        x += w;
+        at
+    });
+    let on = HomeFeed::ALL.iter().position(|f| *f == app.home_feed).unwrap_or(0);
+    let inner = theme::corner(H / 2.0 - PAD);
+    if let Some((at, a)) = motion::glide(ui.ctx(), ui.scope_id().with("feed-pill"), Some((on as u64, places[on]))) {
+        ui.painter().rect_filled(at, inner, theme::glass(0.16 * a));
+    }
+    for (feed, at) in HomeFeed::ALL.into_iter().zip(places) {
+        let picked = feed == app.home_feed;
+        let resp = ui.interact(at, ui.scope_id().with(("feed", feed)), Sense::click()).on_hover_cursor(egui::CursorIcon::PointingHand);
+        resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::RadioButton, true, picked, format!("{}: {}", tr!("nav-feed-switch"), feed.label())));
+        widgets::focus_ring(ui, &resp, at, H / 2.0 - PAD);
+        let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.15);
+        let s = theme::anim_bool(ui.ctx(), resp.id.with("s"), picked, 0.2);
+        ui.painter().text(at.center(), Align2::CENTER_CENTER, feed.label(), font.clone(), theme::lerp_color(theme::text_dim(), theme::text(), h.max(s)));
+        if resp.clicked() {
+            app.home_feed = feed;
+        }
+    }
+}
+
+/// Why there's nothing from Spotify, and the way to change that.
+fn spotify_note(app: &mut App, ui: &mut Ui, feed: &Feed) {
+    let (why, sign_in) = match feed {
+        Feed::SignedOut => (tr!("nav-spotify-feed-sign-in"), true),
+        Feed::Failed(e) => (e.as_str(), false),
+        Feed::Loading | Feed::Ready(_) => return,
+    };
+    ui.add_space(18.0);
+    widgets::note(ui, why, egui::TextStyle::Body.resolve(ui.style()), theme::text_dim());
+    ui.add_space(10.0);
+    if pill(ui, if sign_in { tr!("nav-sign-in") } else { tr!("ui-try-again") }, None, sign_in).clicked() {
+        if sign_in || !app.transfer.retry(&app.backend) {
+            app.settings_tab = SettingsTab::Account;
+            app.settings_page = true;
+            app.actions.push(Action::Go(Page::Settings));
+        } else {
+            app.transfer.feed(&app.backend, true);
+        }
+    }
+}
+
+/// A shelf of Spotify's feed, saying so beside YouTube Music's. True to hide it.
+fn spotify_shelf(ui: &mut Ui, rows: &Rows, liked: &HashSet<String>, acts: &mut Vec<Action>, i: usize, s: &crate::model::Shelf, mixed: bool) -> bool {
+    let id = format!("{:?}", ("home-spotify", i, &s.title));
+    let strap = mixed.then_some("Spotify");
+    let mut hide = false;
+    match &s.kind {
+        ShelfKind::Cards(cards) => cards_shelf(ui, liked, acts, &id, &s.title, strap, None, &cards.iter().collect::<Vec<_>>(), false, Some(&mut hide)),
+        ShelfKind::Songs { tracks, rows: n, .. } => {
+            song_grid(ui, rows, liked, acts, &id, &s.title, strap, tracks, *n, true, false, Some(&mut hide));
+        }
+    }
+    hide
+}
+
 fn home(app: &mut App, ui: &mut Ui, now: f64) {
+    ui.add_space(6.0);
+    feed_switch(app, ui);
+    ui.add_space(12.0);
+    let mixed = app.home_feed == HomeFeed::Mixed;
+    let feed = (app.home_feed != HomeFeed::YouTube).then(|| app.transfer.feed(&app.backend, false));
+    if let Some(feed) = &feed {
+        spotify_note(app, ui, feed);
+    }
+    let theirs = match &feed {
+        Some(Feed::Ready(shelves)) => shelves.as_slice(),
+        _ => &[],
+    };
+    let mut theirs = theirs.iter().enumerate().filter(|(_, s)| !app.hidden_home.contains(&s.title)).collect::<Vec<_>>().into_iter();
+    if app.home_feed == HomeFeed::Spotify {
+        if matches!(feed, Some(Feed::Loading)) {
+            placeholder(app, ui, now, 3, CARD);
+            return;
+        }
+        let rows = Rows::new(app, now);
+        let mut gone = None;
+        for (i, s) in theirs {
+            if spotify_shelf(ui, &rows, &app.liked, &mut app.actions, i, s, false) {
+                gone = Some(s.title.clone());
+            }
+        }
+        app.hidden_home.extend(gone);
+        return;
+    }
     if let Some(h) = &app.home
         && !h.chips.is_empty()
     {
-        ui.add_space(6.0);
         let g = arrive::group(ui, "home-chips");
         ui.horizontal_wrapped(|ui| {
             ui.spacing_mut().item_spacing = vec2(10.0, 10.0);
@@ -726,6 +832,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     // Each chip's feed scrolls on its own.
     let chip = h.chips.iter().find(|c| c.selected).map(|c| c.title.as_str());
     let mut hide_title = None;
+    let mut waiting = false;
     for (i, s) in h.shelves.iter().enumerate() {
         if app.hidden_home.iter().any(|t| same_home_section(t, &s.title)) {
             continue;
@@ -740,6 +847,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
                     continue;
                 }
                 let (strap, thumb) = if s.own { (None, None) } else { (s.strapline.as_deref(), s.strap_thumb.as_deref()) };
+                let strap = strap.or(mixed.then_some("YouTube Music"));
                 if s.speed_dial {
                     speed_dial_shelf(ui, &app.liked, &mut app.actions, &id, title, strap, thumb, &cards, widescreen, Some(&mut hide));
                 } else {
@@ -748,7 +856,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
             }
             ShelfKind::Songs { tracks, rows: n, episodes } => {
                 let more = picks == Some(i) && !h.picks_loading && !h.picks_expanded;
-                if song_grid(ui, &rows, &app.liked, &mut app.actions, &id, title, s.strapline.as_deref(), tracks, *n, !*episodes, more, Some(&mut hide)) && more {
+                if song_grid(ui, &rows, &app.liked, &mut app.actions, &id, title, s.strapline.as_deref().or(mixed.then_some("YouTube Music")), tracks, *n, !*episodes, more, Some(&mut hide)) && more {
                     more_picks = tracks.last().map(|t| t.id.clone());
                 }
             }
@@ -756,11 +864,28 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
         if hide {
             hide_title = Some(s.title.clone());
         }
+        // One of Spotify's after each; where the first goes, a sign that it's on its way.
+        if let Some((k, s)) = theirs.next() {
+            if spotify_shelf(ui, &rows, &app.liked, &mut app.actions, k, s, true) {
+                hide_title = Some(s.title.clone());
+            }
+        } else if matches!(feed, Some(Feed::Loading)) && !waiting {
+            waiting = true;
+            widgets::skeleton(ui, now, 1, CARD);
+        }
+    }
+    let loading_more = h.loading_more.is_some();
+    // The rest of them once YouTube Music has no more, or they'd move down as it goes on.
+    if h.continuation.is_none() && !loading_more {
+        for (k, s) in theirs {
+            if spotify_shelf(ui, &rows, &app.liked, &mut app.actions, k, s, true) {
+                hide_title = Some(s.title.clone());
+            }
+        }
     }
     if let Some(t) = hide_title {
         app.hidden_home.push(t);
     }
-    let loading_more = h.loading_more.is_some();
     if let Some(seed) = more_picks
         && let Some(h) = &mut app.home
     {
@@ -1698,7 +1823,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
             ui.add_space(24.0);
             ui.vertical(|ui| {
                 ui.set_max_width(full.min(760.0));
-                let kind = if is_album { tr!("ui-album") } else if c.is_show() { tr!("ui-podcast") } else if listen::is(id) { tr!("nav-spotify-playlist") } else { tr!("transfer-playlist") };
+                let kind = if is_album { tr!("ui-album") } else if c.is_show() { tr!("ui-podcast") } else if let Some(kind) = listen::kind(id) { spotify_kind(kind) } else { tr!("transfer-playlist") };
                 match &synced {
                     Some(link) => {
                         ui.horizontal(|ui| {

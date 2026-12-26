@@ -31,7 +31,7 @@ const PAGE: usize = 343;
 const LIBRARY_PAGE: usize = 50;
 const CDN: &str = "https://open.spotifycdn.com/cdn/build/web-player/";
 /// The persisted queries this reads, found in the web player's bundle.
-const OPERATIONS: [&str; 4] = ["fetchPlaylist", "fetchLibraryTracks", "libraryV3", "profileAttributes"];
+const OPERATIONS: [&str; 7] = ["fetchPlaylist", "fetchLibraryTracks", "libraryV3", "profileAttributes", "home", "getAlbum", "queryArtistOverview"];
 /// Where the query hashes are cached, so a new bundle (several MB) is read once per web-player release.
 const HASH_CACHE: &str = "spotify_queries.json";
 
@@ -132,7 +132,27 @@ pub struct Client {
     access_token: String,
     client_token: String,
     client_version: String,
+    /// Spotify's name for this browser, which it wants with the home feed.
+    device_id: String,
     hashes: Hashes,
+}
+
+/// One shelf of the home feed.
+pub struct Section {
+    /// None for the ones Spotify shows without a heading.
+    pub title: Option<String>,
+    pub items: Vec<Item>,
+}
+
+/// What stands in the home feed.
+#[derive(Debug, PartialEq)]
+pub enum Item {
+    Liked,
+    /// Their id, name, a line about them (who made it, what's in it) and picture.
+    Playlist { id: String, name: String, line: String, art: Option<String> },
+    Album { id: String, name: String, line: String, art: Option<String> },
+    Artist { id: String, name: String, art: Option<String> },
+    Song(Track),
 }
 
 #[derive(Default, serde::Serialize, serde::Deserialize)]
@@ -140,6 +160,9 @@ struct Hashes {
     /// The bundle they were read from.
     bundle: String,
     ops: std::collections::BTreeMap<String, String>,
+    /// How many were looked for: an older version knew fewer.
+    #[serde(default)]
+    asked: usize,
 }
 
 impl Client {
@@ -174,7 +197,7 @@ impl Client {
         let (token, hashes) = tokio::try_join!(access_token(&http, sp_dc, &device_id), query_hashes(&http, &bundle, data_dir))?;
         let (access_token, client_id) = token;
         let client_token = client_token(&http, &client_version, &client_id, &device_id).await?;
-        Ok(Self { http, access_token, client_token, client_version, hashes })
+        Ok(Self { http, access_token, client_token, client_version, device_id, hashes })
     }
 
     fn hash(&self, operation: &str) -> Result<&str> {
@@ -307,6 +330,54 @@ impl Client {
         })
     }
 
+    /// The home feed: the account's own, or Spotify's for everyone signed out.
+    pub async fn home(&self, time_zone: &str) -> Result<Vec<Section>> {
+        let variables = json!({
+            "homeEndUserIntegration": "INTEGRATION_WEB_PLAYER", "timeZone": time_zone, "sp_t": self.device_id,
+            "facet": "", "sectionItemsLimit": 20, "includeEpisodeContentRatingsV2": false,
+        });
+        let body = self.query("home", variables).await?;
+        let home = &body["data"]["home"];
+        ensure!(home["sectionContainer"]["sections"]["items"].is_array(), crate::tr!("nav-spotify-feed-failed"));
+        Ok(sections(home))
+    }
+
+    /// An album's songs, as a list.
+    pub async fn album(&self, id: &str) -> Result<(Playlist, String)> {
+        const ALBUM_PAGE: usize = 50;
+        let page = |offset: usize| async move {
+            let body = self.query("getAlbum", json!({"uri": format!("spotify:album:{id}"), "locale": "", "offset": offset, "limit": ALBUM_PAGE})).await?;
+            let album = body["data"]["albumUnion"].clone();
+            if album["__typename"] != "Album" {
+                return Err(anyhow::Error::new(NotFound));
+            }
+            Ok(album)
+        };
+        let first = page(0).await?;
+        let mut items: Vec<Value> = first["tracksV2"]["items"].as_array().cloned().unwrap_or_default();
+        let total = first["tracksV2"]["totalCount"].as_u64().unwrap_or(0) as usize;
+        while items.len() < total {
+            let more = page(items.len()).await?["tracksV2"]["items"].as_array().cloned().unwrap_or_default();
+            if more.is_empty() {
+                break;
+            }
+            items.extend(more);
+        }
+        let name = first["name"].as_str().unwrap_or_default().trim().to_owned();
+        Ok((to_playlist(name, cover(&first["coverArt"]["sources"]), &items)?, names(&first["artists"])))
+    }
+
+    /// An artist's best known songs, as a list.
+    pub async fn artist(&self, id: &str) -> Result<Playlist> {
+        let body = self.query("queryArtistOverview", json!({"uri": format!("spotify:artist:{id}"), "locale": "", "includePrerelease": false, "preReleaseV2": false})).await?;
+        let artist = &body["data"]["artistUnion"];
+        if artist["__typename"] != "Artist" {
+            return Err(anyhow::Error::new(NotFound));
+        }
+        let items = artist["discography"]["topTracks"]["items"].as_array().cloned().unwrap_or_default();
+        to_playlist(artist["profile"]["name"].as_str().unwrap_or_default().trim().to_owned(), cover(&artist["visuals"]["avatarImage"]["sources"]), &items)
+    }
+
     /// The signed-in user's Liked Songs: the first page for the total, then the rest at once.
     pub async fn liked(&self, on_progress: impl Fn(usize, usize)) -> Result<Playlist> {
         let page = |offset: usize| async move {
@@ -364,6 +435,75 @@ impl Client {
         items.extend(pages.into_iter().flat_map(|(_, page)| page));
         to_playlist(name, cover, &items)
     }
+}
+
+/// Who's named in a list of artists.
+fn names(artists: &Value) -> String {
+    let names = artists["items"].as_array().into_iter().flatten().filter_map(|a| a["profile"]["name"].as_str());
+    names.collect::<Vec<_>>().join(", ")
+}
+
+/// The feed's shelves with something in them this can open. Podcasts, audiobooks and what
+/// Spotify adds later are left out.
+fn sections(home: &Value) -> Vec<Section> {
+    let label = |v: &Value| v["transformedLabel"].as_str().map(str::trim).filter(|t| !t.is_empty()).map(str::to_owned);
+    let all = home["sectionContainer"]["sections"]["items"].as_array().into_iter().flatten();
+    all.filter_map(|s| {
+        let kind = s["data"]["__typename"].as_str().unwrap_or_default();
+        let title = label(&s["data"]["title"]).or_else(|| match kind {
+            "HomeRecentlyPlayedSectionData" => Some(crate::tr!("nav-spotify-recent").to_owned()),
+            "HomeShortsSectionData" => label(&home["greeting"]),
+            _ => None,
+        });
+        let items: Vec<Item> = s["sectionItems"]["items"].as_array().into_iter().flatten().filter_map(home_item).collect();
+        if items.is_empty() {
+            log::debug!("spotify home: nothing to open in a {kind}");
+        }
+        (!items.is_empty()).then_some(Section { title, items })
+    })
+    .collect()
+}
+
+fn home_item(item: &Value) -> Option<Item> {
+    let data = &item["content"]["data"];
+    let uri = data["uri"].as_str().or(item["uri"].as_str())?;
+    if uri.ends_with(":collection") {
+        return Some(Item::Liked);
+    }
+    let name = |v: &Value| v.as_str().map(str::trim).filter(|n| !n.is_empty()).map(str::to_owned);
+    let (kind, id) = uri.strip_prefix("spotify:")?.split_once(':')?;
+    if id.is_empty() || !id.bytes().all(|b| b.is_ascii_alphanumeric()) {
+        return None;
+    }
+    let id = id.to_owned();
+    Some(match kind {
+        "playlist" => Item::Playlist {
+            id,
+            name: name(&data["name"])?,
+            line: name(&data["description"]).map(|d| plain(&d)).filter(|d| !d.is_empty()).or_else(|| name(&data["ownerV2"]["data"]["name"])).unwrap_or_default(),
+            art: cover(&data["images"]["items"][0]["sources"]),
+        },
+        "album" => Item::Album { id, name: name(&data["name"])?, line: names(&data["artists"]), art: cover(&data["coverArt"]["sources"]) },
+        "artist" => Item::Artist { id, name: name(&data["profile"]["name"])?, art: cover(&data["visuals"]["avatarImage"]["sources"]) },
+        "track" => Item::Song(parse_track(data)?),
+        _ => return None,
+    })
+}
+
+/// A playlist's description without its links: Spotify writes them as HTML.
+fn plain(html: &str) -> String {
+    let mut out = String::with_capacity(html.len());
+    let mut tag = false;
+    for c in html.chars() {
+        match c {
+            '<' => tag = true,
+            '>' if tag => tag = false,
+            c if !tag => out.push(c),
+            _ => {}
+        }
+    }
+    let out = out.replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'").replace("&#39;", "'").replace("&lt;", "<").replace("&gt;", ">");
+    out.trim().to_owned()
 }
 
 fn library_entry(item: &Value) -> Option<Entry> {
@@ -583,6 +723,7 @@ async fn query_hashes(http: &reqwest::Client, bundle: &str, data_dir: &Path) -> 
     if let Some(h) = std::fs::read(&cache).ok().and_then(|b| serde_json::from_slice::<Hashes>(&b).ok())
         && h.bundle == bundle
         && h.ops.contains_key("fetchPlaylist")
+        && h.asked == OPERATIONS.len()
     {
         return Ok(h);
     }
@@ -610,7 +751,7 @@ async fn query_hashes(http: &reqwest::Client, bundle: &str, data_dir: &Path) -> 
         }
     }
     ensure!(ops.contains_key("fetchPlaylist"), "couldn't find Spotify's fetchPlaylist query");
-    let hashes = Hashes { bundle: bundle.to_owned(), ops };
+    let hashes = Hashes { bundle: bundle.to_owned(), ops, asked: OPERATIONS.len() };
     let _ = std::fs::write(&cache, serde_json::to_vec(&hashes).unwrap_or_default());
     Ok(hashes)
 }
@@ -677,6 +818,44 @@ mod tests {
         assert!(Source::parse("https://open.spotify.com/collection/tracks").unwrap() == Source::Liked);
         assert!(Source::parse("https://evil.com/playlist/37i9dQZF1DXcBWIGoYBM5M").is_err());
         assert!(Source::parse("https://open.spotify.com/album/37i9dQZF1DXcBWIGoYBM5M").is_err());
+    }
+
+    #[test]
+    fn a_home_feed_keeps_what_can_be_opened() {
+        let item = |uri: &str, data: Value| json!({"uri": uri, "content": {"data": data}});
+        let art = json!([{"url": "big", "width": 640}, {"url": "mid", "width": 300}, {"url": "small", "width": 64}]);
+        let home = json!({
+            "greeting": {"transformedLabel": "Good evening"},
+            "sectionContainer": {"sections": {"items": [
+                {"data": {"__typename": "HomeShortsSectionData"}, "sectionItems": {"items": [
+                    item("spotify:user:me:collection", json!({"name": "Liked Songs"})),
+                    item("spotify:playlist:abc", json!({"uri": "spotify:playlist:abc", "name": " Daily Mix 1 ", "description": "With <a href=\"x\">Baby Jane</a> &amp; more",
+                        "images": {"items": [{"sources": art}]}, "ownerV2": {"data": {"name": "Spotify"}}})),
+                    item("spotify:playlist:def", json!({"name": "Mine", "description": "", "ownerV2": {"data": {"name": "otka"}}})),
+                ]}},
+                {"data": {"__typename": "HomeRecentlyPlayedSectionData", "title": null}, "sectionItems": {"items": [
+                    item("spotify:album:alb", json!({"name": "6 Kiss", "artists": {"items": [{"profile": {"name": "Lil B"}}]}, "coverArt": {"sources": art}})),
+                    item("spotify:artist:art", json!({"profile": {"name": "Lil B"}, "visuals": {"avatarImage": {"sources": art}}})),
+                ]}},
+                {"data": {"__typename": "HomeGenericSectionData", "title": {"transformedLabel": "Trending songs"}}, "sectionItems": {"items": [
+                    item("spotify:track:trk", json!({"uri": "spotify:track:trk", "name": "B.O.R.", "artists": {"items": [{"profile": {"name": "Lil B"}}]}, "albumOfTrack": {"coverArt": {"sources": art}}})),
+                ]}},
+                // Nothing here to open: a podcast, and something without a name.
+                {"data": {"__typename": "HomeGenericSectionData", "title": {"transformedLabel": "Shows to try"}}, "sectionItems": {"items": [
+                    item("spotify:show:pod", json!({"name": "A podcast"})),
+                    item("spotify:playlist:ghi", json!({"__typename": "NotFound"})),
+                ]}},
+            ]}},
+        });
+        let got = sections(&home);
+        let titles: Vec<_> = got.iter().map(|s| s.title.clone().unwrap_or_default()).collect();
+        assert_eq!(titles, ["Good evening", crate::tr!("nav-spotify-recent"), "Trending songs"]);
+        assert_eq!(got[0].items[0], Item::Liked);
+        assert_eq!(got[0].items[1], Item::Playlist { id: "abc".into(), name: "Daily Mix 1".into(), line: "With Baby Jane & more".into(), art: Some("mid".into()) });
+        assert!(matches!(&got[0].items[2], Item::Playlist { line, art: None, .. } if line == "otka"));
+        assert!(matches!(&got[1].items[0], Item::Album { line, .. } if line == "Lil B"));
+        assert!(matches!(&got[1].items[1], Item::Artist { name, .. } if name == "Lil B"));
+        assert!(matches!(&got[2].items[0], Item::Song(t) if t.name == "B.O.R."));
     }
 
     #[test]

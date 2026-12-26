@@ -13,9 +13,9 @@ use std::time::{Duration, Instant};
 use anyhow::{Context, Result};
 use futures_util::{StreamExt, stream};
 
-use super::spotify::{Client, Entry, Playlist, Source, Track};
+use super::spotify::{Client, Entry, Item, Playlist, Source, Track};
 use crate::backend::Collection;
-use crate::model::{Card, Target, Thumb, Track as YtTrack};
+use crate::model::{self, Card, ShelfKind, Target, Thumb, Track as YtTrack};
 use crate::ytmapi::Api;
 
 const PREFIX: &str = "spotify-";
@@ -40,19 +40,34 @@ pub fn is(id: &str) -> bool {
     id.starts_with(PREFIX)
 }
 
-fn source(id: &str) -> Option<Source> {
-    match id.strip_prefix(PREFIX)? {
-        "liked" => Some(Source::Liked),
-        key => Some(Source::Playlist(key.to_owned())),
-    }
+/// What an id stands for: albums, and artists by their best known songs, are lists here too.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Kind<'a> {
+    Liked,
+    Playlist(&'a str),
+    Album(&'a str),
+    Artist(&'a str),
+}
+
+pub fn kind(id: &str) -> Option<Kind<'_>> {
+    let key = id.strip_prefix(PREFIX)?;
+    Some(match key.split_once('-') {
+        _ if key == "liked" => Kind::Liked,
+        Some(("album", key)) => Kind::Album(key),
+        Some(("artist", key)) => Kind::Artist(key),
+        _ => Kind::Playlist(key),
+    })
 }
 
 /// Its page on Spotify. None for Liked Songs, which only its owner can open.
 pub fn url(id: &str) -> Option<String> {
-    match source(id)? {
-        Source::Playlist(key) => Some(format!("https://open.spotify.com/playlist/{key}")),
-        Source::Liked => None,
-    }
+    let (kind, key) = match kind(id)? {
+        Kind::Playlist(key) => ("playlist", key),
+        Kind::Album(key) => ("album", key),
+        Kind::Artist(key) => ("artist", key),
+        Kind::Liked => return None,
+    };
+    Some(format!("https://open.spotify.com/{kind}/{key}"))
 }
 
 /// The library's playlists as cards.
@@ -75,6 +90,18 @@ pub fn cards(library: &[Entry]) -> Vec<Card> {
         .collect()
 }
 
+/// Something in the home feed as a card. None for a song, which is a row there.
+fn card(item: &Item) -> Option<Card> {
+    let (title, subtitle, art, id, round) = match item {
+        Item::Liked => (crate::tr!("transfer-liked-songs"), crate::tr!("transfer-playlist"), None, id(&Source::Liked), false),
+        Item::Playlist { id: key, name, line, art } => (name.as_str(), line.as_str(), art.as_deref(), format!("{PREFIX}{key}"), false),
+        Item::Album { id: key, name, line, art } => (name.as_str(), line.as_str(), art.as_deref(), format!("{PREFIX}album-{key}"), false),
+        Item::Artist { id: key, name, art } => (name.as_str(), crate::tr!("nav-spotify-artist-card"), art.as_deref(), format!("{PREFIX}artist-{key}"), true),
+        Item::Song(_) => return None,
+    };
+    Some(Card { title: title.to_owned(), subtitle: subtitle.to_owned(), thumbs: thumbs(art), target: Target::Playlist(id), round, links: Vec::new(), album: None })
+}
+
 fn thumbs(art: Option<&str>) -> Vec<Thumb> {
     art.map(|url| Thumb { url: url.to_owned(), width: 300, height: 300 }).into_iter().collect()
 }
@@ -92,7 +119,8 @@ struct Found {
 
 struct Shelf {
     data_dir: PathBuf,
-    lists: Mutex<HashMap<String, (Instant, Arc<Playlist>)>>,
+    /// Each with the line under its name.
+    lists: Mutex<HashMap<String, (Instant, Arc<(Playlist, String)>)>>,
     found: Mutex<Found>,
     /// Since when, and for which sign-in.
     client: tokio::sync::Mutex<Option<(Instant, u64, Arc<Client>)>>,
@@ -141,15 +169,18 @@ impl Shelf {
     }
 
     /// The list as Spotify has it: read again, or as read a moment ago with `kept`.
-    async fn read(&self, id: &str, kept: bool) -> Result<Arc<Playlist>> {
+    async fn read(&self, id: &str, kept: bool) -> Result<Arc<(Playlist, String)>> {
         if kept && let Some((_, list)) = self.lists.lock().unwrap().get(id).filter(|(at, _)| at.elapsed() < FRESH) {
             return Ok(list.clone());
         }
         let epoch = self.epoch();
         let client = self.client(epoch).await?;
-        let list = match source(id).context("not a Spotify list")? {
-            Source::Liked => client.liked(|_, _| {}).await?,
-            Source::Playlist(key) => client.playlist(&key, |_, _| {}).await?,
+        let spotify = || "Spotify".to_owned();
+        let list = match kind(id).context("not a Spotify list")? {
+            Kind::Liked => (client.liked(|_, _| {}).await?, spotify()),
+            Kind::Playlist(key) => (client.playlist(key, |_, _| {}).await?, spotify()),
+            Kind::Album(key) => client.album(key).await?,
+            Kind::Artist(key) => (client.artist(key).await?, crate::tr!("nav-spotify-popular").to_owned()),
         };
         let list = Arc::new(list);
         if self.epoch() == epoch {
@@ -239,18 +270,47 @@ fn shelf() -> Result<&'static Shelf> {
     SHELF.get().context("Spotify isn't set up")
 }
 
+/// Songs shown of a shelf of songs in the home feed, each one looked up.
+const SHELF_SONGS: usize = 12;
+
+/// The home feed of whoever is signed in to Spotify, as Home's shelves.
+pub(super) async fn feed(api: &Api) -> Result<Vec<model::Shelf>> {
+    let shelf = shelf()?;
+    let client = shelf.client(shelf.epoch()).await?;
+    let mut out = Vec::new();
+    for s in client.home(api.time_zone()).await? {
+        let cards: Vec<Card> = s.items.iter().filter_map(card).collect();
+        let kind = if cards.is_empty() {
+            let songs: Vec<Track> = s.items.into_iter().take(SHELF_SONGS).filter_map(|i| if let Item::Song(t) = i { Some(t) } else { None }).collect();
+            let list = Playlist { name: String::new(), art: None, tracks: songs, skipped: 0 };
+            // Without a connection to YouTube Music its shelf is missing; the rest still shows.
+            let tracks = shelf.part(api, &list, 0, SHELF_SONGS).await.map(|(t, _)| t).unwrap_or_default();
+            ShelfKind::Songs { tracks, rows: 4, episodes: false }
+        } else {
+            ShelfKind::Cards(cards)
+        };
+        if matches!(&kind, ShelfKind::Songs { tracks, .. } if tracks.is_empty()) {
+            continue;
+        }
+        let title = s.title.unwrap_or_else(|| "Spotify".to_owned());
+        out.push(model::Shelf { title, strapline: None, strap_thumb: None, own: false, speed_dial: false, kind });
+    }
+    Ok(out)
+}
+
 /// The list's header and first songs, and the token for the rest.
 pub async fn start(api: &Api, id: &str, most: Option<usize>) -> Result<(Collection, Option<String>, usize)> {
     let shelf = shelf()?;
-    let list = shelf.read(id, false).await?;
-    let (tracks, next) = shelf.part(api, &list, 0, FIRST).await?;
+    let read = shelf.read(id, false).await?;
+    let (list, line) = &*read;
+    let (tracks, next) = shelf.part(api, list, 0, FIRST).await?;
     let c = Collection {
         id: id.to_owned(),
         is_album: false,
         save_id: None,
         mix: None,
         title: list.name.clone(),
-        subtitle: "Spotify".to_owned(),
+        subtitle: line.clone(),
         artists: Vec::new(),
         description: None,
         thumbs: thumbs(list.art.as_deref()),
@@ -270,7 +330,7 @@ pub async fn more(api: &Api, token: &str) -> Result<(Vec<YtTrack>, Vec<Option<St
     let (id, from) = at(token).context("not a Spotify list")?;
     let shelf = shelf()?;
     let list = shelf.read(id, true).await?;
-    let (tracks, next) = shelf.part(api, &list, from, NEXT).await?;
+    let (tracks, next) = shelf.part(api, &list.0, from, NEXT).await?;
     Ok((tracks.clone(), vec![None; tracks.len()], next.map(|n| self::token(id, n))))
 }
 
@@ -295,14 +355,16 @@ mod tests {
     fn a_list_keeps_its_name_in_the_app() {
         let key = "37i9dQZF1DXcBWIGoYBM5M";
         let list = Source::Playlist(key.into());
-        assert_eq!(source(&id(&list)), Some(list.clone()));
-        assert_eq!(source(&id(&Source::Liked)), Some(Source::Liked));
+        assert_eq!(kind(&id(&list)), Some(Kind::Playlist(key)));
+        assert_eq!(kind(&id(&Source::Liked)), Some(Kind::Liked));
+        assert_eq!(kind("spotify-album-4m2880"), Some(Kind::Album("4m2880")));
+        assert_eq!(url("spotify-artist-4tZwfg").as_deref(), Some("https://open.spotify.com/artist/4tZwfg"));
         assert_eq!(url(&id(&list)).as_deref(), Some("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"));
         assert_eq!(url(&id(&Source::Liked)), None);
         // YouTube Music's own aren't Spotify's.
         for yt in ["LM", "PLabc", "RDCLAK5uy_x", "VLPLabc", "MPLAUC123"] {
             assert!(!is(yt), "{yt}");
-            assert_eq!(source(yt), None);
+            assert_eq!(kind(yt), None);
         }
         // Lists are kept in files by their id.
         assert!(!id(&list).contains([':', '/', '\\', '*', '?', '"', '<', '>', '|']));
@@ -323,6 +385,38 @@ mod tests {
         assert_eq!(cards[0].subtitle, crate::tr!("status-songs", count = 12u64));
         assert_eq!(cards[1].subtitle, "Mara");
         assert_eq!(cards[1].thumbs.len(), 1);
+    }
+
+    /// The feed Spotify shows everyone, and an album and an artist from it.
+    #[tokio::test]
+    #[ignore = "asks Spotify and YouTube Music"]
+    async fn the_home_feed_live() {
+        let dir = std::env::temp_dir().join(format!("umbra-music-feed-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        init(&dir);
+        let api = Api::new(&dir);
+        let t0 = Instant::now();
+        let shelves = feed(&api).await.unwrap();
+        println!("{} shelves in {:?}", shelves.len(), t0.elapsed());
+        let mut open = Vec::new();
+        for s in &shelves {
+            match &s.kind {
+                ShelfKind::Cards(cards) => {
+                    println!("{}: {} cards, {:?} · {}", s.title, cards.len(), cards[0].title, cards[0].subtitle);
+                    assert!(cards.iter().all(|c| !c.thumbs.is_empty()), "{}: a card without a picture", s.title);
+                    open.push(cards[0].target.clone());
+                }
+                ShelfKind::Songs { tracks, .. } => println!("{}: {} songs, {}", s.title, tracks.len(), tracks[0].title),
+            }
+        }
+        assert!(shelves.len() >= 3);
+        for t in open {
+            let Target::Playlist(id) = t else { panic!("{t:?}") };
+            let (c, ..) = start(&api, &id, None).await.unwrap();
+            println!("{id}: {} · {} · {} of {:?}", c.title, c.subtitle, c.tracks.len(), c.count);
+            assert!(!c.tracks.is_empty());
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// Reads a public list and plays it from YouTube Music, signed out of both.
