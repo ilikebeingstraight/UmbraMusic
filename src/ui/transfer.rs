@@ -65,7 +65,7 @@ pub struct Setup {
     /// The review is open; until then the song list stays up so the matches can be looked over.
     reviewing: bool,
     /// Expandable "Paste sp_dc cookie" input in the Spotify account section.
-    cookie_import_open: bool,
+    pub(super) cookie_import_open: bool,
     cookie_input: String,
 }
 

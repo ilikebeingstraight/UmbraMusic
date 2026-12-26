@@ -37,8 +37,8 @@ The file isn't signed, so Windows may warn that it doesn't know the publisher. T
 
 Browsing and search work without an account. For your playlists and likes, go to **Settings › Account**:
 
-- **Sign in with Google** opens a WebView2 window.
-- **Sign in with cookies** needs no WebView2. Follow the steps shown there. The cookie works like a password: never share it.
+- **On Windows** you sign in with your own browser and paste your cookies: the button leads to the steps, for YouTube Music and for Spotify. Nothing else has to be installed. The cookies work like a password: never share them.
+- **On macOS and Linux** the button opens a sign-in window.
 
 Your sign-in is stored in Windows Credential Manager.
 

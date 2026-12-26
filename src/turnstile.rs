@@ -1,6 +1,6 @@
 //! Cloudflare Turnstile for the Better Lyrics API, completed the same way the browser
 //! extension does: the API's own challenge page runs in a real browser engine
-//! (WebView2) and its widget reports the token. The widget uses
+//! (WKWebView, WebKitGTK) and its widget reports the token. The widget uses
 //! `appearance: interaction-only`, so it normally passes invisibly; if Cloudflare wants
 //! an interaction, the window is shown so the user can complete it. Nothing here
 //! solves or forges the challenge.
@@ -8,19 +8,26 @@
 //! Like the sign-in window, this runs in a child process (`umbra-music --turnstile <dir>`)
 //! because tao and winit can't share a process.
 
+#![cfg_attr(windows, allow(dead_code, unused_imports))]
+
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
+#[cfg(not(windows))]
 use tao::event::{Event, StartCause, WindowEvent};
+#[cfg(not(windows))]
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
+#[cfg(not(windows))]
 use tao::platform::run_return::EventLoopExtRunReturn;
+#[cfg(not(windows))]
 use tao::window::WindowBuilder;
+#[cfg(not(windows))]
 use wry::{PageLoadEvent, WebContext, WebViewBuilder};
 
 pub const FLAG: &str = "--turnstile";
 const CHALLENGE: &str = "https://lyrics.api.dacubeking.com/challenge";
 /// The widget says when it needs an interaction; this is only a fallback in case that
-/// never arrives. Counted from the page having loaded, since a cold WebView2 start can
+/// never arrives. Counted from the page having loaded, since a cold start of the web view can
 /// take longer than an invisible pass does.
 const SHOW_AFTER: Duration = Duration::from_secs(15);
 /// Give Turnstile's own automatic retry time to finish after a retryable error.
@@ -30,6 +37,7 @@ const GIVE_UP_AFTER: Duration = Duration::from_secs(120);
 /// The size the window is created and shown with (and centered with). It must not
 /// change later: show() resizing it would keep the frame's top-left
 /// fixed on macOS and knock the window off-center.
+#[cfg(not(windows))]
 const WINDOW_SIZE: tao::dpi::LogicalSize<f64> = tao::dpi::LogicalSize::new(360.0, 160.0);
 
 /// The challenge page posts to `window.parent`; at top level that is the page itself,
@@ -54,7 +62,14 @@ document.addEventListener('DOMContentLoaded', function () {
 });
 "#;
 
+/// There's no window for it on Windows (that would be WebView2): the other lyrics sources answer.
+#[cfg(windows)]
+pub fn obtain(_: PathBuf) -> anyhow::Result<String> {
+    anyhow::bail!("lyrics verification needs a web page, which isn't shown on Windows")
+}
+
 /// Run the challenge in a child process; returns the Turnstile token.
+#[cfg(not(windows))]
 pub fn obtain(profile_dir: PathBuf) -> anyhow::Result<String> {
     let exe = std::env::current_exe()?;
     let mut cmd = std::process::Command::new(exe);
@@ -88,6 +103,7 @@ pub fn obtain(profile_dir: PathBuf) -> anyhow::Result<String> {
 }
 
 /// Entry point of the child process.
+#[cfg(not(windows))]
 pub fn child_main(profile_dir: PathBuf) {
     match run(profile_dir) {
         Ok(token) => println!("token {token}"),
@@ -101,6 +117,7 @@ fn retryable_error(error: &serde_json::Value) -> bool {
     matches!(code, Some(110600 | 110620 | 200500 | 300000..=300999 | 600000..=600999))
 }
 
+#[cfg(not(windows))]
 fn run(profile_dir: PathBuf) -> anyhow::Result<String> {
     let mut event_loop = EventLoopBuilder::<String>::with_user_event().build();
     // macOS: no Dock icon for a window that's usually never shown, and no taking over
@@ -159,7 +176,7 @@ fn run(profile_dir: PathBuf) -> anyhow::Result<String> {
     let loaded_proxy = proxy.clone();
     let mut context = WebContext::new(Some(profile_dir));
     let webview = crate::login::build_in(
-        crate::proxy::webview(WebViewBuilder::new_with_web_context(&mut context), false)
+        crate::proxy::webview(WebViewBuilder::new_with_web_context(&mut context))
             .with_initialization_script(BRIDGE)
             .with_focused(false)
             .with_ipc_handler(move |req| {
@@ -242,6 +259,7 @@ fn run(profile_dir: PathBuf) -> anyhow::Result<String> {
 /// and floating but must not take the keyboard. Showing alone would on Windows (and with
 /// some X11 window managers), so it's shown unfocusable, then made focusable again so a
 /// click on it works as usual.
+#[cfg(not(windows))]
 fn show(window: &tao::window::Window) {
     if !window.is_visible() {
         window.set_focusable(false);

@@ -1000,6 +1000,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
             }
         }
         // No taller than the room left, however low the window.
+        let mut sign_in = false;
         egui::ScrollArea::vertical().id_salt("sidebar-pl").auto_shrink(false).min_scrolled_height(0.0).scroll_bar_visibility(bars).show(ui, |ui| {
             let folded = app.lists_folded;
             // Last launch's list until the library arrives.
@@ -1011,7 +1012,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
                         widgets::note(ui, crate::tr!("nav-sign-in-playlists"), egui::TextStyle::Body.resolve(ui.style()), theme::text_dim());
                         ui.add_space(8.0);
                         if widgets::pill(ui, crate::tr!("nav-sign-in"), Some(icon::CIRCLE_USER), false).clicked() {
-                            app.start_sign_in(ui.ctx());
+                            sign_in = true;
                         }
                     });
                 }
@@ -1174,6 +1175,9 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
                 None => {}
             }
         });
+        if sign_in {
+            app.start_sign_in(ui.ctx());
+        }
     });
     if !item.hide_divider {
         ui.add_space(8.0);

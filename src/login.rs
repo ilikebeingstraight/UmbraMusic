@@ -1,19 +1,26 @@
 //! "Sign in with Google" and "Sign in to Spotify" windows.
 //!
-//! Opens the service's normal sign-in page in the system webview (WebView2 on Windows,
-//! WKWebView on macOS, WebKitGTK on Linux), waits until the flow lands on the app's
+//! Opens the service's normal sign-in page in the system webview (WKWebView on macOS,
+//! WebKitGTK on Linux; none on Windows, where one signs in with a browser: `App::start_sign_in`), waits until the flow lands on the app's
 //! site, then hands the session cookies (HttpOnly ones included) to the app.
 //!
 //! The window runs in a child process (`umbra-music --login <dir>`): tao and winit crash
 //! when both pump windows in one process (STATUS_FATAL_USER_CALLBACK_EXCEPTION), and a
 //! separate process also returns all webview memory to the OS once sign-in ends.
 
+#![cfg_attr(windows, allow(dead_code))]
+
 use std::path::PathBuf;
 
+#[cfg(not(windows))]
 use tao::event::{Event, WindowEvent};
+#[cfg(not(windows))]
 use tao::event_loop::{ControlFlow, EventLoopBuilder};
+#[cfg(not(windows))]
 use tao::platform::run_return::EventLoopExtRunReturn;
+#[cfg(not(windows))]
 use tao::window::WindowBuilder;
+#[cfg(not(windows))]
 use wry::{PageLoadEvent, WebContext, WebViewBuilder};
 
 /// Which sign-in.
@@ -215,6 +222,7 @@ pub fn webkit_env(cmd: &mut std::process::Command) {
     }
 }
 
+#[cfg(not(windows))]
 /// Entry point of the child process: run the window and report on stdout.
 pub fn child_main(site: Site, profile_dir: PathBuf) {
     match run(site, profile_dir) {
@@ -225,6 +233,7 @@ pub fn child_main(site: Site, profile_dir: PathBuf) {
     }
 }
 
+#[cfg(not(windows))]
 /// Put the webview in its window. On Linux it goes in the GTK box tao made for it:
 /// wry's plain `build` only works with an X11 window that already exists, and these
 /// start hidden (and Wayland has no such window at all).
@@ -240,7 +249,7 @@ pub fn build_in<'a>(builder: WebViewBuilder<'a>, window: &'a tao::window::Window
 }
 
 /// The cookies the browser would send to `url`.
-#[cfg(not(target_os = "macos"))]
+#[cfg(not(any(windows, target_os = "macos")))]
 fn cookies_for(webview: &wry::WebView, url: &str) -> wry::Result<Vec<wry::cookie::Cookie<'static>>> {
     webview.cookies_for_url(url)
 }
@@ -323,6 +332,7 @@ fn edit_menu() -> Option<tray_icon::menu::Menu> {
     Some(menu)
 }
 
+#[cfg(not(windows))]
 fn run(site: Site, profile_dir: PathBuf) -> anyhow::Result<Outcome> {
     let mut event_loop = EventLoopBuilder::<()>::with_user_event().build();
 
@@ -353,7 +363,7 @@ fn run(site: Site, profile_dir: PathBuf) -> anyhow::Result<Outcome> {
     // copy the app takes stops working after some hours. Without them Google signs in
     // the way it does Firefox and Safari, and the copy lasts.
     let webview = build_in(
-        crate::proxy::webview(builder, matches!(site, Site::Google))
+        crate::proxy::webview(builder)
             .with_url(site.start())
             .with_on_page_load_handler(move |ev, url| {
                 if matches!(ev, PageLoadEvent::Finished) && url.starts_with(site.home()) {

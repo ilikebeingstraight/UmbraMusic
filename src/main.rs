@@ -121,25 +121,28 @@ fn main() -> eframe::Result {
         return Ok(());
     }
     // Child-process modes for the webview windows (see login.rs / turnstile.rs).
-    let mut args = std::env::args_os().skip(1);
-    if let (Some(flag), Some(dir)) = (args.next(), args.next()) {
-        if flag == login::FLAG || flag == login::SPOTIFY_FLAG || flag == turnstile::FLAG {
-            // The parent hands its proxy setting down through the environment.
-            proxy::init(std::path::Path::new(""));
-            let language = args.next().and_then(|arg| arg.into_string().ok());
-            i18n::init(language.as_deref());
-        }
-        if flag == login::FLAG {
-            login::child_main(login::Site::Google, dir.into());
-            return Ok(());
-        }
-        if flag == login::SPOTIFY_FLAG {
-            login::child_main(login::Site::Spotify, dir.into());
-            return Ok(());
-        }
-        if flag == turnstile::FLAG {
-            turnstile::child_main(dir.into());
-            return Ok(());
+    #[cfg(not(windows))]
+    {
+        let mut args = std::env::args_os().skip(1);
+        if let (Some(flag), Some(dir)) = (args.next(), args.next()) {
+            if flag == login::FLAG || flag == login::SPOTIFY_FLAG || flag == turnstile::FLAG {
+                // The parent hands its proxy setting down through the environment.
+                proxy::init(std::path::Path::new(""));
+                let language = args.next().and_then(|arg| arg.into_string().ok());
+                i18n::init(language.as_deref());
+            }
+            if flag == login::FLAG {
+                login::child_main(login::Site::Google, dir.into());
+                return Ok(());
+            }
+            if flag == login::SPOTIFY_FLAG {
+                login::child_main(login::Site::Spotify, dir.into());
+                return Ok(());
+            }
+            if flag == turnstile::FLAG {
+                turnstile::child_main(dir.into());
+                return Ok(());
+            }
         }
     }
     // A link (a jam's, or a song, album, artist or playlist on YouTube Music or YouTube):
