@@ -333,15 +333,11 @@ settings-app-icon = 앱 아이콘
 settings-preview = 시사
 settings-preview-desc = 작업 표시줄과 트레이에 표시되는 모습입니다.
 settings-app-icon-named = 앱 아이콘: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = 클래식
-settings-app-icon-smile-ring = 스마일 링
-settings-app-icon-rust-gear = Rust 기어
-settings-app-icon-waveform = 파형
-settings-app-icon-record = 레코드
-settings-app-icon-lit-line = 빛나는 선
-settings-app-icon-duet = 듀엣
-settings-app-icon-warp = 워프
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = 일식
+settings-app-icon-smoke = 연기
+settings-app-icon-midnight = 한밤중
+settings-app-icon-silver = 실버
 
 ## Connections
 

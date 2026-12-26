@@ -100,7 +100,7 @@ rustPlatform.buildRustPackage {
 
   meta = {
     description = "Umbra, a native YouTube Music client";
-    homepage = "https://github.com/grapedjuice/ytm-rs";
+    homepage = "https://github.com/ilikebeingstraight/UmbraMusic";
     license = lib.licenses.gpl3Only;
     mainProgram = "umbra-music";
     platforms = lib.platforms.linux;

@@ -3,16 +3,34 @@
 
 use egui::{Align2, Color32, CornerRadius, Pos2, Rect, Response, Sense, Ui, Vec2, pos2, vec2};
 
-use super::Action;
+use super::{Action, motion};
 use crate::model::{Card, Link, Target, Thumb, Track, pick_thumb, sized};
 use crate::theme::{self, icon};
 use crate::ytm::SongRating;
 
 /// The pointer is over `resp` with no other layer on top there. egui's own `contains_pointer`
 /// looks past the edge of a thin target on a higher layer (the progress line's, just above
-/// the player bar), so whatever's under it would light up as if pointed at.
+/// the player bar), so whatever's under it would light up as if pointed at. Neither is it on
+/// a card behind the floating player bar.
 pub fn pointer_on(resp: &Response) -> bool {
-    resp.contains_pointer() && resp.ctx.input(|i| i.pointer.latest_pos()).and_then(|p| resp.ctx.layer_id_at(p)).is_none_or(|l| l == resp.layer_id)
+    resp.contains_pointer() && !behind_bar(resp) && resp.ctx.input(|i| i.pointer.latest_pos()).and_then(|p| resp.ctx.layer_id_at(p)).is_none_or(|l| l == resp.layer_id)
+}
+
+/// The floating player bar is at `rect` this pass, over the page.
+pub fn cover_page(ctx: &egui::Context, rect: Rect) {
+    let pass = ctx.cumulative_pass_nr();
+    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("page-covered"), (rect, pass)));
+}
+
+/// The pointer is on the floating bar, and `resp` isn't part of that bar.
+fn behind_bar(resp: &Response) -> bool {
+    let Some((bar, pass)) = resp.ctx.data(|d| d.get_temp::<(Rect, u64)>(egui::Id::unique("page-covered"))) else { return false };
+    pass + 1 >= resp.ctx.cumulative_pass_nr() && !bar.contains_rect(resp.rect) && resp.ctx.input(|i| i.pointer.latest_pos()).is_some_and(|p| bar.contains(p))
+}
+
+/// A theme's shadow strength, meant for a dark page, on this one: a light page takes less.
+pub fn shadow_alpha(alpha: f32) -> f32 {
+    if theme::light() { alpha * 0.3 } else { alpha }
 }
 
 pub fn named(resp: Response, name: &str) -> Response {
@@ -561,7 +579,13 @@ pub fn heart(ui: &Ui, center: Pos2, size: f32, fill: f32, outline: Color32, fill
 /// What shows something's on its way: a spinner, or in some themes a shape morphing.
 pub fn loader(ui: &mut Ui) {
     if !crate::preset::active().app.morph_loader {
-        ui.spinner();
+        // An arc that keeps its length: egui's own shrinks to a fleck on each turn.
+        let (rect, _) = ui.allocate_exact_size(Vec2::splat(ui.spacing().interact_size.y), Sense::hover());
+        let turn = ui.input(|i| i.time) as f32 * 4.2;
+        let r = rect.width() * 0.32;
+        let arc = (0..=20).map(|i| rect.center() + Vec2::angled(turn + i as f32 / 20.0 * 4.2) * r).collect();
+        ui.painter().add(egui::Shape::line(arc, egui::Stroke::new(2.0, theme::text_dim())));
+        ui.ctx().request_repaint();
         return;
     }
     let (rect, _) = ui.allocate_exact_size(Vec2::splat(ui.spacing().interact_size.y), Sense::hover());
@@ -1256,7 +1280,7 @@ pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pi
     let img = Rect::from_center_size(rect.min + size / 2.0 - vec2(0.0, cl.lift_px * h), size * ((1.0 + (cl.hover_scale - 1.0) * h) * press));
     let radius = if c.round { img_h / 2.0 } else { theme::card_radius().min(img_h / 2.0) };
     if let Some([y, blur, a]) = cl.shadow.filter(|_| cl.shadow_rest || h > 0.0) {
-        soft_shadow(ui, img.translate(vec2(0.0, y)), radius, blur, if cl.shadow_rest { a } else { a * h });
+        soft_shadow_placed(ui, img.translate(vec2(0.0, y)), radius, blur, shadow_alpha(if cl.shadow_rest { a } else { a * h }));
     }
     // No plate behind a round picture: with its radius it would be a pill under the name.
     if look.card_fill > 0.0 && !c.round {
@@ -1277,6 +1301,7 @@ pub fn card_sized(ui: &mut Ui, c: &Card, size: Vec2, wide: bool, liked: bool, pi
     if let Target::Album(id) | Target::Playlist(id) = &c.target {
         download_veil(ui, img, radius, id);
     }
+    motion::sheen(ui.painter(), img, radius, motion::sweep(ui.ctx(), resp.id.with("sheen"), pointer_on(&resp)));
     if cl.image_outline > 0.0 {
         ui.painter().rect_stroke(img, radius, egui::Stroke::new(1.0, theme::glass(cl.image_outline)), egui::StrokeKind::Inside);
     }
@@ -1504,17 +1529,27 @@ pub fn more_button(ui: &mut Ui, rect: Rect, id: egui::Id, label: &str) -> Respon
     response
 }
 
-/// Frosts behind an open popup and lets it pop in, as the theme has it.
+/// Frosts behind an open popup and lets it pop in out of the spot that was clicked, as the
+/// theme has it.
 fn popup_extras(ctx: &egui::Context, id: egui::Id, open: bool) {
-    let opened = id.with("opened");
+    let (opened, from) = (id.with("opened"), id.with("from"));
     if !open {
-        ctx.data_mut(|d| d.remove::<f64>(opened));
+        ctx.data_mut(|d| {
+            if d.remove_temp::<f64>(opened).is_some() {
+                d.remove::<Option<Pos2>>(from);
+                d.remove::<u64>(opened);
+            }
+        });
         return;
     }
     let look = &crate::preset::active().app;
     let now = ctx.input(|i| i.time);
     let since = ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(opened, || now));
-    ctx.data_mut(|d| d.insert_temp(egui::Id::unique("menu-opened"), since));
+    let pointer = ctx.pointer_interact_pos();
+    let from = ctx.data_mut(|d| {
+        d.insert_temp(egui::Id::unique("menu-opened"), since);
+        *d.get_temp_mut_or_insert_with(from, || pointer)
+    });
     // Off: the menu is open at full size from its first frame.
     let since = if theme::anim_off() { f64::NEG_INFINITY } else { since };
     if look.menu_look.item_slide > 0.0 && now - since < theme::secs(0.2) {
@@ -1532,10 +1567,13 @@ fn popup_extras(ctx: &egui::Context, id: egui::Id, open: bool) {
     };
     let Some(rect) = ctx.memory(|m| m.area_rect(id)) else { return };
     // Set every frame, so the zoom's last frame leaves the menu at full size.
-    let c = rect.center().to_vec2();
+    let c = from.map_or(rect.center(), |p| rect.clamp(p)).to_vec2();
     let layer = egui::LayerId::new(egui::Order::Foreground, id);
     ctx.set_transform_layer(layer, egui::emath::TSTransform::from_translation(c) * egui::emath::TSTransform::from_scaling(scale) * egui::emath::TSTransform::from_translation(-c));
-    if let Some(glass) = look.glass.menu {
+    // At first it's still being measured, and `rect` is beside where it opens.
+    let pass = ctx.cumulative_pass_nr();
+    let placed = pass > ctx.data_mut(|d| *d.get_temp_mut_or_insert_with(opened, || pass)) + 1;
+    if let Some(glass) = look.glass.menu.filter(|_| placed) {
         // In the menu's own layer, before its frame, so it frosts all that's under the menu
         // and zooms with it. A layer of its own fell under Settings' sheet once the menu had
         // been closed, and the sheet's rows showed sharp through the menu (#727).
@@ -2393,6 +2431,10 @@ pub fn track_row_with_artist_links(ui: &mut Ui, t: &Track, o: &RowOpts, video_id
         let fill = if o.current && !rl.current_color.is_empty() { theme::with_alpha(crate::preset::paint(&rl.current_color, o.accent), a) } else { theme::glass(a) };
         row_bg = theme::over(fill, row_bg);
         fill_rounded(ui, rect, rl.radius, fill);
+        if o.current {
+            // Its song has just come on.
+            motion::sheen_of(ui.painter(), rect, rl.radius, motion::song_lit(ui.ctx()), 0.08);
+        }
         let outline = crate::preset::active().app.controls.ghost_outline.max(rl.hover_border);
         if outline > 0.0 && h > 0.0 {
             ui.painter().rect_stroke(rect, rl.radius, egui::Stroke::new(1.0, theme::glass(outline * h)), egui::StrokeKind::Inside);
@@ -2476,6 +2518,8 @@ pub fn track_row_with_artist_links(ui: &mut Ui, t: &Track, o: &RowOpts, video_id
     // fill: a pale one fell to 2:1 there.
     let title_col = if dimmed || o.hidden {
         theme::with_alpha(theme::text_dim(), opacity)
+    } else if o.current && rl.current_plain {
+        theme::text()
     } else if o.current {
         if theme::light() { theme::deepen(o.accent, row_bg, 4.5) } else { o.accent }
     } else {
@@ -2547,6 +2591,7 @@ pub fn track_row_with_artist_links(ui: &mut Ui, t: &Track, o: &RowOpts, video_id
         let button = named(ui.interact(slot, base.id.with(("rating", label)), Sense::click()), label)
             .on_hover_cursor(egui::CursorIcon::PointingHand);
         let gesture = super::ratings::like_gesture(ui, &button, super::ratings::rating_id(t), rating == SongRating::Like, None);
+        let puff = base.id.with(("puff", super::ratings::rating_id(t)));
         let highlighted = button.hovered() || button.has_focus();
         if rating != SongRating::Indifferent || hovered || button.has_focus() {
             if rating == SongRating::Dislike {
@@ -2561,6 +2606,9 @@ pub fn track_row_with_artist_links(ui: &mut Ui, t: &Track, o: &RowOpts, video_id
                 let fill = if rating == SongRating::Like { ink } else { theme::text_dim() };
                 // The pointer only: keyboard focus has its ring, and a filled heart would read as liked.
                 let filled = if rating == SongRating::Like || button.hovered() { 1.0 } else { 0.0 };
+                if rating == SongRating::Like {
+                    motion::smoke_puff(ui.painter(), slot.center(), 14.0, motion::progress(ui.ctx(), puff, motion::SWEEP));
+                }
                 super::ratings::unlike_heart(ui, slot.center(), 14.0, filled, ink, fill, gesture.progress);
             }
             focus_ring(ui, &button, slot, 13.0);
@@ -2571,6 +2619,10 @@ pub fn track_row_with_artist_links(ui: &mut Ui, t: &Track, o: &RowOpts, video_id
             button.clone().on_hover_text(label);
         }
         if gesture.activate {
+            if rating == SongRating::Indifferent {
+                // Smoke once it's liked. From the click, so rows passed by keep nothing.
+                motion::kick(ui.ctx(), puff);
+            }
             acts.push(match rating {
                 SongRating::Like => Action::RemoveLike(super::ratings::rated_track(t)),
                 SongRating::Dislike => Action::RemoveDislike(super::ratings::rating_id(t).to_owned()),
@@ -3227,14 +3279,13 @@ pub(super) fn shelf_drag(ui: &Ui, resp: &Response, state_id: egui::Id) -> ShelfD
     out
 }
 
-/// The skeleton's light band sweeping across `r`, for anything still loading.
+/// Light passing over `r`, for anything still loading: one band crosses the whole window,
+/// and each placeholder shows the part that's over it.
 pub fn shimmer_band(ui: &Ui, r: Rect, radius: f32, time: f64) {
-    let phase = ((time * 0.8) % 1.6) as f32 - 0.3;
-    let x = r.left() + (r.width() + 400.0) * phase - 200.0;
-    let band = Rect::from_min_max(pos2((x - 120.0).max(r.left()), r.top()), pos2((x + 120.0).min(r.right()), r.bottom()));
-    if band.width() > 0.0 {
-        ui.painter().rect_filled(band, radius, theme::glass_panel(0.04));
-    }
+    const WIDE: f32 = 420.0;
+    let screen = ui.ctx().content_rect();
+    let x = egui::lerp(screen.left() - WIDE..=screen.right(), (time * 0.45).fract() as f32);
+    motion::gleam(ui.painter(), r, radius, (x - r.left() + WIDE) / (r.width() + WIDE), WIDE, 0.07);
 }
 
 /// Paint a remote image into `rect`: the skeleton's shimmer while it downloads (not

@@ -333,15 +333,11 @@ settings-app-icon = Значок приложения
 settings-preview = Предпросмотр
 settings-preview-desc = Как значок выглядит на панели задач и в области уведомлений.
 settings-app-icon-named = Значок приложения: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Классическая
-settings-app-icon-smile-ring = Кольцо-улыбка
-settings-app-icon-rust-gear = Шестерёнка Rust
-settings-app-icon-waveform = Звуковая волна
-settings-app-icon-record = Пластинка
-settings-app-icon-lit-line = Светящаяся линия
-settings-app-icon-duet = Дуэт
-settings-app-icon-warp = Искажение
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Затмение
+settings-app-icon-smoke = Дым
+settings-app-icon-midnight = Полночь
+settings-app-icon-silver = Серебро
 
 ## Connections
 

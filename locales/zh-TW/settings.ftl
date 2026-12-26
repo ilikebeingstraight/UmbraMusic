@@ -333,15 +333,11 @@ settings-app-icon = 應用程式圖示
 settings-preview = 預覽
 settings-preview-desc = 在工作列和系統匣裡長這樣。
 settings-app-icon-named = 應用程式圖示：{ $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = 經典
-settings-app-icon-smile-ring = 微笑圈
-settings-app-icon-rust-gear = 鏽齒輪
-settings-app-icon-waveform = 波形
-settings-app-icon-record = 唱片
-settings-app-icon-lit-line = 發光線
-settings-app-icon-duet = 二重唱
-settings-app-icon-warp = 穿梭
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = 日食
+settings-app-icon-smoke = 煙霧
+settings-app-icon-midnight = 午夜
+settings-app-icon-silver = 銀色
 
 ## Connections
 

@@ -23,7 +23,7 @@ use egui::{Color32, Pos2, Rect, Sense, Ui, Vec2, ViewportCommand, WindowLevel, p
 use serde::{Deserialize, Serialize};
 
 use super::widgets::{self, icon_at, named, paint_cover, text_at};
-use super::{Action, App, fmt_time, titlebar};
+use super::{Action, App, fmt_time, motion, titlebar};
 use crate::theme::{self, icon};
 
 // Decisions that are easy to change.
@@ -1551,11 +1551,14 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     let title_w = if cfg!(target_os = "macos") && reveal > 0.0 { text_w - 30.0 * count } else { text_w };
     let (title, artists) = display_text(track.as_ref(), &mut app.mini.artist_buf);
     let explicit = track.as_ref().is_some_and(|t| t.explicit);
-    let tr = super::widgets::title_at(ui, pos2(x0, art.top() + 1.0), title, explicit, theme::semibold(14.5), theme::text(), title_w);
-    if let Some(t) = &track {
-        named(ui.interact(tr, ui.scope_id().with("mini-title"), Sense::hover()), &super::widgets::song_name(&t.title, t.explicit)).on_hover_text(&t.title);
-    }
-    text_at(ui, pos2(x0, art.top() + 22.0), artists, theme::regular(12.5), theme::text_dim(), text_w);
+    let song = track.as_ref().map_or("", |t| t.id.as_str());
+    motion::swap(ui, egui::Id::unique("mini-song"), song, app.queue.index.unwrap_or(0) as i64, |ui| {
+        let tr = super::widgets::title_at(ui, pos2(x0, art.top() + 1.0), title, explicit, theme::semibold(14.5), theme::text(), title_w);
+        if let Some(t) = &track {
+            named(ui.interact(tr, ui.scope_id().with("mini-title"), Sense::hover()), &super::widgets::song_name(&t.title, t.explicit)).on_hover_text(&t.title);
+        }
+        text_at(ui, pos2(x0, art.top() + 22.0), artists, theme::regular(12.5), theme::text_dim(), text_w);
+    });
 
     if !cfg!(target_os = "macos") {
         let backdrop = Rect::from_min_max(pos2(r.right() - 6.0 - 30.0 * count - 2.0, r.top() + 2.0), pos2(r.right() - 2.0, r.top() + 38.0));
@@ -1611,15 +1614,22 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     let gap = if show_dislike { 36.0 } else { 44.0 };
     let cx = (x0 + x1) / 2.0 + if show_dislike { gap / 2.0 } else { 0.0 };
     let enabled = track.is_some();
-    let small = |ui: &mut Ui, c: Pos2, glyph: char, name: &str| -> bool {
+    // Clicked, it nudges `way`.
+    let small = |ui: &mut Ui, c: Pos2, glyph: char, name: &str, way: f32| -> bool {
         let b = Rect::from_center_size(c, Vec2::splat(34.0));
         let mut child = ui.new_child(egui::UiBuilder::new().max_rect(b));
-        widgets::icon_button(&mut child, glyph, 18.0, name, false).clicked()
+        let id = egui::Id::unique(("mini-ctl", glyph));
+        let by = vec2(way * motion::bell(motion::progress(ui.ctx(), id, motion::SETTLE)), 0.0);
+        let clicked = motion::moved(&mut child, by, 1.0, c, 1.0, |ui| widgets::icon_button(ui, glyph, 18.0, name, false)).clicked();
+        if clicked {
+            motion::kick(ui.ctx(), id);
+        }
+        clicked
     };
-    if small(ui, pos2(cx - gap, cy), icon::SKIP_BACK, crate::tr!("ui-previous")) && enabled {
+    if small(ui, pos2(cx - gap, cy), icon::SKIP_BACK, crate::tr!("ui-previous"), -3.0) && enabled {
         app.prev();
     }
-    if small(ui, pos2(cx + gap, cy), icon::SKIP_FORWARD, crate::tr!("ui-next")) && enabled {
+    if small(ui, pos2(cx + gap, cy), icon::SKIP_FORWARD, crate::tr!("ui-next"), 3.0) && enabled {
         app.next();
     }
     let playing = app.playing();
@@ -1628,6 +1638,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
     let ph = theme::anim_bool(&ctx, presp.id.with("h"), presp.hovered(), 0.15);
     let scale = if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + 0.05 * ph };
     let c = pr.center();
+    motion::pulse(ui.painter(), c, 18.0 * scale, motion::changed(&ctx, egui::Id::unique("mini-play-pulse"), playing || app.buffering, motion::SWEEP));
     ui.painter().circle_filled(c, 18.0 * scale, if theme::light() { theme::text() } else { Color32::WHITE });
     play_glyph(app, ui, c, 1.0, theme::on_text(), now);
     if presp.clicked() && enabled {
@@ -1648,6 +1659,7 @@ pub fn strip(app: &mut App, ui: &mut Ui, now: f64) {
         ui.painter().circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
         let size = RATING_ICON_SIZE * (1.0 + 0.25 * (pop * std::f32::consts::PI).sin());
         let outline = theme::lerp_color(theme::lerp_color(theme::text_dim(), theme::text(), lh), theme::RED, pop);
+        motion::smoke_puff(ui.painter(), lpos, RATING_ICON_SIZE, motion::turned_on(&ctx, egui::Id::unique(("mini-puff", &t.id)), liked, motion::SWEEP));
         super::ratings::unlike_heart(ui, lpos, size, pop, outline, theme::RED, gesture.progress);
         if gesture.hint {
             super::ratings::unlike_hint(ui, &lresp);
@@ -1724,15 +1736,19 @@ fn up_next_list(app: &mut App, ui: &mut Ui, area: Rect) {
             let t = &app.queue.entries[i].track;
             let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), UP_NEXT_ROW), Sense::click());
             let resp = named(resp, &super::widgets::song_name(&t.title, t.explicit)).on_hover_cursor(egui::CursorIcon::PointingHand);
-            if resp.hovered() {
-                ui.painter().rect_filled(rect, 6.0, theme::glass(0.08));
-            }
-            let art = Rect::from_min_size(rect.min + Vec2::splat(4.0), Vec2::splat(UP_NEXT_ROW - 8.0));
-            widgets::paint_song_cover(ui, art, t, theme::thumb_radius());
-            let (x, w) = (art.right() + 10.0, rect.right() - art.right() - 16.0);
-            let artists = t.artist_line();
-            text_at(ui, pos2(x, rect.top() + 4.0), &t.title, theme::semibold(12.5), theme::text(), w);
-            text_at(ui, pos2(x, rect.top() + 21.0), &artists, theme::regular(11.5), theme::text_dim(), w);
+            // As a song ends, the rest move up by one.
+            let off = motion::place(ui.ctx(), egui::Id::unique("mini-up-next"), &t.id, (i - start) as f32 * UP_NEXT_ROW, 0.0, UP_NEXT_ROW);
+            motion::moved(ui, vec2(0.0, off), 1.0, Pos2::ZERO, 1.0, |ui| {
+                if resp.hovered() {
+                    ui.painter().rect_filled(rect, 6.0, theme::glass(0.08));
+                }
+                let art = Rect::from_min_size(rect.min + Vec2::splat(4.0), Vec2::splat(UP_NEXT_ROW - 8.0));
+                widgets::paint_song_cover(ui, art, t, theme::thumb_radius());
+                let (x, w) = (art.right() + 10.0, rect.right() - art.right() - 16.0);
+                let artists = t.artist_line();
+                text_at(ui, pos2(x, rect.top() + 4.0), &t.title, theme::semibold(12.5), theme::text(), w);
+                text_at(ui, pos2(x, rect.top() + 21.0), &artists, theme::regular(11.5), theme::text_dim(), w);
+            });
             if resp.clicked() {
                 jump = Some(i);
             }
@@ -1745,16 +1761,14 @@ fn up_next_list(app: &mut App, ui: &mut Ui, area: Rect) {
 
 /// What's on the play button, `k` times the strip's size: play, pause or a spinner.
 fn play_glyph(app: &App, ui: &Ui, c: Pos2, k: f32, glyph: Color32, now: f64) {
-    let morph = theme::anim_bool(ui.ctx(), "mini-play-morph", app.playing() || app.buffering, 0.18);
+    let morph = theme::anim_bool(ui.ctx(), "mini-play-morph", app.playing() || app.buffering, 0.28);
     if app.buffering {
         let a = now as f32 * 6.0;
         let pts = (0..20).map(|i| c + vec2((a + i as f32 * 0.22).cos(), (a + i as f32 * 0.22).sin()) * 7.0 * k).collect();
         ui.painter().add(egui::Shape::Path(egui::epaint::PathShape::line(pts, egui::epaint::PathStroke::new(2.0, glyph))));
         ui.ctx().request_repaint_after(Duration::from_millis(33));
-    } else if morph > 0.5 {
-        widgets::pause_bars(ui, c, 6.5 * k * (2.0 * morph - 1.0).max(0.4), glyph);
     } else {
-        widgets::play_triangle(ui, c, 7.0 * k * (1.0 - 2.0 * morph).max(0.4), glyph);
+        motion::play_shape(ui, c, 7.0 * k, morph, glyph);
     }
 }
 
@@ -1977,8 +1991,11 @@ fn pill_row(app: &mut App, ui: &mut Ui, rect: Rect, reveal: f32, toast: Option<S
             let track = app.queue.current();
             let (title, artists) = display_text(track, &mut app.mini.artist_buf);
             let explicit = track.is_some_and(|t| t.explicit);
-            widgets::title_at(&detail_ui, pos2(x0, cy - 17.0 + dy), title, explicit, theme::semibold(13.0), theme::text(), text_w);
-            text_at(&detail_ui, pos2(x0, cy + 2.0 + dy), artists, theme::regular(11.5), theme::text_dim(), text_w);
+            let song = track.map_or("", |t| t.id.as_str());
+            motion::swap(&mut detail_ui, egui::Id::unique("pill-song"), song, app.queue.index.unwrap_or(0) as i64, |ui| {
+                widgets::title_at(ui, pos2(x0, cy - 17.0 + dy), title, explicit, theme::semibold(13.0), theme::text(), text_w);
+                text_at(ui, pos2(x0, cy + 2.0 + dy), artists, theme::regular(11.5), theme::text_dim(), text_w);
+            });
         }
     }
 
@@ -2528,6 +2545,7 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
         ui.painter().circle_filled(lpos, 16.0, theme::glass(0.1 * lh));
         let size = RATING_ICON_SIZE * (1.0 + 0.25 * (pop * std::f32::consts::PI).sin());
         let outline = theme::lerp_color(theme::lerp_color(theme::text_dim(), theme::text(), lh), theme::RED, pop);
+        motion::smoke_puff(ui.painter(), lpos, RATING_ICON_SIZE, motion::turned_on(&ctx, egui::Id::unique(("mini-puff", &t.id)), liked, motion::SWEEP));
         super::ratings::unlike_heart(ui, lpos, size, pop, outline, theme::RED, gesture.progress);
         if gesture.hint {
             super::ratings::unlike_hint(ui, &lresp);
@@ -2577,6 +2595,7 @@ fn card_body(app: &mut App, ui: &mut Ui, cr: Rect, now: f64) {
     let presp = named(ui.interact(pr, ui.scope_id().with("card-play"), Sense::click()), if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") }).on_hover_cursor(egui::CursorIcon::PointingHand);
     let ph = theme::anim_bool(&ctx, presp.id.with("h"), presp.hovered(), 0.15);
     let scale = if presp.is_pointer_button_down_on() { 0.92 } else { 1.0 + 0.05 * ph };
+    motion::pulse(ui.painter(), pr.center(), 22.0 * scale, motion::changed(&ctx, egui::Id::unique("card-play-pulse"), playing || app.buffering, motion::SWEEP));
     ui.painter().circle_filled(pr.center(), 22.0 * scale, if theme::light() { theme::text() } else { Color32::WHITE });
     play_glyph(app, ui, pr.center(), 1.15, theme::on_text(), now);
     widgets::focus_ring(ui, &presp, pr, 22.0);

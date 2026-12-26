@@ -6,6 +6,7 @@ use std::time::{Duration, Instant};
 use crate::backend::{LinkUse, Req, UnlikeVersions};
 use crate::link::Link;
 use crate::model::{Target, Track};
+use crate::transfer::listen;
 use crate::ytm::SongRating;
 
 use super::lists::{self, LIBRARY_SONGS, LIKED_MUSIC};
@@ -1032,6 +1033,7 @@ fn next_pin(current: &crate::destination::Destination, a: Option<super::Pin>, b:
 pub(super) fn shareable(target: &Target) -> bool {
     match target {
         Target::Album(id) | Target::Artist(id) => !crate::ytm::uploaded(id),
+        Target::Playlist(id) if listen::is(id) => listen::url(id).is_some(),
         Target::Playlist(id) => !crate::ytm::library_artist(id),
         Target::Song(_) => true,
     }
@@ -1041,6 +1043,7 @@ fn share_url(target: &Target, plain: bool) -> String {
     let host = if plain { "www.youtube.com" } else { "music.youtube.com" };
     match target {
         Target::Song(t) => format!("https://{host}/watch?v={}", t.id),
+        Target::Playlist(id) if listen::is(id) => listen::url(id).unwrap_or_default(),
         Target::Playlist(id) => format!("https://{host}/playlist?list={}", crate::ytm::list_id(id)),
         Target::Album(id) => {
             // An album's own page only exists on YouTube Music, but its playlist is the same

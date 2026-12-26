@@ -8,7 +8,7 @@ use crate::downloads::{Moved, Offer};
 use crate::theme;
 
 use super::dialogs::dialog_buttons_or;
-use super::{App, notes, widgets};
+use super::{App, motion, notes, widgets};
 
 /// Where it's kept that it was answered.
 pub(super) const ASKED_KEY: &str = "download_move_asked";
@@ -111,7 +111,7 @@ impl App {
         }
         let accent = self.accent_color();
         widgets::modal_extras(ctx, id());
-        let modal = egui::Modal::new(id()).frame(notes::surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
+        let modal = motion::unfold(ctx, id(), || egui::Modal::new(id()).frame(notes::surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
             ui.set_width(460.0_f32.min(ctx.content_rect().width() - 48.0));
             egui::Frame::new().inner_margin(egui::Margin { left: 26, right: 26, top: 24, bottom: 22 }).show(ui, |ui| {
                 ui.spacing_mut().item_spacing = egui::vec2(0.0, 0.0);
@@ -141,7 +141,7 @@ impl App {
                 let (yes, _, no) = dialog_buttons_or(ui, crate::tr!("dialog-move-downloads"), None, crate::tr!("dialog-move-downloads-keep"), true, accent);
                 (yes, no)
             }).inner
-        });
+        }));
         if moving {
             return;
         }

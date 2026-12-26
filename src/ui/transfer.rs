@@ -1865,6 +1865,32 @@ fn failed(app: &mut App, ui: &mut Ui, e: &str) {
 // ------------------------------------------------------------ settings, sidebar
 
 /// Settings › Import.
+/// Settings › Account: the Spotify sign-in, beside YouTube Music's.
+pub(super) fn settings_account(app: &mut App, ui: &mut Ui) {
+    let xfer = app.transfer.clone();
+    xfer.ensure_account(&app.backend);
+    let account = xfer.account.lock().unwrap().clone();
+    section(ui, "Spotify", None, None, |ui| spotify_account_row(app, ui, &account, false));
+    if !super::pages::filtering() {
+        ui.add_space(8.0);
+        dim(ui, crate::tr!("nav-spotify-plays"));
+    }
+}
+
+impl App {
+    /// Spotify's playlists didn't load: why, and a way on.
+    pub(super) fn spotify_failed(&mut self, ui: &mut Ui, why: &str) {
+        widgets::note(ui, why, egui::TextStyle::Body.resolve(ui.style()), theme::text_dim());
+        ui.add_space(8.0);
+        if pill(ui, crate::tr!("ui-try-again"), None, false).clicked() && !self.transfer.retry(&self.backend) {
+            // Its sign-in has run out: there's nothing to try again with.
+            self.settings_tab = super::pages::SettingsTab::Account;
+            self.settings_page = true;
+            self.actions.push(Action::Go(Page::Settings));
+        }
+    }
+}
+
 pub fn settings_section(app: &mut App, ui: &mut Ui) {
     let xfer = app.transfer.clone();
     xfer.ensure_account(&app.backend);

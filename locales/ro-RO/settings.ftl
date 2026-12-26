@@ -402,15 +402,11 @@ settings-app-icon = Pictograma aplicației
 settings-preview = Previzualizare
 settings-preview-desc = Cum arată în bara de activități și în zona de notificare.
 settings-app-icon-named = Pictograma aplicației: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Clasică
-settings-app-icon-smile-ring = Inel zâmbitor
-settings-app-icon-rust-gear = Roată dințată Rust
-settings-app-icon-waveform = Formă de undă
-settings-app-icon-record = Disc de vinil
-settings-app-icon-lit-line = Linie luminoasă
-settings-app-icon-duet = Duet
-settings-app-icon-warp = Distorsiune
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Eclipsă
+settings-app-icon-smoke = Fum
+settings-app-icon-midnight = Miezul nopții
+settings-app-icon-silver = Argint
 
 ## Connections
 

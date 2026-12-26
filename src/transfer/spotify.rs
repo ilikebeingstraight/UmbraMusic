@@ -62,7 +62,7 @@ impl Track {
 
 pub struct Playlist {
     pub name: String,
-    /// The cover, about 64 px (none for Liked Songs).
+    /// The cover, about 300 px (none for Liked Songs).
     pub art: Option<String>,
     pub tracks: Vec<Track>,
     /// Removed songs, podcast episodes and other items with no title or artist.
@@ -252,7 +252,7 @@ impl Client {
                     name: name.trim().to_owned(),
                     owner: p["owner"]["display_name"].as_str().unwrap_or_default().to_owned(),
                     count: p["tracks"]["total"].as_u64().or(p["items"]["total"].as_u64()).map(|c| c as usize),
-                    art: p["images"].as_array().and_then(|i| i.last()).and_then(|i| i["url"].as_str()).map(str::to_owned),
+                    art: p["images"].as_array().and_then(|i| i.get(1).or(i.first())).and_then(|i| i["url"].as_str()).map(str::to_owned),
                 });
             }
             url = page["next"].as_str().map(str::to_owned);
@@ -297,7 +297,7 @@ impl Client {
     /// A playlist's name, owner, size and cover, from its first page.
     pub async fn playlist_info(&self, id: &str) -> Result<Entry> {
         let p = self.page(id, 0, 1).await?;
-        let art = p["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| art(&i["sources"]));
+        let art = p["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| cover(&i["sources"]));
         Ok(Entry {
             source: Source::Playlist(id.to_owned()),
             name: p["name"].as_str().unwrap_or_default().trim().to_owned(),
@@ -343,7 +343,7 @@ impl Client {
     pub async fn playlist(&self, id: &str, on_progress: impl Fn(usize, usize)) -> Result<Playlist> {
         let first = self.page(id, 0, PAGE).await?;
         let name = first["name"].as_str().map(str::trim).filter(|s| !s.is_empty()).context("Spotify returned no playlist name")?.to_owned();
-        let cover = first["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| art(&i["sources"]));
+        let cover = first["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| cover(&i["sources"]));
         let total = first["content"]["totalCount"].as_u64().unwrap_or(0) as usize;
         let mut items: Vec<Value> = first["content"]["items"].as_array().cloned().unwrap_or_default();
         let total = total.max(items.len());
@@ -380,19 +380,30 @@ fn library_entry(item: &Value) -> Option<Entry> {
             let id = data["uri"].as_str()?.strip_prefix("spotify:playlist:")?.to_owned();
             let name = data["name"].as_str()?.trim().to_owned();
             let owner = data["ownerV2"]["data"]["name"].as_str().unwrap_or_default().to_owned();
-            let art = data["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| art(&i["sources"]));
+            let art = data["images"]["items"].as_array().and_then(|i| i.first()).and_then(|i| cover(&i["sources"]));
             Some(Entry { source: Source::Playlist(id), name, owner, count: None, art })
         }
         _ => None,
     }
 }
 
-/// The smallest image at least 60 px wide (Spotify lists 64, 300 and 640).
+/// A song's picture, beside its name.
 fn art(sources: &Value) -> Option<String> {
+    picture(sources, 60)
+}
+
+/// A playlist's own, as large as a card shows it.
+fn cover(sources: &Value) -> Option<String> {
+    picture(sources, 250)
+}
+
+/// The smallest image at least `least` px wide (Spotify lists 64, 300 and 640), or the
+/// first: a playlist's own cover comes in one size, without saying which.
+fn picture(sources: &Value, least: u64) -> Option<String> {
     let list = sources.as_array()?;
     let width = |s: &Value| s["width"].as_u64().unwrap_or(0);
     list.iter()
-        .filter(|s| width(s) >= 60)
+        .filter(|s| width(s) >= least)
         .min_by_key(|s| width(s))
         .or_else(|| list.first())
         .and_then(|s| s["url"].as_str())

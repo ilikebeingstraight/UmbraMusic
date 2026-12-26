@@ -5,8 +5,9 @@
 
 use egui::{Id, Pos2, Rect, Sense, Ui, Vec2, pos2, vec2};
 
+use super::motion;
 use super::queue::Entry;
-use super::widgets::{paint_cover, row_height, text_at};
+use super::widgets::{paint_cover, row_height, soft_shadow, text_at};
 use crate::model::Track;
 use crate::theme;
 
@@ -16,6 +17,8 @@ const SCROLL_EDGE: f32 = 56.0;
 const SCROLL_SPEED: f32 = 900.0;
 /// How far left or right of the list a drop still counts.
 const SIDE_MARGIN: f32 = 40.0;
+/// Where on the song following the pointer it's held.
+const HOLD: Vec2 = vec2(28.0, 28.0);
 
 pub struct RowDrag {
     list: Id,
@@ -62,6 +65,15 @@ impl Rows {
             None => y,
         };
         self.first + gap_at(y, self.top, h, self.lowest.saturating_sub(self.first), self.end.saturating_sub(self.first))
+    }
+
+    /// Where the song held at `p` is drawn, from the top of the list, and row `i`'s place.
+    fn held_y(&self, p: Pos2, h: f32) -> f32 {
+        p.y - HOLD.y - self.top + self.first as f32 * h
+    }
+
+    fn row_y(&self, i: usize, h: f32) -> f32 {
+        i as f32 * h + self.spaced.filter(|&(after, _)| i > after).map_or(0.0, |(_, px)| px)
     }
 
     /// Where the line for gap `g` goes.
@@ -142,10 +154,14 @@ pub fn feedback(ui: &mut Ui, drag: &mut Option<RowDrag>, list: Id, rows: Rows) -
     let gap = over.map(|p| rows.gap_at(p.y, h));
     let moves = gap.filter(|&g| g != from && g != from + 1);
     if !down {
+        if let Some(p) = over {
+            motion::let_go(ui.ctx(), list, &id, Some(rows.row_y(from, h)), rows.held_y(p, h));
+        }
         let entry = drag.take().and_then(|d| d.entry);
         return moves.map(|gap| Dropped { from, gap, id, entry });
     }
     if let Some(g) = moves {
+        motion::hold_gap(ui.ctx(), list, g);
         line(ui, rows.gap_y(g, h, ui.spacing().item_spacing.y), width, rows.accent);
     }
     if let Some(p) = over {
@@ -172,8 +188,11 @@ pub fn receive(ui: &Ui, drag: &mut Option<RowDrag>, list: Id, rows: Rows) -> Opt
     let h = row_height(ui);
     let gap = rows.gap_at(p.y, h);
     if !down {
-        return drag.take().map(|d| (gap, d.track));
+        let d = drag.take()?;
+        motion::let_go(ui.ctx(), list, &d.track.id, None, rows.held_y(p, h));
+        return Some((gap, d.track));
     }
+    motion::hold_gap(ui.ctx(), list, gap);
     line(ui, rows.gap_y(gap, h, ui.spacing().item_spacing.y), ui.max_rect().x_range(), rows.accent);
     let speed = edge_speed(p.y, clip.top(), clip.bottom());
     if speed != 0.0 {
@@ -185,10 +204,11 @@ pub fn receive(ui: &Ui, drag: &mut Option<RowDrag>, list: Id, rows: Rows) -> Opt
 /// The line where a dropped song would go, if it's in sight.
 fn line(ui: &Ui, y: f32, width: egui::Rangef, accent: egui::Color32) {
     if ui.clip_rect().y_range().contains(y) {
-        // Over the song following the pointer, which is often right there.
-        let line = ui.ctx().layer_painter(egui::LayerId::new(egui::Order::Debug, Id::unique("row-drag-line")));
-        line.hline(width, y, egui::Stroke::new(2.0, accent));
-        line.circle_filled(pos2(width.min + 3.0, y), 4.0, accent);
+        // The song following the pointer is often right there: the line runs under it, not
+        // through its name, and the end of the line stays in sight over it.
+        let at = |order| ui.ctx().layer_painter(egui::LayerId::new(order, Id::unique("row-drag-line")));
+        at(egui::Order::Foreground).hline(width, y, egui::Stroke::new(2.0, accent));
+        at(egui::Order::Debug).circle_filled(pos2(width.min + 3.0, y), 4.0, accent);
     }
 }
 
@@ -273,16 +293,22 @@ fn follow(ui: &Ui, drag: &Option<RowDrag>, pos: Option<Pos2>, width: f32) {
     ui.ctx().request_repaint();
 }
 
-/// The song following the pointer.
+/// The song following the pointer: picked up, it lifts off the list and stays lifted.
 fn ghost(ui: &Ui, d: &RowDrag, pointer: Pos2, width: f32) {
-    egui::Area::new(Id::unique("row-drag-ghost")).order(egui::Order::Tooltip).interactable(false).fixed_pos(pointer + vec2(-28.0, -28.0)).show(ui.ctx(), |ui| {
+    egui::Area::new(Id::unique("row-drag-ghost")).order(egui::Order::Tooltip).interactable(false).fixed_pos(pointer - HOLD).show(ui.ctx(), |ui| {
         let (rect, _) = ui.allocate_exact_size(vec2(width, 56.0), Sense::hover());
-        ui.painter().rect_filled(rect, theme::corner(8.0), theme::panel(0.92));
-        let img = Rect::from_min_size(rect.min + vec2(8.0, 8.0), Vec2::splat(40.0));
-        paint_cover(ui, img, &d.track.thumbs, theme::thumb_radius(), 1.0);
-        let (x, w) = (img.right() + 10.0, rect.right() - img.right() - 18.0);
-        text_at(ui, pos2(x, rect.top() + 10.0), &d.track.title, theme::semibold(14.0), theme::text(), w);
-        text_at(ui, pos2(x, rect.top() + 30.0), &d.track.artist_line(), theme::regular(12.5), theme::text_dim(), w);
+        let t = motion::ease(motion::appeared(ui.ctx(), Id::unique("row-ghost"), 0.16));
+        motion::moved(ui, Vec2::ZERO, 1.0 + 0.03 * t, rect.center(), 1.0, |ui| {
+            soft_shadow(ui, rect, 8.0, 28.0, 0.5 * t);
+            ui.painter().rect_filled(rect, theme::corner(8.0), theme::panel(0.92));
+            // Its edge: a shadow alone doesn't show on a dark page.
+            ui.painter().rect_stroke(rect, theme::corner(8.0), egui::Stroke::new(1.0, theme::glass(0.12 * t)), egui::StrokeKind::Inside);
+            let img = Rect::from_min_size(rect.min + vec2(8.0, 8.0), Vec2::splat(40.0));
+            paint_cover(ui, img, &d.track.thumbs, theme::thumb_radius(), 1.0);
+            let (x, w) = (img.right() + 10.0, rect.right() - img.right() - 18.0);
+            text_at(ui, pos2(x, rect.top() + 10.0), &d.track.title, theme::semibold(14.0), theme::text(), w);
+            text_at(ui, pos2(x, rect.top() + 30.0), &d.track.artist_line(), theme::regular(12.5), theme::text_dim(), w);
+        });
     });
 }
 

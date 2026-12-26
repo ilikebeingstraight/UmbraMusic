@@ -50,7 +50,7 @@ chmod 644 "$pkg/usr/lib/umbra-music/deb.txt"
 # libraries are loaded at run time: GTK and WebKitGTK bring Wayland's, EGL and most
 # of X11's, but not libxkbcommon-x11, without which the app can't open on X11, so
 # it's added by hand. desktop-file-utils
-# builds the MIME cache that `aeri://` links are found through. WebKitGTK plays
+# builds the MIME cache that `umbramusic://` links are found through. WebKitGTK plays
 # sound through GStreamer's good plugins, without which sign-in freezes at Google's
 # captcha (#625); libwebkit2gtk-4.1-0 depends on them today, and so does the app.
 # Recognize song records with pulseaudio-utils' parec (no library linked: it's only
@@ -66,18 +66,18 @@ cat > "$pkg/DEBIAN/control" <<EOF
 Package: umbra-music
 Version: $epoch$debver
 Architecture: $arch
-Maintainer: grapedjuice <82706397+grapedjuice@users.noreply.github.com>
+Maintainer: ilikebeingstraight <ilikebeingstraight@users.noreply.github.com>
 Installed-Size: $(du -sk "$pkg/usr" | cut -f1)
 Depends: $depends
 Recommends: pulseaudio-utils
 Section: sound
 Priority: optional
-Homepage: https://github.com/grapedjuice/ytm-rs
+Homepage: https://github.com/ilikebeingstraight/UmbraMusic
 Description: Umbra, a native YouTube Music client
- A fast, native YouTube Music client. It used to be called umbra-music.
+ A fast, native YouTube Music client.
 EOF
 
 mkdir -p "$out"
-deb="$out/aeri_${filever}_$arch.deb"
+deb="$out/umbra-music_${filever}_$arch.deb"
 dpkg-deb --build --root-owner-group "$pkg" "$deb"
 echo "Built $deb"

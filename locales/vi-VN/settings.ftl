@@ -333,15 +333,11 @@ settings-app-icon = Biểu tượng ứng dụng
 settings-preview = Xem trước
 settings-preview-desc = Nó trông như thế nào trên thanh tác vụ và trong khay.
 settings-app-icon-named = Biểu tượng ứng dụng: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Cổ điển
-settings-app-icon-smile-ring = Vòng cười
-settings-app-icon-rust-gear = Bánh răng Rust
-settings-app-icon-waveform = Dạng sóng
-settings-app-icon-record = Đĩa than
-settings-app-icon-lit-line = Đường sáng
-settings-app-icon-duet = Song ca
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Nhật thực
+settings-app-icon-smoke = Khói
+settings-app-icon-midnight = Nửa đêm
+settings-app-icon-silver = Bạc
 
 ## Connections
 

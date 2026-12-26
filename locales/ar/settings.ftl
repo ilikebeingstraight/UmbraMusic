@@ -351,15 +351,11 @@ settings-app-icon = أيقونة التطبيق
 settings-preview = معاينة
 settings-preview-desc = شكلها على شريط المهام وفي شريط النظام.
 settings-app-icon-named = أيقونة التطبيق: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = كلاسيكي
-settings-app-icon-smile-ring = حلقة مبتسمة
-settings-app-icon-rust-gear = ترس Rust
-settings-app-icon-waveform = موجة صوتية
-settings-app-icon-record = أسطوانة
-settings-app-icon-lit-line = خط مضيء
-settings-app-icon-duet = ثنائي
-settings-app-icon-warp = انحناء
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = كسوف
+settings-app-icon-smoke = دخان
+settings-app-icon-midnight = منتصف الليل
+settings-app-icon-silver = فضي
 
 ## Connections
 

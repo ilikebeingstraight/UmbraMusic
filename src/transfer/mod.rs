@@ -6,6 +6,7 @@
 //! private playlist or like the songs. The UI reads the shared [`Job`] each frame.
 //! Progress is saved as it goes, so quitting or losing the connection never repeats work.
 
+pub mod listen;
 pub mod spotify;
 pub mod sync;
 
@@ -199,6 +200,16 @@ pub enum Account {
     Failed(String),
 }
 
+/// The signed-in account's playlists, as the sidebar and the library list them.
+pub enum Lists {
+    /// Nobody is signed in to Spotify.
+    None,
+    Loading,
+    Ready(Arc<Vec<crate::model::Card>>),
+    /// What went wrong, in words to show.
+    Failed(String),
+}
+
 /// A transfer that stopped part way, from an earlier run.
 #[derive(Clone)]
 pub struct Resumable {
@@ -215,6 +226,8 @@ pub type Lookup = (String, Option<Result<spotify::Entry, String>>);
 pub struct Transfer {
     pub job: Mutex<Option<Job>>,
     pub account: Mutex<Account>,
+    /// Its playlists as cards, made once: they're drawn every frame.
+    cards: Mutex<Arc<Vec<crate::model::Card>>>,
     pub resumable: Mutex<Option<Resumable>>,
     pub lookup: Mutex<Option<Lookup>>,
     /// Playlists kept in sync with Spotify, and each as its row shows it.
@@ -264,9 +277,11 @@ const SAVED_VERSION: u32 = 1;
 
 impl Transfer {
     pub fn new(data_dir: &Path, wake: Arc<dyn Fn() + Send + Sync>) -> Arc<Self> {
+        listen::init(data_dir);
         let this = Arc::new(Self {
             job: Mutex::new(None),
             account: Mutex::new(if crate::vault::get(VAULT, data_dir).is_some() { Account::Unknown } else { Account::SignedOut }),
+            cards: Default::default(),
             lookup: Mutex::new(None),
             resumable: Mutex::new(None),
             links: Mutex::new(Vec::new()),
@@ -316,6 +331,7 @@ impl Transfer {
 
     /// Sign the Spotify side in or out; `None` signs out.
     pub fn set_cookie(self: &Arc<Self>, sp_dc: Option<String>, rt: &crate::backend::Backend) {
+        listen::forget();
         match sp_dc {
             Some(c) => {
                 if let Err(e) = crate::vault::set(VAULT, &self.data_dir, c.as_bytes()) {
@@ -363,7 +379,10 @@ impl Transfer {
                 return; // signed out or in again meanwhile
             }
             *account = match res {
-                Ok(a) => Account::SignedIn { name: a.name, library: a.library },
+                Ok(a) => {
+                    *this.cards.lock().unwrap() = Arc::new(listen::cards(&a.library));
+                    Account::SignedIn { name: a.name, library: a.library }
+                }
                 Err(e) if e.is::<spotify::SignedOut>() => {
                     crate::vault::delete(VAULT, &this.data_dir);
                     Account::Failed(e.to_string())
@@ -383,6 +402,37 @@ impl Transfer {
         if matches!(*self.account.lock().unwrap(), Account::Unknown) {
             self.load_account(rt);
         }
+    }
+
+    /// The signed-in account's playlists.
+    pub fn lists(&self) -> Lists {
+        match &*self.account.lock().unwrap() {
+            Account::SignedOut => Lists::None,
+            Account::Unknown | Account::Loading => Lists::Loading,
+            Account::SignedIn { .. } => Lists::Ready(self.cards.lock().unwrap().clone()),
+            Account::Failed(e) => Lists::Failed(e.clone()),
+        }
+    }
+
+    /// Dev hook: signed in to Spotify with these public playlists (`name=id,…`), for a look
+    /// at them without an account. Returns them as cards.
+    pub fn pretend(&self, lists: &str) -> Vec<crate::model::Card> {
+        let entry = |source, name: &str, owner: &str, count| spotify::Entry { source, name: name.to_owned(), owner: owner.to_owned(), count, art: None };
+        let mut library = vec![entry(Source::Liked, crate::tr!("transfer-liked-songs"), "", Some(214))];
+        library.extend(lists.split(',').filter_map(|l| l.split_once('=')).map(|(name, id)| entry(Source::Playlist(id.to_owned()), name, "Spotify", Some(50))));
+        let cards = listen::cards(&library);
+        *self.cards.lock().unwrap() = Arc::new(cards.clone());
+        *self.account.lock().unwrap() = Account::SignedIn { name: "Test".into(), library };
+        cards
+    }
+
+    /// Reads the account again after it failed. False when its sign-in is gone.
+    pub fn retry(self: &Arc<Self>, rt: &crate::backend::Backend) -> bool {
+        let there = self.cookie().is_some();
+        if there {
+            self.load_account(rt);
+        }
+        there
     }
 
     /// Look up a pasted playlist link (once per link), so the page can show what it is.

@@ -1053,6 +1053,9 @@ pub async fn playlist_start(api: &Api, id: &str, auth: bool, limit: Option<usize
 /// Like [`playlist_start`], as `account`, the account signed in when it was asked for
 /// (`None`: signed out), not whoever is signed in by now.
 pub async fn playlist_start_as(api: &Api, id: &str, account: Option<&Session>, auth: bool, limit: Option<usize>) -> anyhow::Result<(Collection, Option<String>, usize)> {
+    if crate::transfer::listen::is(id) {
+        return crate::transfer::listen::start(api, id, limit).await;
+    }
     if id == LIBRARY_SONGS {
         let account = account.ok_or_else(|| anyhow::anyhow!("sign in first"))?;
         let v = api.call_with("browse", json!({ "browseId": LIBRARY_SONGS }), Some(account)).await?;
@@ -1131,6 +1134,9 @@ pub async fn playlist_more(api: &Api, token: &str, auth: bool) -> anyhow::Result
 
 /// Like [`playlist_more`], as `account` (`None`: anonymously).
 pub async fn playlist_more_as(api: &Api, token: &str, account: Option<&Session>) -> anyhow::Result<(Vec<Track>, Vec<Option<String>>, Option<String>)> {
+    if crate::transfer::listen::is(token) {
+        return crate::transfer::listen::more(api, token).await;
+    }
     let v = api.call_with("browse", json!({ "continuation": token }), account).await?;
     // Taken for the end, a page of another shape would cut the list short.
     playlist_continuation(&v).ok_or_else(|| anyhow::anyhow!("a playlist page with no songs list"))

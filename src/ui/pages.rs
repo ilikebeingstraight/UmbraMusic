@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 
 use egui::{Align2, Color32, Rect, RichText, Sense, Ui, Vec2, pos2, vec2};
 
-use super::arrive;
+use super::{arrive, motion};
 use super::widgets::{self, HeaderButton, RowOpts, card, card_sized, chip, h_scroll, h_scroll_widths, named, paint_cover, pill, shelf_arrows, shelf_header, shelf_header_action, track_row};
 use super::find::{ListFind, Sort};
 use super::row_drag::{self, RowDrag};
@@ -14,6 +14,7 @@ use super::{Action, App, LibTab, Page, Selection};
 use crate::backend::{ArtistReleaseLoad, Collection, PlaylistSort, SearchResults, SearchSection};
 use crate::model::{Card, Link, ShelfKind, Target, Track};
 use crate::theme::{self, icon};
+use crate::transfer::{Lists, listen};
 use crate::ytm::{Scope, Spelling};
 
 const CARD: f32 = 180.0;
@@ -46,7 +47,9 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
     if let Some(y) = super::dev_var("YTM_SCROLL").and_then(|v| v.parse::<f32>().ok()) {
         area = area.vertical_scroll_offset(y);
     }
-    let out = area.show(ui, |ui| {
+    // Forward comes from the right, back from the left.
+    let by = vec2(way(app, ui.ctx()) * 16.0 * (1.0 - t), 0.0);
+    let out = motion::moved(ui, by, 1.0, egui::Pos2::ZERO, 1.0, |ui| area.show(ui, |ui| {
         ui.set_max_width((ui.available_width() - 20.0).max(0.0));
         ui.add_space(18.0 * (1.0 - t) + insets[0]);
         // Choosing a match for a transferred song follows onto every page but the
@@ -68,8 +71,9 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             Page::Jam => super::jam::page(app, ui),
         }
         ui.add_space(40.0 + insets[1]);
-    });
+    }));
     app.page_scrolled = out.state.clamped_offset().y;
+    motion::note_scroll(ui.ctx(), &page, app.page_scrolled);
     selection_bar(app, ui.ctx(), &page, out.inner_rect);
     // Infinite scroll on home: fetch the next shelves when nearing the bottom.
     if page == Page::Home {
@@ -87,6 +91,29 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
             }
         }
     }
+}
+
+/// Which way the page on show was come to: 1 forward, -1 back, 0 for the first one. A
+/// search's Show all counts as a page of its own.
+fn way(app: &App, ctx: &egui::Context) -> f32 {
+    #[derive(Clone, Copy)]
+    struct Way {
+        at: f64,
+        depth: (usize, bool),
+        dir: f32,
+    }
+    let (at, depth) = (app.page_changed, (app.back.len(), app.search_all_shown().is_some()));
+    ctx.data_mut(|d| {
+        let w = d.get_temp_mut_or_insert_with(egui::Id::unique("page-way"), || Way { at, depth, dir: 0.0 });
+        // Below zero, it hasn't been given its time yet.
+        if at >= 0.0 && at != w.at {
+            (w.at, w.dir) = (at, if depth < w.depth { -1.0 } else { 1.0 });
+        }
+        if at == w.at {
+            w.depth = depth;
+        }
+        w.dir
+    })
 }
 
 /// What every song row needs from the app, gathered once per frame.
@@ -417,7 +444,13 @@ fn list(ui: &mut Ui, rows: &Rows, liked: &HashSet<String>, tracks: &[Track], sho
                 ..rows.opts(liked, t, number(i, t), show_album)
             };
             let credit_video = album.map(|album| album.artist_credit_video(i, &t.id));
-            let resp = arrive::item(ui, g, k, 10.0, |ui| widgets::track_row_with_artist_links(ui, t, &o, credit_video, acts));
+            let resp = arrive::item(ui, g, k, 10.0, |ui| {
+                // Parting under a song held over the list, and gliding as songs come, go or move.
+                let h = widgets::row_height(ui);
+                let extra = motion::gap_shift(ui.ctx(), drag_list, k, h);
+                let off = motion::place(ui.ctx(), drag_list, &t.id, k as f32 * h, extra, h);
+                motion::moved(ui, vec2(0.0, off), 1.0, egui::Pos2::ZERO, 1.0, |ui| widgets::track_row_with_artist_links(ui, t, &o, credit_video, acts))
+            });
             // A run of picks is of the rows on show, in their order on screen.
             let click = widgets::row_click(ui, &resp, rows.transfer_pick, selecting, sel.active);
             if sel.click(page, i, shown.as_deref(), click) {
@@ -1493,7 +1526,11 @@ const SONGS_MIN_W: f32 = 320.0;
 /// `pick`: choosing a transfer match, so clicking a song picks it.
 fn top_result(ui: &mut Ui, c: &Card, liked: bool, pick: bool, acts: &mut Vec<Action>) {
     ui.vertical(|ui| {
-        ui.label(RichText::new(crate::tr!("nav-top-result")).font(theme::bold(24.0)));
+        // As tall as the Songs heading beside it, whose Play pill sets its height.
+        ui.horizontal(|ui| {
+            ui.set_min_height(38.0);
+            ui.label(RichText::new(crate::tr!("nav-top-result")).font(theme::bold(24.0)));
+        });
         ui.add_space(8.0);
         // Narrower in a window too narrow for it.
         let w = ui.available_width().clamp(260.0, TOP_RESULT_W);
@@ -1583,7 +1620,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     let downloaded = all_downloaded(app, id);
     let run = app.download_runs.iter().find(|r| r.key == id).map(|r| (r.done, r.total, r.cancelled));
     // A playlist can be kept downloaded, signed in; an album doesn't change, so its Download is enough.
-    let kept = app.lists.get(id).filter(|o| app.logged_in && !o.c.is_album && !crate::ytm::library_artist(id)).map(|_| app.wants_downloaded(id));
+    let kept = app.lists.get(id).filter(|o| app.logged_in && !o.c.is_album && !crate::ytm::library_artist(id) && !listen::is(id)).map(|_| app.wants_downloaded(id));
     let Some(o) = app.lists.get(id) else { return };
     // Sorted once all of it is here: until then it plays as it arrives.
     app.find.hold(&app.page, !o.complete);
@@ -1635,6 +1672,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         }
         paint_cover(ui, img, &c.thumbs, theme::card_radius() + 2.0, 1.0);
         widgets::download_veil(ui, img, theme::card_radius() + 2.0, id);
+        motion::sheen(ui.painter(), img, theme::card_radius() + 2.0, motion::sweep(ui.ctx(), img_resp.id.with("sheen"), img_resp.hovered()));
         // Over the download's veil, so the pencil isn't split by it.
         if editable {
             let resp = widgets::named(img_resp, tr!("dialog-edit-playlist")).on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -1660,7 +1698,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
             ui.add_space(24.0);
             ui.vertical(|ui| {
                 ui.set_max_width(full.min(760.0));
-                let kind = if is_album { tr!("ui-album") } else if c.is_show() { tr!("ui-podcast") } else { tr!("transfer-playlist") };
+                let kind = if is_album { tr!("ui-album") } else if c.is_show() { tr!("ui-podcast") } else if listen::is(id) { tr!("nav-spotify-playlist") } else { tr!("transfer-playlist") };
                 match &synced {
                     Some(link) => {
                         ui.horizontal(|ui| {
@@ -1731,7 +1769,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                     }
                     // Liked Music, Episodes for later and an artist's songs in the library are the
                     // account's own lists: they can't be saved, removed, edited or deleted.
-                    let auto = matches!(id, "LM" | "SE") || crate::ytm::library_artist(id);
+                    let auto = matches!(id, "LM" | "SE") || crate::ytm::library_artist(id) || listen::is(id);
                     if app.logged_in && !auto {
                         let saved = app.library.as_ref().is_some_and(|l| {
                             let cards = if is_album { &l.albums } else { &l.playlists };
@@ -1865,6 +1903,9 @@ fn all_downloaded(app: &mut App, id: &str) -> bool {
 fn run_thumbs<'a>(app: &'a App, key: &str) -> &'a [crate::model::Thumb] {
     if let Some(o) = app.opened(key) {
         return &o.c.thumbs;
+    }
+    if listen::is(key) {
+        return &[];
     }
     let lib = app.library.iter().flat_map(|l| l.playlists.iter().chain(&l.albums));
     lib.chain(app.sidebar_cache.iter().flatten())
@@ -2160,29 +2201,26 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
     });
     ui.add_space(12.0);
     // Downloads are on this computer; the rest is the account's.
+    let spotify = if tab == LibTab::Playlists { app.transfer.lists() } else { Lists::None };
+    let grouped = !matches!(spotify, Lists::None);
     if !app.logged_in && tab != LibTab::Downloads {
+        if grouped {
+            library_group(ui, "YouTube Music");
+        }
         ui.add_space(10.0);
         widgets::note(ui, crate::tr!("nav-library-sign-in"), egui::TextStyle::Body.resolve(ui.style()), theme::text_dim());
         ui.add_space(12.0);
         if pill(ui, crate::tr!("settings-sign-in-with-google"), Some(icon::CIRCLE_USER), true).clicked() {
             app.start_sign_in(ui.ctx());
         }
+        spotify_library(app, ui, &spotify, now);
         return;
     }
+    if grouped {
+        library_group(ui, "YouTube Music");
+    }
     // `side`: the pinned and the hidden, on Library › Playlists, where playlists are pinned or hidden.
-    let grid = |ui: &mut Ui, cards: &[Card], order: &[usize], side: Option<(&[String], &[String])>, acts: &mut Vec<Action>| {
-        let g = arrive::group(ui, "library-grid");
-        ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = vec2(20.0, 22.0);
-            for (k, &i) in order.iter().enumerate() {
-                let pin = side.map(|(pinned, hidden)| {
-                    let has = |list: &[String]| matches!(&cards[i].target, Target::Playlist(id) if list.contains(id));
-                    widgets::Side { pinned: has(pinned), hidden: has(hidden) }
-                });
-                arrive::item(ui, g, k, 16.0, |ui| card(ui, &cards[i], CARD, false, pin, acts));
-            }
-        });
-    };
+    let grid = |ui: &mut Ui, cards: &[Card], order: &[usize], side: Option<(&[String], &[String])>, acts: &mut Vec<Action>| library_grid(ui, "library-grid", cards, order, side, acts);
     let rows = Rows::new(app, now);
     let plain = |_: usize, _: &Track| None;
     match tab {
@@ -2316,7 +2354,8 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         }
         _ => {
             if app.library.is_none() {
-                placeholder(app, ui, now, 2, CARD);
+                placeholder(app, ui, now, if grouped { 1 } else { 2 }, CARD);
+                spotify_library(app, ui, &spotify, now);
                 return;
             }
             let Some(lib) = &app.library else { return };
@@ -2350,6 +2389,46 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
             let side = (tab == LibTab::Playlists).then_some((app.pinned.as_slice(), app.hidden.as_slice()));
             let order = super::collections::pinned_first(side.map_or(&[][..], |s| s.0), cards, app.find.cards(page, cards));
             grid(ui, cards, &order, side, &mut app.actions);
+            spotify_library(app, ui, &spotify, now);
+        }
+    }
+}
+
+/// A service's name over its playlists, once there are two services.
+fn library_group(ui: &mut Ui, name: &str) {
+    ui.add_space(10.0);
+    ui.label(RichText::new(name).font(theme::bold(22.0)).color(theme::text()));
+    ui.add_space(10.0);
+}
+
+fn library_grid(ui: &mut Ui, id: &str, cards: &[Card], order: &[usize], side: Option<(&[String], &[String])>, acts: &mut Vec<Action>) {
+    let g = arrive::group(ui, id);
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing = vec2(20.0, 22.0);
+        for (k, &i) in order.iter().enumerate() {
+            let pin = side.map(|(pinned, hidden)| {
+                let has = |list: &[String]| matches!(&cards[i].target, Target::Playlist(id) if list.contains(id));
+                widgets::Side { pinned: has(pinned), hidden: has(hidden) }
+            });
+            arrive::item(ui, g, k, 16.0, |ui| card(ui, &cards[i], CARD, false, pin, acts));
+        }
+    });
+}
+
+/// Library › Playlists: Spotify's under YouTube Music's.
+fn spotify_library(app: &mut App, ui: &mut Ui, lists: &Lists, now: f64) {
+    if matches!(lists, Lists::None) {
+        return;
+    }
+    ui.add_space(28.0);
+    library_group(ui, "Spotify");
+    match lists {
+        Lists::None => {}
+        Lists::Loading => widgets::skeleton_rows(ui, now, 2),
+        Lists::Failed(e) => app.spotify_failed(ui, e),
+        Lists::Ready(cards) => {
+            let order = super::collections::pinned_first(&app.pinned, cards, app.find.cards(&app.page, cards));
+            library_grid(ui, "library-grid-spotify", cards, &order, Some((&app.pinned, &app.hidden)), &mut app.actions);
         }
     }
 }
@@ -2891,15 +2970,25 @@ fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
     let mut pick = None;
     egui::ScrollArea::vertical().id_salt("settings-nav").auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
+        // The picked one's fill, under the rows, gliding from one to the next.
+        let pill = ui.painter().add(egui::Shape::Noop);
+        let mut picked = None;
         for (i, (group, tabs)) in SettingsTab::groups().into_iter().enumerate() {
             let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), if i == 0 { 24.0 } else { 34.0 }), Sense::hover());
             ui.painter().text(pos2(rect.left() + 10.0, rect.bottom() - 7.0), Align2::LEFT_BOTTOM, group, theme::semibold(12.0), theme::text_faint());
             for &tab in tabs {
                 let selected = !chevrons && !filtering() && tab == app.settings_tab;
-                if settings_nav_row(ui, tab, selected, chevrons, accent).clicked() {
+                let row = settings_nav_row(ui, tab, selected, chevrons, accent);
+                if selected {
+                    picked = Some((egui::Id::unique(tab.label()).value(), row.rect));
+                }
+                if row.clicked() {
                     pick = Some(tab);
                 }
             }
+        }
+        if let Some((r, a)) = motion::glide(ui.ctx(), egui::Id::unique("settings-pill"), picked) {
+            ui.painter().set(pill, egui::epaint::RectShape::filled(r, theme::corner(8.0), theme::glass(0.09 * a)));
         }
         ui.add_space(10.0);
     });
@@ -2917,8 +3006,8 @@ fn settings_nav_row(ui: &mut Ui, tab: SettingsTab, selected: bool, chevron: bool
     let resp = if widgets::is_elided(&text, tab.label()) { resp.on_hover_text(tab.label()) } else { resp };
     let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
     let s = theme::anim_bool(ui.ctx(), resp.id.with("s"), selected, 0.15);
-    if h + s > 0.0 {
-        ui.painter().rect_filled(rect, theme::corner(8.0), theme::glass(0.05 * h + 0.09 * s));
+    if h > 0.0 {
+        ui.painter().rect_filled(rect, theme::corner(8.0), theme::glass(0.05 * h));
     }
     let color = theme::lerp_color(theme::text_dim(), theme::text(), h.max(s));
     tab.paint_icon(ui, pos2(rect.left() + 20.0, rect.center().y), 16.0, theme::lerp_color(color, accent, s));
@@ -2986,7 +3075,7 @@ fn settings_account(app: &mut App, ui: &mut Ui) {
         app.channels_asked = Some(now);
         app.backend.request(crate::backend::Req::Channels);
     }
-    settings_section(ui, tr!("settings-account"), None, None, |ui| {
+    settings_section(ui, "YouTube Music", None, None, |ui| {
         if app.logged_in {
             let name = app.account_name.clone().unwrap_or_else(|| "YouTube Music".to_owned());
             let desc = if cfg!(windows) { tr!("settings-signed-in-desc") } else { tr!("settings-signed-in-desc-system") };
@@ -3045,6 +3134,7 @@ fn settings_account(app: &mut App, ui: &mut Ui) {
         app.settle_now();
         app.backend.request(crate::backend::Req::Logout);
     }
+    super::transfer::settings_account(app, ui);
 }
 
 fn channel_picker(app: &mut App, ui: &mut Ui) {
@@ -5200,11 +5290,11 @@ fn network(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// The icon picker: a tile per icon in even rows, five across (two when that's too tight).
+/// The icon picker: a tile per icon in even rows, six across (three when that's too tight).
 fn app_icons(app: &mut App, ui: &mut Ui) {
     let gap = 12.0;
     let avail = ui.available_width();
-    let cols = if avail + gap >= 5.0 * (92.0 + gap) { 5.0 } else { 2.0 };
+    let cols = if avail + gap >= 6.0 * (92.0 + gap) { 6.0 } else { 3.0 };
     let w = ((avail + gap) / cols - gap).floor();
     let mut picked = None;
     ui.scope(|ui| {
@@ -6419,6 +6509,7 @@ fn theme_card_of(ui: &mut Ui, card: ThemeCard, w: f32, selected: bool, accent: C
     if h > 0.0 {
         painter.rect_filled(img, theme::corner(10.0), theme::glass(0.06 * h));
     }
+    motion::sheen(painter, img, theme::corner(10.0), motion::sweep(ui.ctx(), resp.id.with("sheen"), resp.hovered()));
     if s > 0.0 {
         painter.rect_stroke(img.expand(2.0), theme::corner(12.0), egui::Stroke::new(2.5, theme::with_alpha(Color32::WHITE, s)), egui::StrokeKind::Outside);
         let badge = pos2(img.right() - 18.0, img.top() + 18.0);
@@ -6672,6 +6763,108 @@ mod speed_dial_tests {
         assert!(speed_dial_two_rows(&widths, row, 18.0));
         assert!(!speed_dial_two_rows(&widths, shelf_width(9), 18.0));
         assert!(!speed_dial_two_rows(&[CARD_WIDE], shelf_width(6), 18.0));
+    }
+}
+
+#[cfg(test)]
+mod list_motion_tests {
+    use super::*;
+    use egui::{Event, Modifiers, PointerButton, Pos2, RawInput, Shape};
+
+    /// Your own playlist's rows as [`list`] draws them, frame by frame.
+    struct Shown {
+        ctx: egui::Context,
+        songs: Vec<Track>,
+        drag: Option<RowDrag>,
+        sel: Selection,
+        time: f64,
+        acts: Vec<Action>,
+        /// Where each song's name was drawn, and whether another frame was asked for at once.
+        drawn: Vec<(String, f32)>,
+        again: bool,
+    }
+
+    impl Shown {
+        fn new() -> Self {
+            let ctx = egui::Context::default();
+            crate::theme::install_fonts(&ctx, "", &[]);
+            let song = |i: usize| Track { id: format!("s{i}"), title: format!("Song {i}"), duration: Some(200), ..Default::default() };
+            let mut s = Self { ctx, songs: (0..8).map(song).collect(), drag: None, sel: Selection::default(), time: 10.0, acts: vec![], drawn: vec![], again: true };
+            s.run(90);
+            s
+        }
+
+        fn frame(&mut self, events: Vec<Event>) {
+            self.time += 1.0 / 60.0;
+            let raw = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 700.0))), time: Some(self.time), predicted_dt: 1.0 / 60.0, events, ..Default::default() };
+            let rows = Rows { current: Default::default(), playing: false, accent: Color32::RED, now: self.time, hide_explicit: false, replays: false, transfer_pick: false, artist_column: false };
+            let (liked, find, page) = (HashSet::new(), ListFind::default(), Page::Playlist("own".into()));
+            let ctx = self.ctx.clone();
+            let mut out = ctx.run_ui(raw, |ui| {
+                let cx = ListCtx { sel: &mut self.sel, find: &find, drag: &mut self.drag, movable: true, page: &page, own: true, album: None };
+                list(ui, &rows, &liked, &self.songs, false, |_, _| None, cx, &mut self.acts);
+            });
+            out.textures_delta.clear();
+            self.again = out.viewport_output.values().any(|v| v.repaint_delay.is_zero());
+            self.drawn = out.shapes.iter().filter_map(|s| match &s.shape {
+                Shape::Text(t) if t.galley.text().starts_with("Song") => Some((t.galley.text().to_owned(), (s.transform_after_tessellation * t.pos).y)),
+                _ => None,
+            }).collect();
+        }
+
+        fn run(&mut self, frames: usize) {
+            for _ in 0..frames {
+                self.frame(vec![]);
+            }
+        }
+
+        /// The song itself, not the one held, which is drawn after the rows.
+        fn y(&self, i: usize) -> f32 {
+            self.drawn.iter().find(|(t, _)| *t == format!("Song {i}")).unwrap_or_else(|| panic!("song {i} isn't there")).1
+        }
+    }
+
+    #[test]
+    fn the_rows_close_up_over_a_song_taken_out_and_then_rest() {
+        let mut l = Shown::new();
+        assert!(!l.again, "at rest");
+        let (at, h) = (l.y(2), l.y(2) - l.y(1));
+        l.songs.remove(1);
+        l.frame(vec![]);
+        assert!((l.y(2) - at).abs() < 0.1 && l.again, "from where it was");
+        l.run(4);
+        assert!(l.y(2) < at && l.y(2) > at - h, "on its way");
+        l.run(30);
+        assert!((l.y(2) - (at - h)).abs() < 0.1 && !l.again);
+    }
+
+    #[test]
+    fn the_rows_part_under_a_held_song_and_it_settles_where_it_is_let_go() {
+        let mut l = Shown::new();
+        let rest = (0..8).map(|i| l.y(i)).collect::<Vec<_>>();
+        let h = rest[1] - rest[0];
+        let p = |y: f32| pos2(300.0, y);
+        let button = |y: f32, pressed: bool| Event::PointerButton { pos: p(y), button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        l.frame(vec![Event::PointerMoved(p(rest[1]))]);
+        l.frame(vec![button(rest[1], true)]);
+        // To the gap over song 5, a little below it.
+        let to = rest[4] + 0.75 * h;
+        for i in 1..=8 {
+            l.frame(vec![Event::PointerMoved(p(egui::lerp(rest[1]..=to, i as f32 / 8.0)))]);
+        }
+        l.run(30);
+        assert!(l.y(4) < rest[4] - 5.0 && l.y(5) > rest[5] + 5.0, "parted: {:?}", l.drawn);
+        l.frame(vec![button(to, false)]);
+        let [Action::PlaylistMove { from: 1, gap: 5, .. }] = l.acts[..] else { panic!("no move") };
+        let held = l.songs.remove(1);
+        l.songs.insert(4, held);
+        l.frame(vec![]);
+        // Held 28 points down from its top; the list starts at the window's top.
+        assert!((l.y(1) - (to - 28.0 + rest[0])).abs() < 1.0, "{} let go at {to}", l.y(1));
+        assert!((l.y(1) - rest[4]).abs() > 2.0, "not there yet");
+        l.run(40);
+        assert!((l.y(1) - rest[4]).abs() < 0.1 && (l.y(5) - rest[5]).abs() < 0.1, "{:?}", l.drawn);
+        assert!(!l.again, "and then nothing moves");
     }
 }
 

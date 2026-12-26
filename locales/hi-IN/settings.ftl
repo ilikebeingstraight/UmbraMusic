@@ -333,15 +333,11 @@ settings-app-icon = ऐप आइकन
 settings-preview = पूर्वावलोकन
 settings-preview-desc = यह टास्कबार और ट्रे में कैसा दिखता है।
 settings-app-icon-named = ऐप आइकन: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = क्लासिक
-settings-app-icon-smile-ring = स्माइल रिंग
-settings-app-icon-rust-gear = रस्ट गियर
-settings-app-icon-waveform = वेवफ़ॉर्म
-settings-app-icon-record = रिकॉर्ड
-settings-app-icon-lit-line = लिट लाइन
-settings-app-icon-duet = डुएट
-settings-app-icon-warp = वार्प
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = ग्रहण
+settings-app-icon-smoke = धुआँ
+settings-app-icon-midnight = आधी रात
+settings-app-icon-silver = चाँदी
 
 ## Connections
 

@@ -333,15 +333,11 @@ settings-app-icon = Піктограма застосунку
 settings-preview = Попередній перегляд
 settings-preview-desc = Вигляд піктограми на панелі завдань і в області сповіщень.
 settings-app-icon-named = Піктограма застосунку: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Класична
-settings-app-icon-smile-ring = Кільце-усмішка
-settings-app-icon-rust-gear = Шестірня Rust
-settings-app-icon-waveform = Звукова хвиля
-settings-app-icon-record = Платівка
-settings-app-icon-lit-line = Світна лінія
-settings-app-icon-duet = Дует
-settings-app-icon-warp = Викривлення
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Затемнення
+settings-app-icon-smoke = Дим
+settings-app-icon-midnight = Північ
+settings-app-icon-silver = Срібло
 
 ## Connections
 

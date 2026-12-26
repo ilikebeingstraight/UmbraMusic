@@ -8,7 +8,7 @@ use global_hotkey::hotkey::{Code, HotKey, Modifiers};
 use crate::hotkeys::{Bindings, Cmd, GlobalHotkeys, keycaps, safe_alone, safe_to_grab};
 use crate::theme;
 
-use super::{App, integrations, notes, pages, widgets};
+use super::{App, integrations, motion, notes, pages, widgets};
 
 /// A combination being picked for `cmd`.
 struct Capture {
@@ -183,7 +183,8 @@ pub(super) fn capture_dialog(app: &mut App, ctx: &egui::Context) {
     let error = app.hotkeys.capture.as_ref().and_then(|c| c.error.clone());
     let mut cancelled = false;
     let mut cleared = false;
-    egui::Modal::new(egui::Id::unique("hotkey-capture")).frame(notes::surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
+    let id = egui::Id::unique("hotkey-capture");
+    motion::unfold(ctx, id, || egui::Modal::new(id).frame(notes::surface()).backdrop_color(theme::shade(0.55)).show(ctx, |ui| {
         ui.set_width(400.0_f32.min(ctx.content_rect().width() - 48.0));
         egui::Frame::new().inner_margin(egui::Margin { left: 26, right: 26, top: 24, bottom: 22 }).show(ui, |ui| {
             ui.spacing_mut().item_spacing = vec2(0.0, 0.0);
@@ -205,7 +206,7 @@ pub(super) fn capture_dialog(app: &mut App, ctx: &egui::Context) {
                 cleared = widgets::pill(ui, crate::tr!("extra-shortcut-clear"), None, false).clicked();
             });
         });
-    });
+    }));
     if cancelled {
         cancel(app);
     } else if cleared {

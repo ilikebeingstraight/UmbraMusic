@@ -41,7 +41,7 @@
     "glow_alpha": 0.35,
     "long_glow_alpha": 0.6
   },
-  "cover": { "radius": 18, "shadow": 0.75, "shadow_blur": 90, "outline": [1, 0.09] },
+  "cover": { "radius": 18, "shadow": 0.75, "shadow_blur": 90, "outline": [1, 0.09], "open_scale": 0.94, "open_secs": 0.5, "open_fade": true },
   "now_playing": { "title_align": "left", "title_px": 30, "artist_px": 17, "title_weight": "bold" },
   "chrome": {
     "player_bar": "floating",
@@ -88,10 +88,11 @@
     "squircle": true,
     "scrollbar": [5, 0.22],
     "nav_item": { "radius": 13, "selected": 0.11, "hover": 0.055, "slide": 3, "hide_divider": true },
-    "chip_look": { "border": 0.12, "selected_fill": "#f4f5f8", "selected_text": "#0a0b0e" },
-    "card_look": { "image_zoom": 0.05, "shadow": [12, 34, 0.55] },
-    "row_look": { "radius": 12, "hover": 0.055, "current": 0.09 },
-    "controls": { "press_cards": 0.98, "press_rows": 0.99, "arrow_hover": [1.06, 0] },
+    "chip_look": { "border": 0.12, "selected_fill": "#f4f5f8", "selected_text": "#0a0b0e", "hover_lift": 1 },
+    "card_look": { "image_zoom": 0.05, "shadow": [12, 34, 0.55], "lift_px": 3, "play_hover_scale": 1.06 },
+    "row_look": { "radius": 12, "hover": 0.055, "current": 0.09, "current_plain": true },
+    "controls": { "press_cards": 0.98, "press_chips": 0.97, "press_rows": 0.99, "arrow_hover": [1.06, 0] },
+    "menu_look": { "pop": [0.965, 0.16], "item_slide": 6, "row_slide": 2 },
     "glass": { "bar": [26, 1.1, 1.05], "menu": [22, 1, 1], "search_drop": [22, 1, 1], "dialog": [24, 1, 1], "toast": [18, 1, 1] },
     "toast_look": { "radius": 16 }
   }

@@ -19,8 +19,6 @@ pub(super) fn settings(app: &mut App, ui: &mut Ui) {
     let mut enabled = app.discord_enabled;
     // Off, the rest folds away; a search shows its rows either way.
     let shown = if filtering() { 1.0 } else { theme::anim_bool_soft(ui.ctx(), "discord-settings-shown", enabled, 0.3) };
-    // Where `section_label` puts the heading, for Reset at its right end.
-    let heading = Rect::from_min_size(ui.cursor().min + vec2(0.0, 30.0), vec2(ui.available_width(), 20.0));
     settings_section(ui, "Discord", None, None, |ui| {
         setting_row(ui, "Rich Presence", Some(crate::tr!("discord-show-song")), |ui| {
             toggle(ui, &mut enabled, "Rich Presence");
@@ -36,14 +34,6 @@ pub(super) fn settings(app: &mut App, ui: &mut Ui) {
             });
         });
     });
-    if !filtering() && shown > 0.0 && prefs != Prefs::default() {
-        ui.scope(|ui| {
-            ui.multiply_opacity(shown);
-            if reset_link(ui, heading) {
-                prefs = Prefs::default();
-            }
-        });
-    }
     reveal(ui, "discord-settings-rest", shown, |ui| rest(app, ui, &mut prefs));
     if enabled != app.discord_enabled {
         app.set_discord_enabled(enabled);
@@ -58,6 +48,11 @@ fn rest(app: &App, ui: &mut Ui, prefs: &mut Prefs) {
         preview(app, ui, prefs);
     }
     let on = !prefs.hide_details;
+    // Where `section_label` puts the heading, for Reset at its right end.
+    let heading = Rect::from_min_size(ui.cursor().min + vec2(0.0, 30.0), vec2(ui.available_width(), 20.0));
+    if !filtering() && *prefs != Prefs::default() && reset_link(ui, heading) {
+        *prefs = Prefs::default();
+    }
     settings_section(ui, crate::tr!("discord-status"), None, None, |ui| {
         ui.add_enabled_ui(on, |ui| {
             let desc = match prefs.status {
@@ -225,6 +220,9 @@ fn name_field(ui: &mut Ui, name: &mut String) {
     ui.painter().set(bg, egui::Shape::rect_filled(rect, theme::corner(10.0), theme::glass(0.08 + 0.03 * focus)));
 }
 
+/// The example song's artwork: the preview draws a note on the fabric for it, so nothing is fetched.
+const EXAMPLE_ART: &str = "https://example.invalid/cover.jpg";
+
 /// Shown with nothing playing.
 fn example(app_icon: &'static str) -> Presence {
     let now = crate::unix_ms() as i64;
@@ -235,7 +233,7 @@ fn example(app_icon: &'static str) -> Presence {
         artist_id: None,
         album: Some(crate::tr!("ui-album").into()),
         album_id: None,
-        art: Some(discord::ICON.into()),
+        art: Some(EXAMPLE_ART.into()),
         artist_pic: None,
         app_icon,
         start_ms: now - 79_000,
@@ -353,9 +351,9 @@ const GREEN: Color32 = Color32::from_rgb(0x23, 0xa5, 0x5a);
 fn profile_card(ui: &mut Ui, c: &Card, width: f32) {
     let lines: Vec<_> = c.lines.iter().flatten().collect();
     let text_h = lines.len() as f32 * LINE + if c.times.is_some() { TIME } else { 0.0 };
-    let body_h = if c.art.is_some() { ART.max(text_h) } else { text_h };
+    let body_h = ART.max(text_h);
     let buttons_h = c.buttons.len() as f32 * (BUTTON + GAP);
-    let h = PAD + 18.0 + if body_h > 0.0 { 10.0 + body_h } else { 0.0 } + if buttons_h > 0.0 { 12.0 + buttons_h - GAP } else { 0.0 } + PAD;
+    let h = PAD + 18.0 + 10.0 + body_h + if buttons_h > 0.0 { 12.0 + buttons_h - GAP } else { 0.0 } + PAD;
     let (rect, _) = ui.allocate_exact_size(vec2(width, h), Sense::hover());
     ui.painter().rect_filled(rect, 10.0, theme::glass(0.07));
     let inner_w = width - 2.0 * PAD;
@@ -366,23 +364,16 @@ fn profile_card(ui: &mut Ui, c: &Card, width: f32) {
         ui.painter().circle_filled(pos2(rect.right() - PAD - 2.0 - 6.0 * i as f32, y + 9.0), 1.6, theme::text_dim());
     }
     y += 18.0 + 10.0;
-    let mut x = rect.left() + PAD;
-    if let Some(art) = &c.art {
-        let r = Rect::from_min_size(pos2(x, y), Vec2::splat(ART));
-        ui.painter().rect_filled(r, 8.0, theme::glass(0.08));
-        widgets::paint_remote(ui, art, r, 8.0, full_uv(), Color32::WHITE);
-        if let Some(pic) = &c.badge {
-            let b = Rect::from_center_size(r.right_bottom() - vec2(3.0, 3.0), Vec2::splat(22.0));
-            ui.painter().circle_filled(b.center(), 13.5, Color32::from_black_alpha(200));
-            ui.painter().circle_filled(b.center(), 11.0, theme::glass(0.12));
-            // The app icon's badge is in the app: the website may not serve it yet.
-            match crate::appicon::Variant::by_badge_url(&pic.url) {
-                Some(v) => egui::Image::from_bytes(format!("bytes://discord-badge/{}.png", v.id), v.badge).corner_radius(11.0).paint_at(ui, b),
-                None => widgets::paint_remote(ui, &pic.url, b, 11.0, full_uv(), Color32::WHITE),
-            }
-        }
-        x += ART + 12.0;
+    let art = Rect::from_min_size(pos2(rect.left() + PAD, y), Vec2::splat(ART));
+    ui.painter().rect_filled(art, 8.0, theme::glass(0.08));
+    picture(ui, &c.art, art, 8.0);
+    if let Some(pic) = &c.badge {
+        let b = Rect::from_center_size(art.right_bottom() - vec2(3.0, 3.0), Vec2::splat(22.0));
+        ui.painter().circle_filled(b.center(), 13.5, Color32::from_black_alpha(200));
+        ui.painter().circle_filled(b.center(), 11.0, theme::glass(0.12));
+        picture(ui, &pic.url, b, 11.0);
     }
+    let x = art.right() + 12.0;
     let tw = rect.right() - PAD - x;
     let mut ty = y + ((body_h - text_h) / 2.0).max(0.0);
     for (i, l) in lines.iter().enumerate() {
@@ -399,6 +390,20 @@ fn profile_card(ui: &mut Ui, c: &Card, width: f32) {
         ui.painter().rect_filled(r, 8.0, theme::glass(0.10));
         ui.painter().text(r.center(), Align2::CENTER_CENTER, *label, theme::semibold(13.5), theme::text());
         y += BUTTON + GAP;
+    }
+}
+
+/// The picture at `url` as Discord fetches it. The logo and the other app icons are in the
+/// app, so those are drawn from there, not the network.
+fn picture(ui: &Ui, url: &str, rect: Rect, radius: f32) {
+    if url == EXAMPLE_ART {
+        super::reveal::folds(ui.painter(), rect, radius, 1.0, 0.0);
+        ui.painter().rect_filled(rect, radius, Color32::from_white_alpha(22));
+        widgets::icon_at(ui, rect.center(), icon::MUSIC, rect.height() * 0.36, Color32::from_rgb(0xc6, 0xca, 0xd2));
+    } else if let Some(v) = crate::appicon::Variant::by_badge_url(url) {
+        egui::Image::from_bytes(format!("bytes://discord-badge/{}.png", v.id), v.badge).corner_radius(radius).paint_at(ui, rect);
+    } else {
+        widgets::paint_remote(ui, url, rect, radius, full_uv(), Color32::WHITE);
     }
 }
 

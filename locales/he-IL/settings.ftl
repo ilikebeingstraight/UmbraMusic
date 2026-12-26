@@ -351,15 +351,11 @@ settings-app-icon = סמל האפליקציה
 settings-preview = תצוגה מקדימה
 settings-preview-desc = איך זה נראה בשורת המשימות ובמגש המערכת.
 settings-app-icon-named = סמל האפליקציה: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = קלאסי
-settings-app-icon-smile-ring = טבעת מחייכת
-settings-app-icon-rust-gear = גלגל שיניים של Rust
-settings-app-icon-waveform = גל קול
-settings-app-icon-record = תקליט
-settings-app-icon-lit-line = קו מוארך
-settings-app-icon-duet = דואט
-settings-app-icon-warp = עיוות
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = ליקוי חמה
+settings-app-icon-smoke = עשן
+settings-app-icon-midnight = חצות
+settings-app-icon-silver = כסף
 
 ## Connections
 

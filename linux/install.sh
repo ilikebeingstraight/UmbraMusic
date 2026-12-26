@@ -6,11 +6,11 @@
 #
 # Run it from the extracted download, or straight from the web, which fetches the
 # latest release first:
-#   curl -fsSL https://raw.githubusercontent.com/grapedjuice/ytm-rs/main/linux/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/ilikebeingstraight/UmbraMusic/main/linux/install.sh | sh
 # `install.sh --uninstall` removes it again.
 set -e
 
-repo=grapedjuice/ytm-rs
+repo=ilikebeingstraight/UmbraMusic
 data=${XDG_DATA_HOME:-$HOME/.local/share}
 lib=$HOME/.local/lib/umbra-music
 bin=$HOME/.local/bin
@@ -40,11 +40,7 @@ if [ ! -f "$here/umbra-music" ]; then
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
     release=$(curl -fsSL "https://api.github.com/repos/$repo/releases/latest") || true
-    # Releases from before the app was renamed only have it as umbra-music.
-    for name in aeri umbra-music; do
-        url=$(printf '%s\n' "$release" | grep -o "https://[^\"]*/$name-[0-9][^\"/]*-linux-$arch\.tar\.gz" | head -n 1)
-        [ -z "$url" ] || break
-    done
+    url=$(printf '%s\n' "$release" | grep -o "https://[^\"]*/umbra-music-[0-9][^\"/]*-linux-$arch\.tar\.gz" | head -n 1)
     [ -n "$url" ] || { echo "No Linux $arch download in the latest release."; exit 1; }
     echo "Downloading $(basename "$url")"
     curl -fL# "$url" | tar -xz -C "$tmp"
@@ -68,7 +64,7 @@ refresh
 # Libraries: WebKitGTK (sign-in, lyrics), GTK, ALSA and libxkbcommon-x11 (without it
 # the window can't open on X11). GStreamer's good plugins:
 # WebKitGTK plays sound through them, and without them sign-in freezes at Google's
-# captcha (#625). And desktop-file-utils: browsers find the app for `aeri://` links
+# captcha (#625). And desktop-file-utils: browsers find the app for `umbramusic://` links
 # in its MIME cache.
 missing=$(ldd "$lib/umbra-music" 2>/dev/null | awk '/not found/ { print $1 }' | tr '\n' ' ')
 command -v update-desktop-database >/dev/null || missing="${missing}desktop-file-utils "

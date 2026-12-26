@@ -8,7 +8,7 @@ use std::time::{Duration, Instant};
 use egui::{Color32, Rect, Sense, Ui, Vec2, pos2, vec2};
 
 use super::widgets::{self, icon_button, menu_divider, named, text_at};
-use super::{Action, App, NpTab, Sleep, karaoke};
+use super::{Action, App, NpTab, Sleep, karaoke, motion};
 use crate::lyrics::{Lyrics, Sync, SyncKind};
 use crate::shader::Params;
 use crate::theme::{self, icon};
@@ -1076,9 +1076,16 @@ fn corner_block(app: &mut App, ui: &mut Ui, r: Rect, track: &crate::model::Track
     let x = art.right() + 20.0;
     let w = (r.right() - x).max(40.0);
     let np = &look.now_playing;
-    text_at(ui, pos2(x, r.bottom() - np.title_px - np.artist_px - 18.0), &track.title, theme::bold(np.title_px), Color32::WHITE, w);
-    let line = track.artist_line();
-    widgets::linked_text(ui, pos2(x, r.bottom() - np.artist_px - 8.0), &line, &track.artists, theme::regular(np.artist_px), theme::text_dim(), w, &mut app.actions);
+    motion::swap(ui, song_text_id(), &track.id, app.queue.index.unwrap_or(0) as i64, |ui| {
+        text_at(ui, pos2(x, r.bottom() - np.title_px - np.artist_px - 18.0), &track.title, theme::bold(np.title_px), Color32::WHITE, w);
+        let line = track.artist_line();
+        widgets::linked_text(ui, pos2(x, r.bottom() - np.artist_px - 8.0), &line, &track.artists, theme::regular(np.artist_px), theme::text_dim(), w, &mut app.actions);
+    });
+}
+
+/// The song's title and artists giving way to the next song's, one for every layout.
+fn song_text_id() -> egui::Id {
+    egui::Id::unique("np-song")
 }
 
 /// The most room the theme's card takes in `content`: its text-only card is no wider or taller.
@@ -1160,7 +1167,7 @@ fn cover_player(app: &mut App, ui: &mut Ui, track: &crate::model::Track, art: Re
     let (vol_x, vol_top, vol_h) = if round { (c.x + r * 0.76, c.y - r * 0.4, r * 0.6) } else { (art.right() - 32.0 * s, c.y - side * 0.26, side * 0.38) };
     let mute_at = pos2(vol_x, (vol_top + vol_h + 22.0 * s).min(label_y - 32.0 * s));
     let bar = Rect::from_min_max(pos2(vol_x - 16.0 * s, vol_top), pos2(vol_x + 16.0 * s, mute_at.y - 22.0 * s));
-    // A glyph's disc, `px` across: what `cover_glyph` answers on.
+    // A glyph's disc, `px` across: what `cover_target` answers on.
     let disc = |px: f32| px + 22.0;
     // Spread no wider than a disc's chord at the row.
     let gap = (66.0 * s).min(half_w(row_y, disc(20.0 * s) / 2.0 + 4.0) / 2.0);
@@ -1225,6 +1232,8 @@ fn cover_player(app: &mut App, ui: &mut Ui, track: &crate::model::Track, art: Re
         ui.painter().rect_filled(line.expand(1.0), thick / 2.0 + 1.0, theme::shade(0.3 * (1.0 - shown)));
         ui.painter().rect_filled(line, thick / 2.0, theme::with_alpha(Color32::WHITE, 0.25 * shown));
         let filled = Rect::from_min_size(line.min, vec2(line.width() * times.0 / times.1, thick));
+        // The seek bar's lit end comes and goes with it: none on the hairline at rest.
+        motion::tip(ui.painter(), pos2(filled.right(), y), thick, Color32::WHITE, if app.playing() { 0.8 * shown } else { 0.0 });
         ui.painter().rect_filled(filled, thick / 2.0, theme::with_alpha(Color32::WHITE, egui::lerp(0.9..=1.0, shown)));
     }
     if shown <= 0.01 {
@@ -1259,7 +1268,7 @@ fn cover_player(app: &mut App, ui: &mut Ui, track: &crate::model::Track, art: Re
     if cover_glyph(ui, at(-1.0), icon::SKIP_BACK, 26.0 * s, "prev", crate::tr!("ui-previous"), true).clicked() {
         app.prev();
     }
-    if cover_glyph(ui, at(0.0), if playing { icon::PAUSE } else { icon::PLAY }, 36.0 * s, "play", if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") }, true).clicked() {
+    if cover_play(ui, at(0.0), 36.0 * s, playing).clicked() {
         app.actions.push(Action::TogglePlay);
     }
     if cover_glyph(ui, at(1.0), icon::SKIP_FORWARD, 26.0 * s, "next", crate::tr!("ui-next"), true).clicked() {
@@ -1311,6 +1320,39 @@ fn cover_player(app: &mut App, ui: &mut Ui, track: &crate::model::Track, art: Re
 /// A white glyph on full screen's cover, a soft disc behind it under the pointer. `on`:
 /// fully white; off (as Repeat is), a little dimmer. `key` keeps its id while `name` changes.
 fn cover_glyph(ui: &Ui, c: egui::Pos2, glyph: char, px: f32, key: &str, name: &str, on: bool) -> egui::Response {
+    let (resp, h, press) = cover_target(ui, c, px, key, name);
+    let a = if on { 1.0 } else { 0.6 + 0.4 * h };
+    // Clicked, previous and next nudge their way. The target stays put.
+    let way = match key {
+        "prev" => -3.0,
+        "next" => 3.0,
+        _ => 0.0,
+    };
+    let mut by = Vec2::ZERO;
+    if way != 0.0 {
+        let id = resp.id.with("nudge");
+        if resp.clicked() {
+            motion::kick(ui.ctx(), id);
+        }
+        by.x = way * motion::bell(motion::progress(ui.ctx(), id, motion::SETTLE));
+    }
+    widgets::icon_at(ui, c + by, glyph, px * press, theme::with_alpha(Color32::WHITE, a));
+    resp
+}
+
+/// Play on full screen's cover, turning into pause, with a breath of light round it as it does.
+fn cover_play(ui: &Ui, c: egui::Pos2, px: f32, playing: bool) -> egui::Response {
+    let ctx = ui.ctx();
+    motion::pulse(ui.painter(), c, (px + 22.0) / 2.0, motion::changed(ctx, egui::Id::unique("np-play-pulse"), playing, motion::SWEEP));
+    let (resp, _, press) = cover_target(ui, c, px, "play", if playing { crate::tr!("ui-pause") } else { crate::tr!("ui-play") });
+    let morph = theme::anim_bool(ctx, "np-play-morph", playing, 0.28);
+    motion::play_shape(ui, c, px * 0.42 * press, morph, Color32::WHITE);
+    resp
+}
+
+/// What a glyph `px` across on full screen's cover answers on: a disc, lit under the pointer.
+/// Gives how lit it is and how much bigger or smaller the glyph is for it.
+fn cover_target(ui: &Ui, c: egui::Pos2, px: f32, key: &str, name: &str) -> (egui::Response, f32, f32) {
     let d = px + 22.0;
     let rect = Rect::from_center_size(c, Vec2::splat(d));
     let resp = named(ui.interact(rect, ui.scope_id().with(("np-cover-player", key)), Sense::click()), name).on_hover_text(name).on_hover_cursor(egui::CursorIcon::PointingHand);
@@ -1320,9 +1362,7 @@ fn cover_glyph(ui: &Ui, c: egui::Pos2, glyph: char, px: f32, key: &str, name: &s
     }
     widgets::focus_ring(ui, &resp, rect, d / 2.0);
     let press = if resp.is_pointer_button_down_on() { 0.9 } else { 1.0 + 0.08 * h };
-    let a = if on { 1.0 } else { 0.6 + 0.4 * h };
-    widgets::icon_at(ui, c, glyph, px * press, theme::with_alpha(Color32::WHITE, a));
-    resp
+    (resp, h, press)
 }
 
 /// Artwork with the title and artists under it, laid out in `col`. `px`: the size to
@@ -1418,7 +1458,7 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
             p.circle_filled(art.center(), side * 0.022, Color32::from_rgb(10, 10, 12));
         }
     } else {
-        super::cover_fade::show(ui, "np", track, |ui, t| if top_only { widgets::paint_cover_corners(ui, art, t, cr, px) } else { widgets::paint_song_cover_shown(ui, art, t, radius, px) });
+        let arrived = super::cover_fade::show(ui, "np", track, |ui, t| if top_only { widgets::paint_cover_corners(ui, art, t, cr, px) } else { widgets::paint_song_cover_shown(ui, art, t, radius, px) });
         // The animated cover over the still one, faded in once it's moving. Sized to the
         // cover as drawn: `px` is the biggest it may glide to, which can be twice that.
         let drawn = (side * ui.ctx().pixels_per_point()) as u32;
@@ -1428,6 +1468,12 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
         if brightness < 0.99 {
             ui.painter().rect_filled(art, cr, theme::shade(1.0 - brightness));
         }
+        // The next song's cover comes in through smoke, in the cover's own shape: a squircle's
+        // corners are as tight as round ones of about half its radius, and a cover joined to
+        // its title card has none below.
+        let smoke_r = if look.app.squircle && radius >= 6.0 { radius * 0.54 } else { radius };
+        let smoke = if top_only { art.with_max_y(art.bottom() + radius) } else { art };
+        motion::veil(&ui.painter_at(art), smoke, smoke_r, arrived);
         if let Some([from, to]) = cs.overlay_gradient {
             super::shell::picture_wash(ui.painter(), art, cr, radius, art.y_range(), from, to);
         }
@@ -1439,7 +1485,13 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
         if round {
             ui.painter().circle_stroke(art.center(), art.width() / 2.0 - cs.outline[0] / 2.0, egui::Stroke::new(cs.outline[0], theme::with_alpha(Color32::WHITE, cs.outline[1])));
         } else {
-            ui.painter().rect_stroke(art, cr, egui::Stroke::new(cs.outline[0], theme::with_alpha(Color32::WHITE, cs.outline[1])), egui::StrokeKind::Inside);
+            let line = egui::Stroke::new(cs.outline[0], theme::with_alpha(Color32::WHITE, cs.outline[1]));
+            if look.app.squircle && radius >= 6.0 && !top_only {
+                // Along the cover's own edge: a round corner cuts inside a squircle's.
+                ui.painter().add(egui::Shape::closed_line(widgets::squircle(art.shrink(cs.outline[0] / 2.0), radius), line));
+            } else {
+                ui.painter().rect_stroke(art, cr, line, egui::StrokeKind::Inside);
+            }
         }
     }
     // Below the header, whose buttons a tall cover would otherwise sit on top of; a disc only
@@ -1565,18 +1617,20 @@ fn cover_column(app: &mut App, ui: &mut Ui, col: Rect, track: &crate::model::Tra
                 crate::preset::Align::Right => art.right() - pad - g.size().x,
             }
         };
-        let title_x = at(&track.title, title_font.clone(), ui);
-        let artist_x = at(&line, artist_font.clone(), ui);
-        if let Some([down, a]) = np.title_shadow {
-            text_at(ui, pos2(title_x, title_y + down), &track.title, title_font.clone(), theme::shade(a), w);
-        }
-        if np.title_edge_fade > 0.0 {
-            widgets::faded_text_at(ui, pos2(title_x, title_y), &track.title, title_font, theme::with_alpha(Color32::WHITE, np.title_alpha), w, np.title_edge_fade);
-        } else {
-            widgets::title_at(ui, pos2(title_x, title_y), &track.title, track.explicit, title_font, theme::with_alpha(Color32::WHITE, np.title_alpha), w);
-        }
-        // Each artist opens their own page (features included).
-        widgets::linked_text(ui, pos2(artist_x, title_y + title_px * 1.4), &line, &track.artists, artist_font, theme::with_alpha(theme::text_dim(), np.artist_alpha), w, &mut app.actions);
+        motion::swap(ui, song_text_id(), &track.id, app.queue.index.unwrap_or(0) as i64, |ui| {
+            let title_x = at(&track.title, title_font.clone(), ui);
+            let artist_x = at(&line, artist_font.clone(), ui);
+            if let Some([down, a]) = np.title_shadow {
+                text_at(ui, pos2(title_x, title_y + down), &track.title, title_font.clone(), theme::shade(a), w);
+            }
+            if np.title_edge_fade > 0.0 {
+                widgets::faded_text_at(ui, pos2(title_x, title_y), &track.title, title_font, theme::with_alpha(Color32::WHITE, np.title_alpha), w, np.title_edge_fade);
+            } else {
+                widgets::title_at(ui, pos2(title_x, title_y), &track.title, track.explicit, title_font, theme::with_alpha(Color32::WHITE, np.title_alpha), w);
+            }
+            // Each artist opens their own page (features included).
+            widgets::linked_text(ui, pos2(artist_x, title_y + title_px * 1.4), &line, &track.artists, artist_font, theme::with_alpha(theme::text_dim(), np.artist_alpha), w, &mut app.actions);
+        });
     }
     if no_lyrics && app.np_tab == NpTab::Lyrics {
         // A brief note, faded out after a few seconds.
@@ -1793,6 +1847,9 @@ fn seek_line(app: &mut App, ui: &mut Ui, hit: Rect, id: egui::Id, (pos, total): 
     ui.painter().rect_filled(track_r, thick / 2.0, theme::with_alpha(Color32::WHITE, 0.25));
     let frac = if total > 0.0 { pos / total } else { 0.0 };
     let filled = Rect::from_min_size(track_r.min, vec2(track_r.width() * frac, thick));
+    // Its end glows while music plays.
+    let on = theme::anim_bool(ui.ctx(), id.with("lit"), app.playing() && total > 0.0, 0.5);
+    motion::tip(ui.painter(), pos2(filled.right(), line_y), thick, fill, 0.8 * on * (filled.width() / 16.0).min(1.0));
     ui.painter().rect_filled(filled, thick / 2.0, fill);
     super::ab_loop::paint_loop(app, ui, track_r, total, pos, thick / 2.0, Color32::WHITE);
     super::ab_loop::loop_menu(app, ui, &seek, track_r, total, pos);

@@ -14,12 +14,13 @@ use serde::Deserialize;
 
 /// Id of the app's own look, used when a saved theme no longer exists.
 pub const DEFAULT_ID: &str = "umbra";
-/// The id it had before the app was renamed: still in saved settings, files and links.
-const OLD_DEFAULT_ID: &str = "umbra-music";
+/// Ids the own look of this app, or of the one it was forked from, has had: still in saved
+/// settings, files and links.
+const OLD_DEFAULT_IDS: [&str; 3] = ["umbra-music", "aeri", "ytm-rs"];
 
-/// The id a theme has now, given that one or the one it had before.
+/// The id a theme has now, given that one or one it had before.
 pub fn current_id(id: &str) -> &str {
-    if id == OLD_DEFAULT_ID { DEFAULT_ID } else { id }
+    if OLD_DEFAULT_IDS.contains(&id) { DEFAULT_ID } else { id }
 }
 
 // ------------------------------------------------------------------ background
@@ -1775,6 +1776,8 @@ pub struct RowLook {
     pub current: f32,
     /// The playing row's tint in place of white, with its alpha in `current`.
     pub current_color: String,
+    /// The playing row's title in the text's colour, for an accent dimmer than the text.
+    pub current_plain: bool,
     /// A bar at the playing row's left edge, px.
     pub current_bar: f32,
     /// A white line between rows, this alpha.
@@ -1833,7 +1836,7 @@ pub struct QueueLook {
 
 impl Default for RowLook {
     fn default() -> Self {
-        Self { height: 56.0, thumb_px: 40.0, radius: 8.0, hover: 0.07, current: 0.07, current_color: String::new(), current_bar: 0.0, separator: 0.0, hover_menu: false, menu_dots_across: false, hover_scale: 1.0, hover_border: 0.0, thumb_radius: None, image_zoom: 0.0, image_dim: 0.5, pad: 10.0, byline_alpha: 1.0, hover_lift: 0.0 }
+        Self { height: 56.0, thumb_px: 40.0, radius: 8.0, hover: 0.07, current: 0.07, current_color: String::new(), current_plain: false, current_bar: 0.0, separator: 0.0, hover_menu: false, menu_dots_across: false, hover_scale: 1.0, hover_border: 0.0, thumb_radius: None, image_zoom: 0.0, image_dim: 0.5, pad: 10.0, byline_alpha: 1.0, hover_lift: 0.0 }
     }
 }
 
@@ -2578,8 +2581,23 @@ mod tests {
     /// Every theme has a cover for its card in Settings.
     #[test]
     fn themes_have_covers() {
-        for p in all().iter().filter(|p| p.source != "Aeri") {
+        for p in all().iter().filter(|p| p.id != "classic") {
             assert!(cover(&p.id).is_some(), "{} has no cover", p.id);
+        }
+    }
+
+    /// The app this one was forked from has no theme here, and none is credited to its name.
+    #[test]
+    fn no_theme_shows_the_old_apps_name() {
+        for p in all() {
+            for text in p.creators.iter().chain([&p.id, &p.name, &p.blurb, &p.source]) {
+                let text = text.to_lowercase();
+                assert!(!text.contains("aeri") && !text.contains("ytm-rs"), "{}: {text}", p.id);
+            }
+        }
+        assert_eq!((get("classic").creators.as_slice(), get("classic").source.as_str()), (&["grapedjuice".to_owned()][..], "grapedjuice"));
+        for old in ["aeri", "ytm-rs", "umbra-music"] {
+            assert!(current_id(old) == DEFAULT_ID && std::ptr::eq(get(old), &all()[0]) && is_builtin(old), "{old}");
         }
     }
 

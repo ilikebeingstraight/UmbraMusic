@@ -18,7 +18,7 @@ pub struct Variant {
     /// patches, and a plain bitmap is the form every reader of icons handles.
     ico: &'static [u8],
     /// A 128 px square of it filled to the edges, for a badge cut to a circle (Discord's
-    /// card): the website serves the same file, at [`Variant::badge_url`].
+    /// card): Discord loads the same file from [`Variant::badge_url`].
     pub badge: &'static [u8],
 }
 
@@ -28,23 +28,25 @@ macro_rules! variant {
     };
 }
 
+/// The default, called Umbra in Settings.
 pub const CLASSIC: &str = "classic";
 
+/// All drawn by `assets/umbra/make_assets.py`.
 pub static ALL: &[Variant] = &[
-    Variant { id: CLASSIC, label: || crate::tr!("settings-app-icon-classic"), ico: include_bytes!("../assets/icon/icon.ico"), badge: include_bytes!("../assets/icon/badge/classic.png") },
-    variant!("official", || "YT Music"),
-    variant!("smilering", || crate::tr!("settings-app-icon-smile-ring")),
-    variant!("gear", || crate::tr!("settings-app-icon-rust-gear")),
-    variant!("wave", || crate::tr!("settings-app-icon-waveform")),
-    variant!("vinyl", || crate::tr!("settings-app-icon-record")),
-    variant!("lyrics", || crate::tr!("settings-app-icon-lit-line")),
-    variant!("duet", || crate::tr!("settings-app-icon-duet")),
-    variant!("kawarp", || crate::tr!("settings-app-icon-warp")),
-    variant!("fluent", || "Fluent"),
+    Variant { id: CLASSIC, label: || "Umbra", ico: include_bytes!("../assets/icon/icon.ico"), badge: include_bytes!("../assets/icon/badge/classic.png") },
+    variant!("eclipse", || crate::tr!("settings-app-icon-eclipse")),
+    variant!("smoke", || crate::tr!("settings-app-icon-smoke")),
+    variant!("midnight", || crate::tr!("settings-app-icon-midnight")),
+    variant!("silver", || crate::tr!("settings-app-icon-silver")),
+    variant!("noir", || "Noir"),
 ];
 
-/// Where the website serves the icons' badges (`site/badge`).
-const BADGE_BASE: &str = "https://aerimusic.app/badge/";
+/// The icons from before Umbra had its own. Shortcuts older versions made can still show them.
+#[cfg_attr(not(windows), allow(dead_code))]
+const GONE: &[&str] = &["official", "smilering", "gear", "wave", "vinyl", "lyrics", "duet", "kawarp", "fluent"];
+
+/// Where the icons' badges are served: the project's own `assets/icon/badge`.
+const BADGE_BASE: &str = "https://raw.githubusercontent.com/ilikebeingstraight/UmbraMusic/main/assets/icon/badge/";
 
 pub fn get(id: &str) -> &'static Variant {
     ALL.iter().find(|v| v.id == id).unwrap_or(&ALL[0])
@@ -114,11 +116,12 @@ impl Variant {
             return Some(img);
         }
         let mut img = image::imageops::resize(&img, size, size, image::imageops::FilterType::Lanczos3);
-        // Resizing overshoots next to sharp edges, down to the 0 the red icons keep out of
-        // green and blue (see `the_red_icons_have_no_zero_green_or_blue`).
+        // Resizing overshoots next to sharp edges, down to the 0 the icons keep out of every
+        // colour (see `no_icon_has_a_colour_at_zero`).
         for p in img.pixels_mut() {
-            p[1] = p[1].max(1);
-            p[2] = p[2].max(1);
+            for c in &mut p.0[..3] {
+                *c = (*c).max(1);
+            }
         }
         Some(img)
     }
@@ -127,25 +130,17 @@ impl Variant {
     /// so the artwork is shrunk to match the icons around it.
     pub fn icon_data(&self) -> Option<egui::IconData> {
         let img = self.rgba(ICON_CANVAS)?;
-        let img = if cfg!(target_os = "macos") { inset(&img, self.dock_body()) } else { img };
+        let img = if cfg!(target_os = "macos") { inset(&img, DOCK_BODY) } else { img };
         Some(egui::IconData { width: img.width(), height: img.height(), rgba: img.into_raw() })
-    }
-
-    /// Side, in px of the 256 px canvas, of the square the artwork is shrunk to for the Dock.
-    fn dock_body(&self) -> u32 {
-        if self.id == CLASSIC { CLASSIC_BODY } else { DOCK_BODY }
     }
 }
 
 const ICON_CANVAS: u32 = 256;
 /// How a PNG entry starts.
 const PNG: &[u8] = b"\x89PNG\r\n\x1a\n";
-/// Apple's icon grid puts the body at about 80% of the canvas (824 of 1024 px); the other icons
-/// are full-bleed squares, so they shrink to this.
+/// Apple's icon grid puts the body at about 80% of the canvas (824 of 1024 px); the icons fill
+/// theirs, so they shrink to this.
 const DOCK_BODY: u32 = 208;
-/// Umbra's emblem is narrower than its canvas, so it shrinks less, to land at the same visible
-/// width as the others.
-const CLASSIC_BODY: u32 = 236;
 
 /// `img` shrunk to `body` px square and centered on a transparent canvas of its own size.
 fn inset(img: &image::RgbaImage, body: u32) -> image::RgbaImage {
@@ -177,6 +172,11 @@ fn ico_entries(ico: &'static [u8]) -> Vec<(u32, &'static [u8])> {
 pub fn load(data_dir: &Path) -> &'static str {
     let id = std::fs::read_to_string(data_dir.join("app_icon")).unwrap_or_default();
     get(id.trim()).id
+}
+
+/// Whether the saved choice is an icon this version doesn't have, so [`load`] gives the default.
+fn saved_one_is_gone(data_dir: &Path) -> bool {
+    std::fs::read_to_string(data_dir.join("app_icon")).is_ok_and(|id| !id.trim().is_empty() && get(id.trim()).id != id.trim())
 }
 
 pub fn save(data_dir: &Path, id: &str) {
@@ -258,6 +258,11 @@ pub fn sync_shortcuts(id: &'static str, data_dir: &Path) {
 /// ran the installer. On Linux they leave install.sh's menu entry as it was, so this brings
 /// it up to date. On macOS nothing changes Classic's behind the app's back.
 pub fn sync_shortcuts_at_launch(id: &'static str, data_dir: &Path) {
+    // The shortcuts may still show an icon that is gone: as if the default was picked just now.
+    if saved_one_is_gone(data_dir) {
+        save(data_dir, id);
+        return sync_shortcuts(id, data_dir);
+    }
     if cfg!(any(windows, target_os = "linux")) || id != CLASSIC {
         spawn_sync(id, data_dir, true);
     }
@@ -497,7 +502,7 @@ mod shortcuts {
         let icon = from_wide(&buf);
         let app_icon = icon.parent().and_then(Path::file_name).is_some_and(|d| d == "icons")
             && icon.extension().is_some_and(|x| x == "ico")
-            && icon.file_stem().and_then(|s| s.to_str()).is_some_and(|id| super::ALL.iter().any(|v| v.id == id));
+            && icon.file_stem().and_then(|s| s.to_str()).is_some_and(|id| super::GONE.contains(&id) || super::ALL.iter().any(|v| v.id == id));
         Ok(description.as_os_str().is_empty() && index == 0 && app_icon)
     }
 
@@ -1422,28 +1427,44 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("ytm-appicon-file-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&dir);
         let (app, data) = (dir.join("app"), dir.join("data"));
-        let (exe, v) = (app.join("umbra-music.exe"), get("wave"));
+        let (exe, v) = (app.join("umbra-music.exe"), get("smoke"));
         // A portable copy: one in the data folder.
-        assert_eq!(icon_file(v, &exe, &data).unwrap(), data.join("icons").join("wave.ico"));
+        assert_eq!(icon_file(v, &exe, &data).unwrap(), data.join("icons").join("smoke.ico"));
         // The installer's, once it's there.
-        let installed = app.join("icons").join("wave.ico");
+        let installed = app.join("icons").join("smoke.ico");
         std::fs::create_dir_all(installed.parent().unwrap()).unwrap();
         std::fs::write(&installed, v.ico).unwrap();
         assert_eq!(icon_file(v, &exe, &data).unwrap(), installed);
         // Not one from another version of the icon.
         std::fs::write(&installed, b"older").unwrap();
-        assert_eq!(icon_file(v, &exe, &data).unwrap(), data.join("icons").join("wave.ico"));
+        assert_eq!(icon_file(v, &exe, &data).unwrap(), data.join("icons").join("smoke.ico"));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
     fn picks_the_smallest_entry_that_fits() {
-        let v = get("gear");
+        let v = get("eclipse");
         let w = |size| v.pixels(size).unwrap().width();
         assert_eq!(w(16), 16);
         assert_eq!(w(50), 64);
         assert_eq!(w(300), 256);
-        assert_eq!(get("nonsense").id, CLASSIC);
+    }
+
+    #[test]
+    fn a_saved_icon_that_is_gone_gives_the_default() {
+        let dir = std::env::temp_dir().join(format!("ytm-appicon-gone-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let _ = std::fs::remove_file(dir.join("app_icon"));
+        assert!(load(&dir) == CLASSIC && !saved_one_is_gone(&dir));
+        for id in GONE.iter().chain(&["nonsense"]) {
+            save(&dir, id);
+            assert!(load(&dir) == CLASSIC && saved_one_is_gone(&dir), "{id}");
+        }
+        for v in ALL {
+            save(&dir, v.id);
+            assert!(load(&dir) == v.id && !saved_one_is_gone(&dir), "{}", v.id);
+        }
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     #[test]
@@ -1478,20 +1499,20 @@ mod tests {
         }
     }
 
-    /// The red icons have no pixel whose green or blue is 0, transparent ones included, in
-    /// any entry or in what the tray is given: where a small icon came out with black
-    /// patches, they followed such pixels.
+    /// No pixel's red, green or blue is 0, transparent ones included, in any entry or in what
+    /// the tray is given: where a small icon came out with black patches, they followed such pixels.
     #[test]
-    fn the_red_icons_have_no_zero_green_or_blue() {
-        for v in [CLASSIC, "official", "smilering"].map(get) {
+    fn no_icon_has_a_colour_at_zero() {
+        let lit = |p: &image::Rgba<u8>| p.0[..3].iter().all(|c| *c >= 1);
+        for v in ALL {
             for (w, _) in ico_entries(v.ico) {
                 let img = v.pixels(w).unwrap();
                 assert_eq!(img.width(), w, "{}", v.id);
-                assert!(img.pixels().all(|p| p[1] >= 1 && p[2] >= 1), "{} {w}", v.id);
+                assert!(img.pixels().all(lit), "{} {w}", v.id);
             }
             // 32 px on Linux and macOS; on Windows the taskbar's size, from 100% to 400%.
             for size in [16, 20, 24, 28, 32, 36, 40, 48, 56, 64] {
-                assert!(v.rgba(size).unwrap().pixels().all(|p| p[1] >= 1 && p[2] >= 1), "{} tray {size}", v.id);
+                assert!(v.rgba(size).unwrap().pixels().all(lit), "{} tray {size}", v.id);
             }
         }
     }
@@ -1515,16 +1536,27 @@ mod tests {
     }
 
     #[test]
-    fn classic_and_the_others_are_about_as_wide_in_the_dock() {
-        let width = |id| visible_width(&inset(&get(id).rgba(256).unwrap(), get(id).dock_body()));
-        let (classic, official) = (width(CLASSIC), width("official"));
-        assert!(classic.abs_diff(official) <= 8, "classic {classic}, official {official}");
+    fn every_icon_fills_its_canvas() {
+        for v in ALL {
+            let width = visible_width(&v.rgba(256).unwrap());
+            assert!(width >= 248, "{}: {width}", v.id);
+        }
+    }
+
+    /// Discord cuts it to a circle, so it has no clear pixels of its own.
+    #[test]
+    fn the_badges_are_full_squares() {
+        for v in ALL {
+            let img = image::load_from_memory(v.badge).unwrap().into_rgba8();
+            assert_eq!(img.dimensions(), (128, 128), "{}", v.id);
+            assert!(img.pixels().all(|p| p[3] == 255), "{}", v.id);
+        }
     }
 
     const MACOS_ICON: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon/icon-macos.png");
 
     fn macos_icon() -> image::RgbaImage {
-        inset(&get(CLASSIC).rgba(ICON_CANVAS).unwrap(), CLASSIC_BODY)
+        inset(&get(CLASSIC).rgba(ICON_CANVAS).unwrap(), DOCK_BODY)
     }
 
     /// The app bundle's icon (macos/bundle.sh) is the classic icon shrunk for the Dock, drawn
@@ -1544,15 +1576,15 @@ mod tests {
 
     /// The same icon at 16 px, which macos/bundle.sh copies instead of shrinking icon-macos.png.
     #[test]
-    fn the_small_bundle_icon_is_clear_around_the_ghost() {
+    fn the_small_bundle_icon_is_clear_around_the_tile() {
         let path = concat!(env!("CARGO_MANIFEST_DIR"), "/assets/icon/icon-macos-16.png");
         let img = image::open(path).unwrap_or_else(|e| panic!("assets/icon/icon-macos-16.png: {e}")).into_rgba8();
         assert_eq!(img.dimensions(), (16, 16));
         for (x, y) in [(0, 0), (15, 0), (0, 15), (15, 15)] {
             assert_eq!(img.get_pixel(x, y)[3], 0, "({x}, {y})");
         }
-        // Like the other red icons (see `the_red_icons_have_no_zero_green_or_blue`).
-        assert!(img.pixels().all(|p| p[1] >= 1 && p[2] >= 1));
+        // Like the others (see `no_icon_has_a_colour_at_zero`).
+        assert!(img.pixels().all(|p| p.0[..3].iter().all(|c| *c >= 1)));
     }
 
     #[test]

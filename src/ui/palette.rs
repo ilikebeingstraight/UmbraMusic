@@ -7,7 +7,7 @@ use crate::model::{Target, Thumb, Track};
 use crate::theme::{self, icon};
 
 use super::pages::SettingsTab;
-use super::{Action, App, LibTab, Page, Repeat, START_PAGES, jam, notes, start_page, widgets};
+use super::{Action, App, LibTab, Page, Repeat, START_PAGES, jam, motion, notes, start_page, widgets};
 
 /// How many commands run lately rank higher.
 const RECENT: usize = 8;
@@ -288,6 +288,11 @@ fn entries(app: &App) -> Vec<Entry> {
     for c in &lists {
         add(Group::Playlists, Command::Open(c.target.clone()), &c.title, "", icon::LIST_MUSIC);
     }
+    if let crate::transfer::Lists::Ready(theirs) = app.transfer.lists() {
+        for c in theirs.iter() {
+            add(Group::Playlists, Command::Open(c.target.clone()), &c.title, "Spotify", icon::LIST_MUSIC);
+        }
+    }
     let act = |a| Command::Act(a);
     if song {
         let playing = app.playing();
@@ -565,7 +570,7 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
     let screen = ctx.content_rect();
     widgets::modal_extras(ctx, id());
     let area = egui::Modal::default_area(id()).anchor(Align2::CENTER_TOP, vec2(0.0, (screen.height() * 0.12).max(24.0)));
-    let modal = egui::Modal::new(id()).area(area).frame(notes::surface()).backdrop_color(theme::shade(0.45)).show(ctx, |ui| {
+    let modal = motion::unfold(ctx, id(), || egui::Modal::new(id()).area(area).frame(notes::surface()).backdrop_color(theme::shade(0.45)).show(ctx, |ui| {
         ui.set_width(560.0_f32.min(screen.width() - 32.0));
         ui.spacing_mut().item_spacing = Vec2::ZERO;
         let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 54.0), Sense::hover());
@@ -616,19 +621,26 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
             }
             scroll.show(ui, |ui| {
                 let mut group = None;
+                // The picked row's highlight goes under them all, gliding from row to row.
+                let slot = ui.painter().add(egui::Shape::Noop);
+                let mut picked = None;
                 for (i, e) in list.iter().enumerate() {
+                    // They follow one another in as the palette opens.
+                    let t = motion::stagger(ctx, id().with("rows"), i);
+                    let by = vec2(0.0, 8.0 * (1.0 - t));
                     if group != Some(e.group) {
                         group = Some(e.group);
-                        heading(ui, e.group.label());
+                        motion::moved(ui, by, 1.0, egui::Pos2::ZERO, t, |ui| heading(ui, e.group.label()));
                     }
                     let unlike = protect_unlike && e.cmd == Command::Act(Act::Like);
                     if unlike && run == Some(i) {
                         run = None;
                     }
                     let selected = i == p.selected;
-                    let (resp, activate) = row(ui, e, selected, unlike.then_some(unlike_target), selected.then_some(enter_started));
+                    let (resp, activate) = motion::moved(ui, by, 1.0, egui::Pos2::ZERO, t, |ui| row(ui, e, selected, unlike.then_some(unlike_target), selected.then_some(enter_started)));
                     if i == p.selected {
                         chosen = Some(resp.id);
+                        picked = Some((i as u64, resp.rect));
                         if up || down {
                             resp.scroll_to_me(None);
                         }
@@ -642,10 +654,13 @@ pub(super) fn show(app: &mut App, ctx: &egui::Context) {
                         run = Some(i);
                     }
                 }
+                if let Some((r, a)) = motion::glide(ctx, id().with("pick"), picked) {
+                    ui.painter().set(slot, egui::Shape::rect_filled(r, theme::corner(8.0), theme::glass(0.10 * a)));
+                }
             });
         });
         (edit.id, chosen, run.and_then(|i| list.get(i).map(|e| e.cmd.clone())))
-    });
+    }));
     // Screen readers hear the row picked with the arrows, while the text box keeps the focus.
     let (edit, chosen, run) = modal.inner;
     ctx.accesskit_node_builder(edit, |node| {
@@ -683,9 +698,6 @@ fn row(ui: &mut Ui, e: &Entry, selected: bool, unlike: Option<egui::Id>, enter_p
         return (resp, false);
     }
     let s = theme::anim_bool(ui.ctx(), resp.id.with("s"), selected, 0.1);
-    if s > 0.0 {
-        ui.painter().rect_filled(rect, theme::corner(8.0), theme::glass(0.10 * s));
-    }
     let mid = rect.center().y;
     let at = pos2(rect.left() + 20.0, mid);
     let gesture = unlike.map(|target| super::ratings::like_gesture(ui, &resp, target, true, enter_pressed));

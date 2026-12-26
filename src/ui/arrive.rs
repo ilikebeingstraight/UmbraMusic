@@ -11,13 +11,13 @@ use egui::{Id, Rect, Shape, Ui, vec2};
 use crate::theme;
 
 /// One item's own fade, and how far apart two items of a group start, before
-/// [`theme::motion`] (written at the app's usual speed, these run 0.56 s and 45 ms).
-const FADE: f64 = 0.86;
-const STEP: f64 = 0.07;
+/// [`theme::motion`] (written at the app's usual speed, these run 0.35 s and 23 ms).
+const FADE: f64 = 0.54;
+const STEP: f64 = 0.036;
 /// Past this many, items come in with the last: a long list doesn't keep arriving.
-const MAX_SEQ: usize = 14;
+const MAX_SEQ: usize = 10;
 /// A theme's slow fades slow the cascade, up to this much: a shelf still settles in
-/// under two seconds.
+/// under a second and a half.
 const SLOWEST: f64 = 1.5;
 
 /// [`theme::motion`], as far as the cascade follows it: a slow theme is capped first, so
@@ -50,7 +50,8 @@ pub fn page(ctx: &egui::Context, changed: f64) {
 }
 
 /// A group of items about to be laid out where `ui`'s cursor is: when it first came into
-/// view, None while it hasn't (what's laid out off screen isn't seen arriving).
+/// view, None while it hasn't (what's laid out off screen isn't seen arriving). One the page
+/// is scrolled past at speed is just there.
 pub fn group(ui: &Ui, key: impl Hash + std::fmt::Debug) -> Option<f64> {
     // Off: nothing arrives, it's there.
     if crate::theme::anim_off() {
@@ -65,7 +66,7 @@ pub fn group(ui: &Ui, key: impl Hash + std::fmt::Debug) -> Option<f64> {
     if !ui.is_rect_visible(top) {
         return None;
     }
-    let now = ui.input(|i| i.time);
+    let now = if super::motion::rushing(ui.ctx()) { f64::NEG_INFINITY } else { ui.input(|i| i.time) };
     ui.ctx().data_mut(|d| d.get_temp_mut_or_default::<Shown>(shown_id()).groups.insert(id, now));
     Some(now)
 }
@@ -132,8 +133,10 @@ mod tests {
         assert!(progress(0.0, 0, STEP * k) > 0.0);
         assert_eq!(progress(0.0, 1, STEP * k), 0.0);
         assert_eq!(progress(0.0, 0, FADE * k), 1.0);
-        // The 20th starts with the 14th.
-        assert_eq!(progress(0.0, 20, 1.0), progress(0.0, MAX_SEQ, 1.0));
+        // The 20th starts with the 10th.
+        assert_eq!(progress(0.0, 20, 0.3), progress(0.0, MAX_SEQ, 0.3));
+        // Scrolled past at speed: all there.
+        assert_eq!(progress(f64::NEG_INFINITY, 20, 0.0), 1.0);
     }
 
     #[test]

@@ -333,15 +333,11 @@ settings-app-icon = ไอคอนแอป
 settings-preview = ดูตัวอย่าง
 settings-preview-desc = ลักษณะที่ปรากฏบนทาสก์บาร์และในถาด
 settings-app-icon-named = ไอคอนแอป: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = คลาสสิก
-settings-app-icon-smile-ring = วงแหวนยิ้ม
-settings-app-icon-rust-gear = เฟือง Rust
-settings-app-icon-waveform = รูปคลื่นเสียง
-settings-app-icon-record = แผ่นเสียง
-settings-app-icon-lit-line = เส้นเรืองแสง
-settings-app-icon-duet = ดูเอต
-settings-app-icon-warp = วาร์ป
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = สุริยุปราคา
+settings-app-icon-smoke = ควัน
+settings-app-icon-midnight = เที่ยงคืน
+settings-app-icon-silver = เงิน
 
 ## Connections
 

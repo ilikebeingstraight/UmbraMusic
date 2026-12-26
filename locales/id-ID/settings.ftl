@@ -333,15 +333,11 @@ settings-app-icon = Ikon aplikasi
 settings-preview = Pratinjau
 settings-preview-desc = Tampilannya di taskbar dan di tray.
 settings-app-icon-named = Ikon aplikasi: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Klasik
-settings-app-icon-smile-ring = Cincin senyum
-settings-app-icon-rust-gear = Roda gigi Rust
-settings-app-icon-waveform = Bentuk gelombang
-settings-app-icon-record = Piringan hitam
-settings-app-icon-lit-line = Garis menyala
-settings-app-icon-duet = Duet
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Gerhana
+settings-app-icon-smoke = Asap
+settings-app-icon-midnight = Tengah malam
+settings-app-icon-silver = Perak
 
 ## Connections
 

@@ -11,7 +11,7 @@ use crate::theme;
 use crate::ytm::SongRating;
 
 use super::lists::LIKED_MUSIC;
-use super::{Action, App, widgets};
+use super::{Action, App, motion, widgets};
 
 const MAX_READS: usize = 3;
 const READ_GAP: f64 = 0.2;
@@ -471,7 +471,9 @@ pub(super) fn player_button(app: &mut App, ui: &Ui, rect: Rect, track: &Track, s
     let a = theme::anim_bool(ui.ctx(), resp.id.with("show"), visible || disliked || resp.has_focus(), 0.15);
     ui.painter().circle_filled(rect.center(), rect.width() / 2.0, theme::glass(0.1 * h));
     let color = if disliked { theme::RED } else { theme::lerp_color(theme::text_dim(), theme::text(), h) };
-    super::vector::dislike(ui, rect.center(), size, disliked, theme::with_alpha(color, a));
+    // Pushed down a little as it's pressed.
+    let push = motion::bell(motion::turned_on(ui.ctx(), Id::unique(("disliked", &track.id)), disliked, motion::SETTLE));
+    super::vector::dislike(ui, rect.center() + vec2(0.0, 2.0 * push), size, disliked, theme::with_alpha(color, a));
     widgets::focus_ring(ui, &resp, rect, rect.width() / 2.0);
     if resp.clicked() {
         app.actions.push(if disliked { Action::RemoveDislike(track.id.clone()) } else { Action::Dislike(track.clone()) });
@@ -856,5 +858,45 @@ mod tests {
             }
             assert_eq!(played, rating.is_none() || !icons);
         }
+    }
+
+    #[test]
+    fn a_row_puffs_smoke_as_its_song_is_liked_and_only_then() {
+        use egui::{Color32, Event, Modifiers, PointerButton, Pos2, RawInput, Shape, vec2};
+        use SongRating::*;
+
+        let track = Track { id: "video".into(), title: "Song".into(), ..Default::default() };
+        let opts = widgets::RowOpts { number: None, show_album: false, plays_col: false, dur_w: 0.0, current: false, playing: false, accent: Color32::RED, time: 0.0, liked: false, added: None, pick: false, selected: None, remove: None, queue_remove: None, album_artists: false, replays: false, hidden: false, artist_col: false };
+        let look = &crate::preset::active().app.row_look;
+        let ctx = Context::default();
+        crate::theme::install_fonts(&ctx, "", &[]);
+        let mut time = 0.0;
+        let slot = std::cell::Cell::new(Pos2::ZERO);
+        // Whether there's smoke, and another frame asked for at once.
+        let mut frame = |rating, dt: f64, events| {
+            time += dt;
+            ctx.data_mut(|d| d.insert_temp(rows_id(), Rows { enabled: true, icons: true, ratings: [("video".to_owned(), rating)].into(), wanted: ["video".to_owned()].into(), ..Default::default() }));
+            let input = RawInput { screen_rect: Some(Rect::from_min_size(Pos2::ZERO, vec2(800.0, 400.0))), time: Some(time), events, ..Default::default() };
+            let mut output = ctx.run_ui(input, |ui| {
+                slot.set(ui.cursor().min + vec2(ui.available_width() - 41.0 - look.pad - 14.0, look.height / 2.0));
+                widgets::track_row(ui, &track, &opts, &mut Vec::new());
+            });
+            output.textures_delta.clear();
+            let textures = ctx.tex_manager();
+            let smoke = output.shapes.iter().any(|s| matches!(&s.shape, Shape::Mesh(m) if textures.read().meta(m.texture_id).is_some_and(|m| m.name == "motion-dot")));
+            (smoke, output.viewport_output.values().any(|v| v.repaint_delay.is_zero()))
+        };
+        assert!(!frame(Like, 0.1, vec![]).0, "liked long ago");
+        frame(Indifferent, 0.1, vec![Event::PointerMoved(slot.get())]);
+        frame(Indifferent, 0.1, vec![]);
+        let click = |pressed| Event::PointerButton { pos: slot.get(), button: PointerButton::Primary, pressed, modifiers: Modifiers::NONE };
+        frame(Indifferent, 0.1, vec![click(true)]);
+        assert!(!frame(Indifferent, 0.05, vec![click(false)]).0);
+        // Liked now; the pointer goes, and the smoke still drifts off.
+        assert_eq!(frame(Like, 0.05, vec![Event::PointerGone]), (true, true));
+        assert!(frame(Like, 0.1, vec![]).0);
+        frame(Like, 0.5, vec![]);
+        frame(Like, 0.5, vec![]);
+        assert_eq!(frame(Like, 0.1, vec![]), (false, false), "and then it's over");
     }
 }

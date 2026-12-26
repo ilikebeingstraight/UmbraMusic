@@ -3,7 +3,7 @@ name = "umbra-music"
 version = "0.5.0"
 edition = "2024"
 license = "GPL-3.0-only"
-repository = "https://github.com/grapedjuice/ytm-rs"
+repository = "https://github.com/ilikebeingstraight/UmbraMusic"
 description = "Umbra, a native YouTube Music player. A rebranded fork of Aeri (ytm-rs)"
 
 [dependencies]
@@ -148,6 +148,14 @@ strip = true
 # Unwind, not abort: a panic while handling one request (in a library or a parser)
 # must fail that request, not close the app.
 panic = "unwind"
+
+# For working on the app: near release speed, rebuilt in about a minute, and in a folder of
+# its own (target/quick), so it doesn't collide with a release copy that's running.
+[profile.quick]
+inherits = "release"
+lto = "off"
+codegen-units = 16
+incremental = true
 
 # Keep debug builds usable: optimize dependencies (decoders, egui) even in dev.
 [profile.dev.package."*"]

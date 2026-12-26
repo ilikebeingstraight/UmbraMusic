@@ -27,6 +27,7 @@ mod lists;
 mod lyric_prefs;
 mod lyrics_ask;
 mod mini;
+mod motion;
 mod move_downloads;
 mod reveal;
 mod notes;
@@ -1225,6 +1226,8 @@ pub struct App {
     good_window: Option<String>,
     /// The sidebar is a narrow icon rail.
     sidebar_collapsed: bool,
+    /// The sidebar's YouTube Music and Spotify playlists folded away.
+    lists_folded: [bool; 2],
     actions: Vec<Action>,
     dialog: Option<Dialog>,
     /// What the Add to playlist dialog's Done sent, until YouTube Music answers.
@@ -1630,16 +1633,18 @@ impl App {
             trim: Trim::No,
             good_window: get("window"),
             sidebar_collapsed: get("sidebar_collapsed").is_some_and(|v| v == "1"),
+            lists_folded: ["lists_folded_youtube", "lists_folded_spotify"].map(|k| get(k).is_some_and(|v| v == "1")),
             update_checked: None,
             update_announced: false,
             update_seen: get("update_seen"),
             notes_dialog: None,
             // First launch of a newer version than last time: show what changed.
+            // Not in this fork: the notes at hand are upstream's.
             // YTM_WHATS_NEW=1 shows the card for this version regardless.
             whats_new: {
                 let current = crate::update::current_version();
                 let last = get("last_version");
-                (std::env::var_os("YTM_WHATS_NEW").is_some() || last.is_some_and(|v| crate::update::newer(&current, &v))).then_some(current)
+                (std::env::var_os("YTM_WHATS_NEW").is_some() || crate::update::ENABLED && last.is_some_and(|v| crate::update::newer(&current, &v))).then_some(current)
             },
             restart_for_update: false,
             proxy_saved: crate::proxy::active().clone(),
@@ -1842,6 +1847,18 @@ impl App {
             app.smoke = Some(q);
         } else if let Some(q) = std::env::var("YTM_SEARCH").ok().filter(|q| !q.is_empty()) {
             app.go(Page::Search(q));
+        }
+        // Dev hook: `YTM_SPOTIFY=<name>=<id>,…` lists these public playlists as if signed in
+        // to Spotify; `YTM_SPOTIFY_BOTH=1` makes up some of YouTube Music's too.
+        if let Some(lists) = dev::dev_var("YTM_SPOTIFY") {
+            let mut cards = app.transfer.pretend(lists);
+            if dev::dev_var("YTM_SPOTIFY_BOTH").is_some() {
+                for (i, c) in cards.iter_mut().enumerate() {
+                    c.target = Target::Playlist(format!("PL{i}"));
+                }
+                app.logged_in = true;
+                app.sidebar_cache = Some(cards);
+            }
         }
         match std::env::var("YTM_PAGE").as_deref() {
             Ok("home") => app.go(Page::Home),
@@ -3448,6 +3465,8 @@ impl App {
         let start = START_PAGES.iter().find(|(.., p)| *p == self.start_page).map_or("home", |(k, ..)| k);
         storage.set_string("start_page", start.to_owned());
         storage.set_string("sidebar_collapsed", b(self.sidebar_collapsed));
+        storage.set_string("lists_folded_youtube", b(self.lists_folded[0]));
+        storage.set_string("lists_folded_spotify", b(self.lists_folded[1]));
         storage.set_string("youtube_links", b(self.youtube_links));
         storage.set_string("hidden_home_sections", serde_json::to_string(&self.hidden_home).unwrap_or_default());
         storage.set_string("hidden_tracks", serde_json::to_string(&*self.hidden_tracks).unwrap_or_default());
@@ -4030,7 +4049,9 @@ mod time_tests {
     fn the_saved_theme_goes_by_the_id_it_has_now() {
         let saved = |theme: &'static str| move |k: &str| (k == "theme").then(|| theme.to_owned());
         assert_eq!(saved_theme(None, &|_| None), "umbra");
-        assert_eq!(saved_theme(None, &saved("umbra-music")), "umbra");
+        for old in ["umbra-music", "aeri", "ytm-rs"] {
+            assert_eq!(saved_theme(None, &saved(old)), "umbra", "{old}");
+        }
         assert_eq!(saved_theme(None, &saved("lucid")), "lucid");
         assert_eq!(saved_theme(Some("umbra-music".into()), &saved("lucid")), "umbra");
         assert_eq!(saved_theme(None, &|k| (k == "default_theme").then(|| "1".to_owned())), "classic");

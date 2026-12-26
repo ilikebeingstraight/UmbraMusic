@@ -20,8 +20,9 @@ const CLIENT_ID: &str = "1521756469433991299";
 /// That application's name, unless the listener gives another.
 pub const APP_NAME: &str = "Youtube Music";
 
-/// The app's icon, from its website: the example song's artwork in Settings' preview.
-pub const ICON: &str = "https://aerimusic.app/icon-192.png";
+/// The Umbra logo: the card's picture whenever it isn't the song's artwork. Without one,
+/// Discord shows the icon of the application behind [`CLIENT_ID`], which isn't Umbra's.
+pub const ICON: &str = "https://raw.githubusercontent.com/ilikebeingstraight/UmbraMusic/main/assets/icon/badge/classic.png";
 
 const RETRY: Duration = Duration::from_secs(15);
 
@@ -245,13 +246,14 @@ pub struct Line {
 
 /// The card as Discord draws it, from a song and the listener's settings. Settings'
 /// preview draws the same thing.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Card {
     pub name: Option<String>,
     pub status: Status,
     /// The third is the artwork's hover text, so it needs the artwork.
     pub lines: [Option<Line>; 3],
-    pub art: Option<String>,
+    /// The song's artwork, else the logo ([`ICON`]): a card always has a picture.
+    pub art: String,
     pub art_url: Option<String>,
     /// The small picture in the artwork's corner.
     pub badge: Option<Badge>,
@@ -264,10 +266,10 @@ impl Card {
     pub fn new(p: &Presence, prefs: &Prefs) -> Self {
         let name = Some(prefs.app_name.trim()).filter(|n| !n.is_empty()).map(str::to_owned);
         if prefs.hide_details {
-            return Self { name, status: Status::Name, ..Default::default() };
+            return Self { name, status: Status::Name, lines: [None, None, None], art: ICON.to_owned(), art_url: None, badge: None, times: None, buttons: Vec::new() };
         }
-        // Discord drops artwork with a longer address.
-        let art = p.art.clone().filter(|u| prefs.art && u.len() <= 256);
+        // Discord drops artwork with a longer address, or with one that isn't on the web.
+        let art = p.art.clone().filter(|u| prefs.art && u.len() <= 256 && (u.starts_with("https://") || u.starts_with("http://")));
         let mut lines = [
             p.line(prefs.lines[0], prefs.links[0]),
             p.line(prefs.lines[1], prefs.links[1]),
@@ -310,7 +312,8 @@ impl Card {
             status,
             lines,
             badge,
-            art,
+            // The logo stands alone: no album, link or badge, which are the artwork's.
+            art: art.unwrap_or_else(|| ICON.to_owned()),
             art_url,
             times: (prefs.progress && !p.paused).then_some((p.start_ms, p.end_ms)),
             buttons,
@@ -461,19 +464,17 @@ fn activity(c: &Card) -> Activity<'_> {
             a = a.state_url(u.as_str());
         }
     }
-    if let Some(art) = &c.art {
-        let mut assets = Assets::new().large_image(art.as_str());
-        if let Some(l) = &c.lines[2] {
-            assets = assets.large_text(field(&l.text));
-        }
-        if let Some(u) = &c.art_url {
-            assets = assets.large_url(u.as_str());
-        }
-        if let Some(b) = &c.badge {
-            assets = assets.small_image(b.url.as_str()).small_text(field(&b.name));
-        }
-        a = a.assets(assets);
+    let mut assets = Assets::new().large_image(c.art.as_str());
+    if let Some(l) = &c.lines[2] {
+        assets = assets.large_text(field(&l.text));
     }
+    if let Some(u) = &c.art_url {
+        assets = assets.large_url(u.as_str());
+    }
+    if let Some(b) = &c.badge {
+        assets = assets.small_image(b.url.as_str()).small_text(field(&b.name));
+    }
+    a = a.assets(assets);
     if let Some((start, end)) = c.times {
         let mut ts = Timestamps::new().start(start);
         if let Some(end) = end {
@@ -507,7 +508,7 @@ mod tests {
             album_id: None,
             art: Some("https://img/1".into()),
             artist_pic: Some(Badge { name: "Imagine Dragons".into(), url: "https://img/a".into() }),
-            app_icon: "vinyl",
+            app_icon: "eclipse",
             start_ms: 1000,
             end_ms: Some(200_000),
             paused: false,
@@ -582,15 +583,47 @@ mod tests {
     fn hidden_details_leave_only_the_name() {
         let prefs = Prefs { hide_details: true, app_name: " Music ".into(), ..Prefs::default() };
         let c = Card::new(&song(), &prefs);
-        assert_eq!(c, Card { name: Some("Music".into()), status: Status::Name, ..Default::default() });
         assert_eq!(c.status_text(), "Music");
+        // Everything that goes out, so nothing about the song can slip in beside the logo.
+        let a = serde_json::to_value(activity(&c)).unwrap();
+        assert_eq!(a, serde_json::json!({ "type": 2, "status_display_type": 0, "name": "Music", "assets": { "large_image": ICON } }));
+    }
+
+    /// Without a picture Discord shows its own application's icon, which isn't Umbra's.
+    #[test]
+    fn a_card_without_artwork_shows_the_umbra_logo() {
+        let on = Prefs { badge: BadgeShows::AppIcon, art_link: true, ..Prefs::default() };
+        let long = format!("https://img/{}", "x".repeat(256));
+        let cases = [
+            ("off", song(), Prefs { art: false, ..on.clone() }),
+            ("hidden", song(), Prefs { hide_details: true, ..on.clone() }),
+            ("no artwork", Presence { art: None, ..song() }, on.clone()),
+            ("an empty address", Presence { art: Some(String::new()), ..song() }, on.clone()),
+            ("a file", Presence { art: Some("file:///c:/cover.jpg".into()), ..song() }, on.clone()),
+            ("too long an address", Presence { art: Some(long), ..song() }, on.clone()),
+        ];
+        for (why, song, prefs) in cases {
+            let c = Card::new(&song, &prefs);
+            let a = serde_json::to_value(activity(&c)).unwrap();
+            // The picture alone: no album on hover, no link and no badge.
+            assert_eq!(a["assets"], serde_json::json!({ "large_image": ICON }), "{why}");
+        }
+        let a = serde_json::to_value(activity(&Card::new(&song(), &on))).unwrap();
+        assert_eq!((a["assets"]["large_image"].as_str(), a["assets"]["large_text"].as_str()), (Some("https://img/1"), Some("Evolve")));
+    }
+
+    /// The logo is a picture the app has itself, for the preview, and Discord takes its address.
+    #[test]
+    fn the_logo_is_the_classic_icons_badge() {
+        assert_eq!(crate::appicon::Variant::by_badge_url(ICON).map(|v| v.id), Some(crate::appicon::CLASSIC));
+        assert!(ICON.len() <= 256);
     }
 
     #[test]
     fn line_three_and_badge_need_the_art() {
         let prefs = Prefs { art: false, badge: BadgeShows::Artist, ..Prefs::default() };
         let c = Card::new(&song(), &prefs);
-        assert!(c.lines[2].is_none() && c.badge.is_none() && c.art.is_none());
+        assert!(c.lines[2].is_none() && c.badge.is_none() && c.art == ICON);
     }
 
     #[test]
@@ -610,7 +643,7 @@ mod tests {
     fn badge_can_be_the_picked_app_icon() {
         let prefs = Prefs { badge: BadgeShows::AppIcon, ..Prefs::default() };
         let a = serde_json::to_value(activity(&Card::new(&song(), &prefs))).unwrap();
-        assert_eq!(a["assets"]["small_image"], "https://aerimusic.app/badge/vinyl.png");
+        assert_eq!(a["assets"]["small_image"], "https://raw.githubusercontent.com/ilikebeingstraight/UmbraMusic/main/assets/icon/badge/eclipse.png");
         assert_eq!(a["assets"]["small_text"], APP_NAME);
         // Renamed, it's named that way.
         let c = Card::new(&song(), &Prefs { app_name: "Tunes".into(), ..prefs });
@@ -619,7 +652,7 @@ mod tests {
     }
 
     #[test]
-    fn every_app_icon_has_its_badge_on_the_website() {
+    fn every_app_icon_has_its_badge_in_the_repository() {
         for v in crate::appicon::ALL {
             let url = v.badge_url();
             assert!(std::path::Path::new(&format!("assets/icon/badge/{}.png", v.id)).exists(), "{url}");

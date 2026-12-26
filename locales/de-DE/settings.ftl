@@ -333,15 +333,11 @@ settings-app-icon = App-Symbol
 settings-preview = Vorschau
 settings-preview-desc = So sieht das Symbol in der Taskleiste und im Infobereich aus.
 settings-app-icon-named = App-Symbol: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Klassisch
-settings-app-icon-smile-ring = Lächelnder Ring
-settings-app-icon-rust-gear = Rust-Zahnrad
-settings-app-icon-waveform = Wellenform
-settings-app-icon-record = Schallplatte
-settings-app-icon-lit-line = Leuchtlinie
-settings-app-icon-duet = Duett
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Finsternis
+settings-app-icon-smoke = Rauch
+settings-app-icon-midnight = Mitternacht
+settings-app-icon-silver = Silber
 
 ## Connections
 

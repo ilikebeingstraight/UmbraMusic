@@ -333,15 +333,11 @@ settings-app-icon = Ícone da aplicação
 settings-preview = Prévia
 settings-preview-desc = Como fica na barra de tarefas e no tabuleiro.
 settings-app-icon-named = Ícone da aplicação: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Clássico
-settings-app-icon-smile-ring = Anel sorridente
-settings-app-icon-rust-gear = Engrenagem Rust
-settings-app-icon-waveform = Forma de onda
-settings-app-icon-record = Disco
-settings-app-icon-lit-line = Linha iluminada
-settings-app-icon-duet = Dueto
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Eclipse
+settings-app-icon-smoke = Fumo
+settings-app-icon-midnight = Meia-noite
+settings-app-icon-silver = Prata
 
 ## Connections
 

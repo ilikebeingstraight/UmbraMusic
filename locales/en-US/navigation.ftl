@@ -16,6 +16,10 @@ nav-expand-sidebar = Expand sidebar
 nav-resize-sidebar = Resize sidebar
 nav-sign-in = Sign in
 nav-sign-in-playlists = Sign in to see your playlists
+# Above the name of a playlist that's on Spotify.
+nav-spotify-playlist = Spotify playlist
+# Under the Spotify sign-in in Settings › Account.
+nav-spotify-plays = Your Spotify playlists show under your YouTube Music ones, in the sidebar and the library. Their songs play from YouTube Music, and nothing is copied or changed on Spotify.
 nav-playlists-failed = Couldn't load your playlists
 nav-load-failed = Couldn't load this page
 # Heading over the page while YouTube Music can't be reached.

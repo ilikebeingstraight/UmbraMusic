@@ -13,11 +13,13 @@ Umbra is a rebranded, restyled fork of [**Aeri**](https://github.com/grapedjuice
 - **Smoke from the cover.** The album art drifts behind the app as silver smoke. With nothing playing, dark folds of fabric take its place.
 - **Floating layout.** The player bar and sidebar are glass panels that float over the page.
 - **Dissolving lyrics.** The current line glows silver, and the ones before it blur into the dark.
+- **Spotify playlists beside your YouTube Music ones.** Sign in to both under **Settings › Account** and the sidebar and library list them in two groups. A Spotify playlist opens and plays like any other: its songs are found on YouTube Music as the list loads. Nothing is copied or changed on Spotify.
+- **Small motions.** Pages, highlights, covers and likes move a little, and everything stands still when nothing happens.
 - **The reveal.** On first launch a shadow reaches out and breaks up into the wordmark. Any click, key or song skips it, and so does turning animations off. Click the U in **Settings › About** to see it again.
 - **Its own app.** Umbra keeps its own data and sign-in, so it can sit beside Aeri.
 - **No automatic updates.** Aeri's updater is off, as it would replace Umbra with Aeri.
 
-Everything else is Aeri's: synced karaoke lyrics, playlists, downloads, equalizer, Listen together, Discord Rich Presence and dozens more themes, including Aeri's own.
+Everything else is Aeri's: synced karaoke lyrics, playlists, downloads, equalizer, Listen together, Discord Rich Presence and dozens more themes.
 
 ![Now playing in Umbra](docs/now-playing.png)
 
@@ -42,7 +44,7 @@ The app is then `target/release/umbra-music.exe`. With [Inno Setup](https://jrso
 
 Last.fm needs your own API key at build time, in `YTM_LASTFM_API_KEY` and `YTM_LASTFM_API_SECRET`.
 
-`assets/umbra/make_assets.py` regenerates the icons, fonts and reveal frames from the original artwork.
+`assets/umbra/make_assets.py` regenerates the icons, fonts and reveal frames from the original artwork, and `make_wordmark.py` beside it draws the name in the sidebar.
 
 ## Good to know
 

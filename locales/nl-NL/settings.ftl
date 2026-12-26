@@ -333,15 +333,11 @@ settings-app-icon = App-pictogram
 settings-preview = Voorbeeld
 settings-preview-desc = Zo ziet het pictogram eruit op de taakbalk en in het systeemvak.
 settings-app-icon-named = App-pictogram: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Klassiek
-settings-app-icon-smile-ring = Glimlachring
-settings-app-icon-rust-gear = Rust-tandwiel
-settings-app-icon-waveform = Golfvorm
-settings-app-icon-record = Plaat
-settings-app-icon-lit-line = Verlichte lijn
-settings-app-icon-duet = Duet
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Eclips
+settings-app-icon-smoke = Rook
+settings-app-icon-midnight = Middernacht
+settings-app-icon-silver = Zilver
 
 ## Connections
 

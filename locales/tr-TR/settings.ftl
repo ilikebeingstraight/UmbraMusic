@@ -333,15 +333,11 @@ settings-app-icon = Uygulama simgesi
 settings-preview = Önizleme
 settings-preview-desc = Görev çubuğunda ve tepside nasıl göründüğü.
 settings-app-icon-named = Uygulama simgesi: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Klasik
-settings-app-icon-smile-ring = Gülümseyen halka
-settings-app-icon-rust-gear = Rust dişlisi
-settings-app-icon-waveform = Dalga formu
-settings-app-icon-record = Plak
-settings-app-icon-lit-line = Işıklı çizgi
-settings-app-icon-duet = Düet
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Tutulma
+settings-app-icon-smoke = Duman
+settings-app-icon-midnight = Gece yarısı
+settings-app-icon-silver = Gümüş
 
 ## Connections
 

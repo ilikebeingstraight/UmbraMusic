@@ -93,6 +93,14 @@ impl<T: Clone> Layers<T> {
         }
     }
 
+    /// How far in the newest cover is, linear: 0 while it loads, 1 with none left under it.
+    fn arrived(&self, now: f64, secs: f64) -> f32 {
+        match self.layers.last() {
+            Some(top) if self.fading() => top.since.map_or(0.0, |t| ((now - t) / secs.max(1e-3)).clamp(0.0, 1.0) as f32),
+            _ => 1.0,
+        }
+    }
+
     fn fading(&self) -> bool {
         self.layers.len() > 1
     }
@@ -101,8 +109,9 @@ impl<T: Clone> Layers<T> {
 /// Draws `song`'s cover with `paint` (true once its picture shows), fading in over the
 /// covers of the songs before it. `key` tells one place's covers from another's; places
 /// that take over from each other (Now Playing's layouts, as lyrics come and go) share
-/// one, so a fade carries on across the switch.
-pub fn show(ui: &mut Ui, key: &str, song: &Track, mut paint: impl FnMut(&mut Ui, &Track) -> bool) {
+/// one, so a fade carries on across the switch. Gives how far in the newest cover is, at an
+/// even pace: 0 while it loads, 1 at rest.
+pub fn show(ui: &mut Ui, key: &str, song: &Track, mut paint: impl FnMut(&mut Ui, &Track) -> bool) -> f32 {
     let id = egui::Id::unique(("cover-fade", key));
     let ctx = ui.ctx().clone();
     let now = ctx.input(|i| i.time);
@@ -131,11 +140,13 @@ pub fn show(ui: &mut Ui, key: &str, song: &Track, mut paint: impl FnMut(&mut Ui,
     if top_shown {
         layers.loaded(now);
     }
+    let arrived = layers.arrived(now, secs);
     layers.settle(now, secs);
     if layers.fading() {
         ctx.request_repaint();
     }
     ctx.data_mut(|d| d.insert_temp(id, layers));
+    arrived
 }
 
 #[cfg(test)]
@@ -156,10 +167,13 @@ mod tests {
         l.show(&"b", same, 1.0, false);
         assert_eq!(l.alphas(1.1, 0.5), vec![1.0, 0.0], "not shown while it loads");
         l.loaded(1.2);
+        assert_eq!(l.arrived(1.2, 0.5), 0.0);
+        assert!((l.arrived(1.45, 0.5) - 0.5).abs() < 1e-3);
         let mid = l.alphas(1.45, 0.5)[1];
         assert!(mid > 0.0 && mid < 1.0, "halfway: {mid}");
         assert_eq!(l.alphas(1.45, 0.5)[0], 1.0, "the old cover stays whole under it");
         l.settle(1.8, 0.5);
+        assert_eq!(l.arrived(1.8, 0.5), 1.0, "at rest");
         assert_eq!(l.layers.len(), 1);
         assert_eq!(l.layers[0].item, "b");
     }

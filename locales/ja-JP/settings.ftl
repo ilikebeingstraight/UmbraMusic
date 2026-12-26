@@ -407,15 +407,11 @@ settings-app-icon = アプリアイコン
 settings-preview = プレビュー
 settings-preview-desc = タスクバーと通知領域での表示です。
 settings-app-icon-named = アプリアイコン：{ $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = クラシック
-settings-app-icon-smile-ring = スマイルリング
-settings-app-icon-rust-gear = Rust ギア
-settings-app-icon-waveform = 波形
-settings-app-icon-record = レコード
-settings-app-icon-lit-line = ライトライン
-settings-app-icon-duet = デュエット
-settings-app-icon-warp = ワープ
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = 日食
+settings-app-icon-smoke = スモーク
+settings-app-icon-midnight = ミッドナイト
+settings-app-icon-silver = シルバー
 
 ## Connections
 

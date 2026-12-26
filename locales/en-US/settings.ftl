@@ -349,7 +349,7 @@ settings-flat-background-colour = Background color
 settings-frosted-glass = Frosted glass
 settings-frosted-glass-desc = Menus and floating bars blur what's behind them, in themes that use it. Off, they're a little more solid.
 settings-classic-title-bar = Classic title bar
-settings-classic-title-bar-desc = The window buttons as they were before 2.0.2: square along the top right, instead of in a notch. Now playing's buttons and the account button go back beside them.
+settings-classic-title-bar-desc = Square window buttons along the top right, instead of in a notch. Now playing's buttons and the account button go back beside them.
 settings-pulse-with-the-music = Pulse with the music
 settings-pulse-with-the-music-desc = The background swells with the beat, in themes whose background moves.
 settings-visualizer = Visualizer
@@ -410,15 +410,11 @@ settings-app-icon = App icon
 settings-preview = Preview
 settings-preview-desc = How it looks on the taskbar and in the tray.
 settings-app-icon-named = App icon: { $name }
-# The app icons' names. "YT Music" and "Fluent" stay as they are.
-settings-app-icon-classic = Classic
-settings-app-icon-smile-ring = Smile ring
-settings-app-icon-rust-gear = Rust gear
-settings-app-icon-waveform = Waveform
-settings-app-icon-record = Record
-settings-app-icon-lit-line = Lit line
-settings-app-icon-duet = Duet
-settings-app-icon-warp = Warp
+# The app icons' names. "Umbra" and "Noir" stay as they are.
+settings-app-icon-eclipse = Eclipse
+settings-app-icon-smoke = Smoke
+settings-app-icon-midnight = Midnight
+settings-app-icon-silver = Silver
 
 ## Connections
 
