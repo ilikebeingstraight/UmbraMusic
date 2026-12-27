@@ -5029,13 +5029,9 @@ fn settings_backdrop(app: &mut App, ui: &mut Ui) {
 /// Settings › App icon.
 fn settings_app_icon(app: &mut App, ui: &mut Ui) {
     // Linux desktops take the icon from the app's menu entry.
-    let (what, more) = if cfg!(target_os = "linux") {
-        (tr!("settings-app-icon-note-linux"), "")
-    } else {
-        (tr!("settings-app-icon-note"), " A pinned taskbar icon can take a moment to catch up.")
-    };
+    let what = if cfg!(target_os = "linux") { tr!("settings-app-icon-note-linux") } else { tr!("settings-app-icon-note") };
     let stuck = if crate::appicon::desktop_shortcut_stuck() { format!(" {}.", tr!("settings-app-icon-note-desktop")) } else { String::new() };
-    settings_section(ui, tr!("settings-app-icon"), Some(crate::appicon::get(app.app_icon).name()), Some(&format!("{what}.{more}{stuck}")), |ui| {
+    settings_section(ui, tr!("settings-app-icon"), Some(crate::appicon::get(app.app_icon).name()), Some(&format!("{what}.{stuck}")), |ui| {
         if filter_show(ui, what) {
             ui.add_space(14.0);
             app_icons(app, ui);
