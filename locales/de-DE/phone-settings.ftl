@@ -1,0 +1,215 @@
+## Phone settings
+phone-set-audio = Ton, Liedtext, Effekte und Bewegung
+phone-set-look = Hell oder dunkel, Farben, Themes und App-Symbol
+phone-set-home = Startseite und ausgeblendete Bereiche
+phone-set-connect = Wenn Titel nicht laufen, und Proxy
+phone-set-proxy-failed = Proxy nicht gespeichert. Versuche es noch mal.
+phone-set-cast-connect = Verbinden
+phone-set-cast-confirm = Verbinde nur, wenn du dieses Gerät kennst und dem Netzwerk vertraust. Das Gerät kann deine Musik hören.
+phone-set-cast-failed = Dieses Gerät ließ sich nicht prüfen. Prüfe deine Verbindung und versuche es noch mal.
+phone-set-src-start = Gib die Adresse einer Audioquelle ein, der du vertraust.
+phone-set-sync-schedule = Spotify auf neue Titel prüfen
+phone-set-backup-stream = Anders versuchen, wenn ein Titel nicht läuft
+phone-set-proxy-info = Ein Proxy ist ein anderer Computer, über den dein Internet läuft. Die meisten brauchen keinen. Dein Browser hat eine eigene Einstellung.
+phone-set-stop-title = Übertragung stoppen?
+phone-set-stop-why = Der Rest wird verworfen, auch wartende Playlists. Was schon bei YouTube Music ist, bleibt dort.
+phone-set-stop = Übertragung stoppen
+phone-set-transfer-running = Du kannst die Seite verlassen und über die Mediathek zurückkommen.
+phone-set-filters = Explizite Titel, Videos, Podcasts und Kommentare
+phone-set-region = App-Sprache, Titelnamen und Land
+phone-set-surfaces = Start- und Sperrbildschirm
+phone-set-offline-summary = Automatische Downloads, Dateityp und Ordner
+phone-set-file-lyrics = Das ändert auch schon heruntergeladene Titel.
+phone-set-files = Dateityp und Ordner
+phone-set-file-list = Ein Ordner pro Album oder Playlist
+phone-set-file-artist = Alben nach Künstler sortieren
+phone-set-export-log = Diese JSONL-Datei enthält Titel und Hörzeiten aller Konten auf diesem Handy. Speichere sie an einem sicheren Ort.
+
+phone-set-sign-out-why = Umbra vergisst die Anmeldung bei { $name } auf diesem Handy. Deine Downloads bleiben, und du kannst dich wieder anmelden.
+
+phone-set-content-restricted = Strengerer Filter von YouTube
+phone-set-content-restricted-why = YouTube blendet auch anderes aus, was es unpassend findet. Gilt für Seiten, die du ab jetzt öffnest.
+phone-set-content-search-why = Die Suche zeigt keine Musikvideos.
+phone-set-content-home = Videos auf der Startseite
+phone-set-content-home-why = Die Startseite schlägt auch Musikvideos vor.
+phone-set-content-wide = Breite Videobilder
+phone-set-content-wide-why = Videos auf der Startseite werden breit gezeigt. Albumcover bleiben quadratisch.
+
+phone-set-privacy-title = Datenschutz
+phone-set-privacy-local = Auf diesem Handy
+phone-set-privacy-why = Speichert, was du hörst und wie lange, für deine Liste der meistgehörten Titel.
+phone-set-privacy-scope = Dieser Verlauf umfasst alle Konten auf diesem Handy. Dein YouTube-Music-Verlauf ist davon getrennt.
+phone-set-privacy-forget = Damit wird jede von Umbra auf diesem Handy gespeicherte Wiedergabe aller Konten endgültig gelöscht. Dein YouTube-Music-Verlauf bleibt.
+phone-set-privacy-most = Meistgehört
+phone-set-privacy-week = Letzte 7 Tage
+phone-set-privacy-ever = Gesamt
+phone-set-privacy-empty = Noch nichts gehört
+phone-set-privacy-empty-why = Höre einen halben Titel oder vier Minuten, je nachdem, was zuerst kommt. Titel unter 30 Sekunden zählen nicht.
+phone-set-privacy-off = Der Verlauf ist aus. Schalte ihn unter Datenschutz ein, um zu zählen.
+phone-set-privacy-error = Verlauf nicht verfügbar
+phone-set-privacy-read = Umbra konnte den Verlauf auf diesem Handy nicht lesen.
+phone-set-privacy-free = Schaffe bis zu { $size } Platz, indem du den Cache leerst. Downloads, Einstellungen und Anmeldungen bleiben.
+phone-set-privacy-clear-cache = Umbra löscht die Cache-Dateien. Downloads, Einstellungen und Anmeldungen bleiben.
+phone-set-privacy-parts = { $songs } Musik · { $other } andere Dateien
+phone-set-privacy-audio = Ein Titel, den du noch mal hörst, muss nicht neu laden. Wenn du das ausschaltest, bleiben gespeicherte Titel, bis du den Cache leerst.
+
+phone-set-doc-busy = Wähle erst die andere Datei fertig aus.
+phone-set-doc-failed = Datei nicht gespeichert. Prüfe den Zielort und versuche es noch mal.
+phone-set-doc-cancelled = Export abgebrochen.
+phone-set-doc-timeout = Die Dateiauswahl reagiert nicht. Versuche es noch mal.
+
+phone-set-offline-liked = Jeder Titel, den du likest, wird auf diesem Handy gespeichert. Du musst angemeldet sein.
+phone-set-offline-sync = Geladene Playlists aktuell halten
+phone-set-offline-sync-why = Später hinzugefügte Titel einer heruntergeladenen Playlist werden auch heruntergeladen. Du musst angemeldet sein.
+phone-set-offline-clean = Entfernte Titel auch löschen
+phone-set-offline-clean-why = Löscht die Datei, sobald keine deiner heruntergeladenen Playlists den Titel mehr hat.
+phone-set-offline-ask = Aus Playlists entfernte Titel löschen?
+phone-set-offline-ask-why = Umbra löscht Dateien, die es ab jetzt für synchronisierte Playlists oder „Gefällt mir“-Titel herunterlädt, wenn sie dort nicht mehr sind. Selbst geladene Titel und vorhandene Dateien bleiben.
+phone-set-offline-enable = Einschalten
+phone-set-offline-check = Dateien werden geprüft…
+
+phone-set-folder-internal = App-Speicher
+phone-set-folder-external = Handyspeicher
+phone-set-folder-card = SD-Karte
+phone-set-folder-free = { $size } frei
+phone-set-folder-refresh = Speicher prüfen
+phone-set-folder-private = Downloads liegen in Umbras eigenem Music-Ordner. Android löscht sie, wenn du Umbra deinstallierst.
+phone-set-folder-missing = Dein Download-Ordner ist nicht verfügbar. Verbinde den Speicher wieder oder wähle einen anderen Ort.
+phone-set-folder-new = Neue Downloads hier speichern. Vorhandene Titel bleiben, wo sie sind, außer du verschiebst sie.
+phone-set-folder-use = Ordner nutzen
+phone-set-folder-move = Vorhandene Titel verschieben
+phone-set-folder-move-why = Holt Downloads von anderen Orten in diesen Ordner.
+phone-set-folder-gather = Andere Downloads herholen
+phone-set-folder-gather-why = Holt Titel von anderen Orten in deinen jetzigen Download-Ordner.
+phone-set-folder-count = { $count ->
+    [one] { $count } Titel liegt woanders. Umbra löscht das Original erst, wenn die Kopie hier gespeichert ist.
+   *[other] { $count } Titel liegen woanders. Umbra löscht jedes Original erst, wenn die Kopie hier gespeichert ist.
+    }
+phone-set-folder-confirm = Titel verschieben
+phone-set-folder-wait = Lass den Speicher verbunden, bis alles verschoben ist.
+phone-set-folder-failed = Speicherort nicht geändert. Prüfe Verbindung und freien Platz und versuche es noch mal.
+phone-set-folder-partial = { $moved } verschoben. { $left } blieben am alten Ort.
+phone-set-folder-moved = { $count ->
+    [one] { $count } Titel verschoben.
+   *[other] { $count } Titel verschoben.
+    }
+phone-set-folder-stopped = Verschieben abgebrochen. Dein Download-Ordner ist unverändert.
+phone-set-folder-changed = Download-Ordner geändert.
+
+phone-set-transfer-select = Playlists wählen
+phone-set-transfer-none = Keine passenden Playlists
+phone-set-transfer-link = Link einer Spotify-Playlist einfügen
+phone-set-transfer-estimate = Die Suche nach { $count } Titeln dauert etwa { $time }.
+phone-set-transfer-review = Details prüfen
+phone-set-transfer-discard = Fortschritt verwerfen?
+phone-set-transfer-discard-why = Du kannst „{ $name }“ dann nicht fortsetzen. Was schon bei YouTube Music ist, bleibt dort.
+phone-set-transfer-account = Die Titel kommen zu { $account } bei YouTube Music.
+phone-set-transfer-private = Umbra erstellt private Playlists für die gefundenen Titel.
+phone-set-transfer-resume = „{ $name }“ mit den alten Einstellungen weiter nach „{ $dest }“ kopieren.
+phone-set-transfer-changed = Deine Spotify-Anmeldung hat sich geändert. Prüfe deine Auswahl und versuche es noch mal.
+
+phone-set-review-preview-failed = Von diesem Titel ließ sich keine Vorschau abspielen.
+phone-set-review-last-skip = Titel auslassen und fertig?
+phone-set-review-last = Treffer nehmen und fertig?
+phone-set-review-synced = Die geprüften Treffer zu deiner synchronisierten YouTube-Music-Playlist hinzufügen. Ausgelassene Titel bleiben draußen.
+phone-set-review-like = Die gefundenen Titel bei YouTube Music liken. Ausgelassene Titel bleiben draußen.
+phone-set-review-create = Private Playlist „{ $name }“ bei YouTube Music mit den gefundenen Titeln erstellen. Ausgelassene Titel bleiben draußen.
+phone-set-review-finish = Prüfung beenden
+phone-set-review-no-matches = Kein Titel wurde automatisch gefunden.
+phone-set-review-pick = Tippe auf einen Titel, um ihn als Treffer zu nehmen.
+phone-set-review-pick-preview = Tippe aufs Cover zum Anhören oder auf den Titel, um ihn zu nehmen.
+phone-set-review-more = Mehr · { $kind }
+
+phone-set-sync-empty = Um eine Playlist zu verknüpfen, schalte beim Übertragen aus Spotify „Synchron halten“ ein.
+phone-set-sync-sign-in = Melde dich bei YouTube Music an, um deine synchronisierten Playlists zu sehen.
+phone-set-sync-busy = Warte, bis die laufende Übertragung oder Prüfung fertig ist.
+phone-set-sync-remove = Titel auch entfernen
+phone-set-sync-remove-why = Entfernt hier einen Titel, wenn er aus der Spotify-Playlist verschwindet.
+phone-set-sync-allow = Entfernen erlauben
+phone-set-sync-remove-ask = Künftige Prüfungen können Titel entfernen, die Umbra zu dieser YouTube-Music-Playlist hinzugefügt hat. Das gilt auch für automatische Prüfungen.
+phone-set-sync-adopt-ask = Diese Playlist mit dem jetzigen YouTube-Music-Konto und Kanal verknüpfen. Nimm das Konto, dem die Playlist gehört.
+phone-set-sync-stop-ask = Diese Spotify-Playlist nicht mehr prüfen und die Verknüpfung vergessen. Die schon hinzugefügten Titel bleiben bei YouTube Music.
+phone-set-sync-check-ask = Spotify prüfen und neue Treffer zu dieser YouTube-Music-Playlist hinzufügen. Unsichere Treffer kannst du prüfen.
+phone-set-sync-check-remove = Diese Prüfung kann auch Titel entfernen, die aus Spotify verschwunden sind.
+phone-set-sync-check-liked = Spotify prüfen und neue Treffer bei YouTube Music liken.
+phone-set-sync-gone = Diese Playlist ist nicht mehr verknüpft.
+
+phone-set-src-trial = Umbra macht eine Testsuche, bevor du die Quelle hinzufügst.
+phone-set-src-check = Quelle prüfen
+phone-set-src-remove = Quelle entfernen?
+phone-set-src-forget = Umbra vergisst die Adresse von { $name } ({ $host }). Schon geladene Titel bleiben auf diesem Handy.
+phone-set-src-play-only = Nur Abspielen
+phone-set-src-downloads = Nur aus Quellen, die Downloads erlauben.
+phone-set-about-copy = Version kopieren
+phone-set-about-check = Auf GitHub nach Android-Updates und Neuigkeiten suchen.
+phone-set-about-failed = GitHub nicht erreicht. Prüfe deine Verbindung und versuche es noch mal.
+phone-set-about-current = Keine neuere Android-Version gefunden.
+phone-set-about-none = Die letzten Versionen enthalten keine Android-App.
+phone-set-about-available = Umbra { $version } ist für Android da. Öffne die Version auf GitHub, um den Download zu sehen.
+phone-set-about-github = Versionen auf GitHub ansehen
+phone-set-backup-title = Einstellungen sichern
+phone-set-backup-scope = Mit einer JSON-Datei nimmst du deine Einstellungen auf andere Geräte mit. Anmeldung, Verlauf, Downloads und Speicherort sind nicht dabei.
+phone-set-backup-review = Wähle eine Datei, um die Einstellungen vor dem Import anzusehen.
+phone-set-backup-private = Die Datei kann IDs ausgeblendeter Titel und deinen Widget-Vorschautitel enthalten. Speichere sie an einem sicheren Ort.
+phone-set-backup-save = Speicherort wählen
+phone-set-backup-replace = { $count ->
+    [one] Diese Datei ersetzt { $count } Einstellung. Die anderen bleiben, wie sie sind.
+   *[other] Diese Datei ersetzt { $count } Einstellungen. Die anderen bleiben, wie sie sind.
+    }
+phone-set-backup-delete = Automatisches Löschen entfernt geladene Titel, wenn sie aus der letzten synchronisierten Playlist fliegen, die sie gespeichert hat.
+phone-set-backup-trust = Importiere nur Dateien, denen du vertraust. Bis zum Neustart gelten die alten Einstellungen.
+phone-set-backup-apply = Einstellungen importieren
+phone-set-backup-restart = Einstellungen importiert. Schließe Umbra ganz und öffne es neu. Bis dahin werden Änderungen an den importierten Einstellungen nicht gespeichert.
+phone-set-backup-unavailable = Der Einstellungsspeicher ist nicht verfügbar. Nichts wurde geändert.
+phone-set-backup-invalid = Umbra kann davon keine lesbare Sicherung machen. Es wurde keine Datei gespeichert.
+phone-set-backup-failed = Sicherung nicht abgeschlossen. Versuche es noch mal.
+phone-set-output-local = Dieses Gerät
+phone-set-output-choose = Ausgabe wählen
+phone-set-output-choose-why = Wähle Kopfhörer oder Lautsprecher in Android. Auf älteren Handys öffnen sich die Bluetooth-Einstellungen.
+phone-set-output-unavailable = Android konnte die Toneinstellungen nicht öffnen.
+phone-set-output-find = Lautsprecher suchen
+phone-set-output-consent = Erlaube Umbra, in deinem Netzwerk nach Lautsprechern zu suchen. Wenn du das ausschaltest, läuft die Musik wieder auf diesem Handy.
+phone-set-speaker-connecting = Verbinden…
+phone-set-speaker-connected = Verbunden
+phone-set-speaker-ready = Für Wiedergabe gewählt
+phone-set-speaker-away = Nicht verfügbar
+phone-set-speaker-failed = Verbindung fehlgeschlagen
+phone-set-speaker-cast-network = Der Lautsprecher erreicht dieses Handy nicht. Prüfe, ob beide im selben WLAN sind.
+phone-set-speaker-help = Prüfe, ob der Lautsprecher im selben WLAN ist. AirPlay braucht Zugriff ohne PIN oder Passwort. Stereopaare und Gruppen erscheinen zusammen, wenn das Netzwerk sie als ein Gerät meldet.
+phone-set-browser-unavailable = Kein Browser ließ sich öffnen. Versuche es noch mal oder melde dich hier in Umbra an.
+phone-set-doc-partial = Export fehlgeschlagen. Die Datei am gewählten Ort ist vielleicht unvollständig. Versuche es an einem anderen Ort oder brich ab und prüfe die Datei.
+phone-set-doc-retry = Anderen Ort wählen
+phone-set-offline-changing = Lösch-Einstellung wird gespeichert…
+phone-set-offline-failed = Änderung nicht gespeichert. Das automatische Löschen bleibt, wie es war.
+phone-set-safe-system-proxy = Android fand keinen passenden Proxy. Prüfe die Proxy-Einstellungen dieses Netzwerks.
+phone-set-safe-liked = „Gefällt mir“-Titel aus Spotify kannst du einmal übertragen. Sync ist pausiert, weil Umbra das Spotify-Konto nicht prüfen kann.
+phone-set-safe-link = Link nicht gespeichert. Prüfungen sind vorerst pausiert. Versuche es noch mal, bevor du Umbra schließt.
+phone-set-safe-schedule = Zeitplan nicht gespeichert. Automatische Prüfungen sind vorerst pausiert. Versuche es noch mal, bevor du Umbra schließt.
+phone-set-safe-saving = Speichern…
+phone-set-safe-remove = Entfernt werden nur Titel, die laut YouTube Music Umbra beim Sync hinzugefügt hat. Frühere Importe und deine eigenen bleiben.
+phone-set-safe-existing = Eine gespeicherte Übertragung enthält diese Playlist schon. Geh zurück und setze sie fort oder verwirf sie.
+phone-set-safe-storage = Umbra konnte diesen Schritt nicht speichern. Prüfe deinen Speicher, bevor du weitermachst.
+phone-set-safe-delete = Umbra konnte die gespeicherte Übertragung nicht löschen. Prüfe Konto und Speicher und versuche es noch mal.
+phone-set-safe-retry = Deine Playlist ist erstellt. Schaffe etwas Platz und tippe auf „Fortsetzen“, um ihre Daten zu speichern, bevor Titel dazukommen.
+phone-set-safe-uncertain = Vielleicht hat YouTube Music die Playlist schon erstellt. Sieh in deiner Mediathek nach, bevor du verwirfst und neu startest.
+phone-set-safe-copy = Teil { $current } von { $total } kopieren
+phone-set-lang-restart = Gilt beim nächsten Öffnen von Umbra.
+phone-set-lang-titles = Titel und Künstlernamen in dieser Sprache zeigen, wenn möglich.
+phone-set-lang-country = Legt das Land für Charts und Empfehlungen fest.
+phone-set-backup-summary = Einstellungen ex- oder importieren
+phone-set-backup-saving = Einstellungen werden gespeichert. Lass Umbra offen, bis es fertig ist.
+phone-set-backup-write-error = Importierte Einstellungen nicht gespeichert. Deine alten sind sicher. Prüfe den freien Speicher und versuche es noch mal.
+phone-set-proxy-system = System
+phone-set-proxy-none = Keiner
+phone-set-backup-stream-why = Wenn du angemeldet bist: den Ton des Videos nehmen, falls YouTube die Wiedergabe blockiert. Braucht mehr Daten.
+phone-set-format-aac = AAC
+phone-set-format-opus = Opus
+phone-set-format-mp3 = MP3
+phone-set-files-format = Für neue Downloads. AAC läuft auf den meisten Geräten. Opus kann bei gleicher Größe besser klingen. MP3 muss umgewandelt werden.
+phone-set-files-mp3 = Umbra wandelt neue Downloads in MP3 um, damit sie überall laufen. Die Dateien sind größer und verlieren etwas Klang.
+phone-set-keep-audio = Gehörte Titel auf dem Handy behalten
+phone-set-about-origin = Basiert auf Aeri von grapedjuice · GPL-3.0
+phone-set-about-credits = Basiert auf Aeri von grapedjuice, mit Android-Teilen aus Enormeer von Zyd93 · GPL-3.0
+phone-set-about-fonts = Inter, DM Sans, Google Sans Flex, Figtree, Instrument Sans, Plus Jakarta Sans (SIL OFL 1.1) · Lucide (ISC) · Feather (MIT)
+phone-set-speaker-volume = Lautsprecher-Lautstärke
+phone-set-speaker-phone = Auf diesem Handy abspielen

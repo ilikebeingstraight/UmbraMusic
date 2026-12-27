@@ -28,6 +28,7 @@ use crate::model::Track;
 use crate::stream::Shared;
 
 mod moving;
+pub mod relocate;
 pub use moving::{Moved, Offer};
 
 #[derive(Clone, Serialize, Deserialize)]
@@ -120,6 +121,7 @@ struct State {
 impl State {
     /// Work out `by_video` again, after the index changed.
     fn relink(&mut self) {
+        LOOKS.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         self.by_video.clear();
         for (id, e) in &self.index {
             for v in e.stands_for.iter().chain(&e.videos) {
@@ -160,6 +162,11 @@ fn music_folder_or(other: Option<std::ffi::OsString>) -> PathBuf {
 /// (`pick_default_name`), as a folder deleted or on a drive that's away mustn't change it.
 pub fn default_name() -> &'static str {
     STATE.read().unwrap().default_name
+}
+
+/// The phone's private Music folder, independent of the selected storage volume.
+pub fn default_folder() -> PathBuf {
+    music_folder().join(default_name())
 }
 
 /// The downloads folder for the settings to keep: empty for the default.
@@ -264,12 +271,13 @@ pub fn init(data_dir: &Path, folder: &str, default_name: &str, per_list: bool, f
     } else {
         pick_default_name(default_name, &music, (!unread).then(|| index.values().map(|e| e.path.as_path())))
     };
+    let selected = (!unread).then(|| relocate::chosen(&file, &index)).flatten();
     let mut st = STATE.write().unwrap();
     st.default_name = default_name;
     st.index = index;
     st.relink();
     st.file = file;
-    st.folder = if folder.is_empty() { music.join(default_name) } else { PathBuf::from(folder) };
+    st.folder = selected.unwrap_or_else(|| if folder.is_empty() { music.join(default_name) } else { PathBuf::from(folder) });
     st.per_list = per_list;
     st.file_lyrics = file_lyrics;
     (st.format, st.opus_only) = (format, opus_only);
@@ -284,6 +292,9 @@ pub fn init(data_dir: &Path, folder: &str, default_name: &str, per_list: bool, f
         let alone = MOVING.write().unwrap_or_else(|e| e.into_inner());
         let _ = held.send(());
         moving::recover(&STATE, &data_dir, &music);
+        if !unread {
+            relocate::recover();
+        }
         drop(alone);
         // With the record of the songs unread, their folder is left as it is.
         let offer = if unread { None } else { moving::offer(&STATE, &music) };
@@ -429,16 +440,23 @@ fn write_index() {
     save_index(&STATE, false);
 }
 
+/// Also serializes a storage change's index replacement with ordinary saves.
+static INDEX_WRITE: Mutex<()> = Mutex::new(());
+
 /// `write_index`, saying whether it was written. `sync`: on the disk itself by then, not just
 /// handed to the system.
 fn save_index(state: &RwLock<State>, sync: bool) -> bool {
-    static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
-    let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
+    let _one = INDEX_WRITE.lock().unwrap_or_else(|e| e.into_inner());
     let (json, file) = {
         let st = state.read().unwrap();
         (serde_json::to_vec(&st.index), st.file.clone())
     };
     let Ok(json) = json else { return false };
+    replace_index(file, json, sync)
+}
+
+/// With INDEX_WRITE held, put a complete index in place by one rename.
+fn replace_index(file: PathBuf, json: Vec<u8>, sync: bool) -> bool {
     let tmp = file.with_extension("json.tmp");
     let written = std::fs::write(&tmp, json)
         .and_then(|_| if sync { std::fs::File::options().write(true).open(&tmp)?.sync_all() } else { Ok(()) })
@@ -486,7 +504,49 @@ pub fn cleanup() -> bool {
 /// Turned off, every song saved for a kept playlist is the listener's from then on.
 pub fn set_cleanup(on: bool) {
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if CLEANUP.swap(on, Ordering::Relaxed) != on {
+        CLEANUP_GENERATION.fetch_add(1, Ordering::Release);
+    }
+}
+
+static CLEANUP_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+pub fn cleanup_generation() -> u64 {
+    CLEANUP_GENERATION.load(Ordering::Acquire)
+}
+
+/// A phone toggle is acknowledged only after existing files belong to the
+/// listener on disk as well. A failed index write leaves all old tags intact.
+pub fn change_cleanup(on: bool) -> bool {
+    let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if !release_kept(&STATE) {
+        return false;
+    }
     CLEANUP.store(on, Ordering::Relaxed);
+    CLEANUP_GENERATION.fetch_add(1, Ordering::Release);
+    true
+}
+
+fn release_kept(state: &RwLock<State>) -> bool {
+    let _one = INDEX_WRITE.lock().unwrap_or_else(|e| e.into_inner());
+    let (mut index, file) = {
+        let st = state.read().unwrap();
+        if st.index.values().all(|e| e.kept_for.is_empty()) {
+            return true;
+        }
+        (st.index.clone(), st.file.clone())
+    };
+    for entry in index.values_mut() {
+        entry.kept_for.clear();
+    }
+    let Ok(bytes) = serde_json::to_vec(&index) else { return false };
+    if !replace_index(file, bytes, true) {
+        return false;
+    }
+    for entry in state.write().unwrap().index.values_mut() {
+        entry.kept_for.clear();
+    }
+    true
 }
 
 /// Whether the song `id` has an entry, its file there or not.
@@ -596,7 +656,7 @@ fn retime_settled(video_id: &str, wait: impl FnOnce()) -> bool {
 pub fn pick_folder(ctx: &egui::Context) {
     let ctx = ctx.clone();
     std::thread::spawn(move || {
-        if let Some(dir) = crate::ui::picking(|| rfd::FileDialog::new().set_title(crate::tr!("settings-download-folder")).set_directory(folder()).pick_folder()) {
+        if let Some(dir) = crate::ui::picking(|| crate::filepick::FileDialog::new().set_title(crate::tr!("settings-download-folder")).set_directory(folder()).pick_folder()) {
             set_folder(dir);
             ctx.request_repaint();
         }
@@ -759,7 +819,11 @@ fn resolve_playback(id: &str, allow_song: bool, clean: bool, mut here: impl FnMu
 
 /// A kept playlist row's playability as last checked, without touching the disk.
 pub fn can_play(t: &Track, allow_song: bool, clean: bool) -> bool {
-    resolve_playback(&t.id, allow_song && t.music_video, clean, |_, _, listed| listed).is_some()
+    let st = STATE.read().unwrap();
+    (st.index.contains_key(&t.id) && !st.gone.contains(&t.id)) || (allow_song && t.music_video &&
+        st.by_video.get(&t.id).into_iter().flatten().any(|id| {
+            !st.gone.contains(id) && st.index.get(id).and_then(|e| e.song.as_ref().or(e.track.as_ref())).is_some_and(|s| !(clean && s.explicit))
+        }))
 }
 
 /// The downloaded file playback can use. Disk work.
@@ -1665,12 +1729,22 @@ fn delete_held(video_id: &str) -> anyhow::Result<Option<PathBuf>> {
     Ok(Some(path))
 }
 
+#[cfg(test)]
+fn tag_kept(id: &str, path: &Path, lists: &[String]) {
+    tag_kept_at(id, path, lists, cleanup_generation());
+}
+
+#[cfg(test)]
+fn relist(kept: &[String], lists: &[(String, Vec<String>)]) -> Vec<(String, PathBuf)> {
+    relist_at(kept, lists, cleanup_generation())
+}
+
 /// The song `id`, just saved at `path` for the playlists kept downloaded `lists` alone,
 /// goes when they all let it go (with the setting on). Only that entry, and only while
 /// it's still that file: a video it's the song version of is left as it is.
-pub fn tag_kept(id: &str, path: &Path, lists: &[String]) {
+pub fn tag_kept_at(id: &str, path: &Path, lists: &[String], generation: u64) {
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
-    if !cleanup() || lists.is_empty() {
+    if generation != cleanup_generation() || !cleanup() || lists.is_empty() {
         return;
     }
     // The folder may have moved since it was saved.
@@ -1722,8 +1796,11 @@ pub fn clear_kept(ids: &[String]) {
 /// for them take on each that lists them and let go of each that doesn't, and one none
 /// of its playlists lists any more is taken off disk; with any missing, nothing else is
 /// done. With the setting off, every song is the listener's. Returns the songs deleted.
-pub fn relist(kept: &[String], lists: &[(String, Vec<String>)]) -> Vec<(String, PathBuf)> {
+pub fn relist_at(kept: &[String], lists: &[(String, Vec<String>)], generation: u64) -> Vec<(String, PathBuf)> {
     let _writing = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    if generation != cleanup_generation() {
+        return Vec::new();
+    }
     let (freed, changed) = {
         let mut st = STATE.write().unwrap();
         let lists: Vec<(&str, HashSet<&str>)> = lists.iter().map(|(id, songs)| (id.as_str(), songs.iter().map(String::as_str).collect())).collect();

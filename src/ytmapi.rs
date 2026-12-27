@@ -37,7 +37,7 @@ pub struct Api {
     /// See [`Api::epoch`].
     epoch: std::sync::atomic::AtomicU64,
     /// IANA time zone and its current UTC offset in minutes.
-    tz: (String, i32),
+    tz: std::sync::Mutex<(String, i32)>,
     /// Through a proxy, where it connects from was checked this run (a cached visitor
     /// ID may be from another address), and whether YouTube Music is offered there.
     checked: std::sync::atomic::AtomicBool,
@@ -58,6 +58,8 @@ pub struct Api {
     rotated_at: std::sync::atomic::AtomicU64,
     /// YouTube's Restricted Mode, asked for in every request.
     restricted: std::sync::atomic::AtomicBool,
+    /// Something was asked as the account since its cookies were last rotated.
+    used: std::sync::atomic::AtomicBool,
     /// The language and country titles and names come in (Settings › Song info).
     locale: RwLock<Locale>,
 }
@@ -107,7 +109,7 @@ impl Api {
             web: tokio::sync::Mutex::new(web),
             account: RwLock::new(Session::load(data_dir).map(Arc::new)),
             epoch: Default::default(),
-            tz: local_tz(),
+            tz: std::sync::Mutex::new(local_tz()),
             checked: Default::default(),
             unavailable: Default::default(),
             failed_at: Default::default(),
@@ -116,6 +118,7 @@ impl Api {
             refusals: Default::default(),
             rotated_at: Default::default(),
             restricted: Default::default(),
+            used: Default::default(),
             locale: Default::default(),
         }
     }
@@ -134,8 +137,18 @@ impl Api {
     }
 
     /// This computer's time zone by its IANA name.
-    pub fn time_zone(&self) -> &str {
-        &self.tz.0
+    pub fn time_zone(&self) -> String {
+        self.tz_now().0
+    }
+
+    /// The zone and its offset as they are now: the app can stay open past a change of the
+    /// clocks, or a journey. The name is only looked up again with a new offset.
+    fn tz_now(&self) -> (String, i32) {
+        let mut tz = self.tz.lock().unwrap_or_else(|e| e.into_inner());
+        if tz.1 != utc_offset_minutes() {
+            *tz = local_tz();
+        }
+        tz.clone()
     }
 
     pub fn account(&self) -> Option<Arc<Session>> {
@@ -213,7 +226,13 @@ impl Api {
         self.rotated_at.store(now, Relaxed);
         let set = account.rotate(&crate::proxy::http()).await?;
         self.keep(&account, set.iter().map(String::as_str));
+        self.used.store(false, Relaxed);
         Ok(())
+    }
+
+    /// Whether anything was asked as the account since its cookies were last rotated.
+    pub fn take_used(&self) -> bool {
+        self.used.swap(false, Relaxed)
     }
 
     /// Take in the cookies Google replaced while answering requests made outside the API
@@ -282,6 +301,7 @@ impl Api {
 
     /// Keep the cookies Google replaced while answering a request made as `used`.
     pub fn keep<'a>(&self, used: &Session, set_cookies: impl IntoIterator<Item = &'a str>) {
+        self.used.store(true, Relaxed);
         let mut slot = self.account.write().unwrap();
         // Onto the current session: another request may have updated it meanwhile.
         let Some(new) = slot.as_ref().filter(|s| s.same_login(used)).and_then(|s| s.updated(set_cookies)) else { return };
@@ -413,6 +433,12 @@ impl Api {
         self.call_as(endpoint, body, &account).await
     }
 
+    /// A gateway failure may follow a successful post. Never retry a comment mutation.
+    pub async fn comment_once(&self, endpoint: &str, body: Value, epoch: u64) -> anyhow::Result<Value> {
+        let session = self.account_at(epoch)?.ok_or_else(|| anyhow::anyhow!("sign in first"))?;
+        self.call_scoped(endpoint, &body, Some(&session), false, Some(epoch)).await
+    }
+
     /// Like `call_signed_in`, as the Google account's own channel whichever channel the
     /// app acts as.
     pub async fn call_as_google_account(&self, endpoint: &str, body: Value) -> anyhow::Result<Value> {
@@ -481,6 +507,10 @@ impl Api {
     }
 
     async fn call_once(&self, endpoint: &str, body: &Value, account: Option<&Session>, fresh: bool) -> anyhow::Result<Value> {
+        self.call_scoped(endpoint, body, account, fresh, None).await
+    }
+
+    async fn call_scoped(&self, endpoint: &str, body: &Value, account: Option<&Session>, fresh: bool, reviewed: Option<u64>) -> anyhow::Result<Value> {
         let mut web = self.web(fresh).await;
         if account.is_some() {
             self.wait_if_paused().await;
@@ -501,6 +531,7 @@ impl Api {
         let mut payload = body.clone();
         // Settings › Song info, unless the request names its own (`call_in_english`).
         let shared = self.locale();
+        let (zone, offset) = self.tz_now();
         let named = |key: &str| body["context"]["client"][key].as_str().map(str::to_owned);
         let (hl, gl) = (named("hl").unwrap_or_else(|| shared.hl.to_owned()), named("gl").unwrap_or_else(|| shared.gl.to_owned()));
         payload["context"] = json!({
@@ -512,8 +543,8 @@ impl Api {
                 "visitorData": web.visitor_data,
                 "hl": hl,
                 "gl": gl,
-                "timeZone": self.tz.0,
-                "utcOffsetMinutes": self.tz.1,
+                "timeZone": zone,
+                "utcOffsetMinutes": offset,
             },
             "request": {"useSsl": true},
             "user": {"lockedSafetyMode": false},
@@ -521,7 +552,16 @@ impl Api {
         if self.restricted.load(Relaxed) {
             payload["context"]["user"]["enableSafetyMode"] = true.into();
         }
-        let mut req = crate::proxy::http()
+        let http = if reviewed.is_some() {
+            // A redirect or a transport retry could replay the same body too.
+            crate::proxy::apply(reqwest::Client::builder())
+                .redirect(reqwest::redirect::Policy::none())
+                .retry(reqwest::retry::never())
+                .build()?
+        } else {
+            crate::proxy::http()
+        };
+        let mut req = http
             .post(format!("{ORIGIN}/youtubei/v1/{endpoint}?prettyPrint=false"))
             .header("User-Agent", webmusic::UA)
             .header("Origin", ORIGIN)
@@ -537,7 +577,12 @@ impl Api {
             Some(a) => a.sign(req, ORIGIN)?,
             None => req.header("Cookie", CONSENT),
         };
-        let resp = req.json(&payload).send().await.map_err(sent)?;
+        let req = req.json(&payload);
+        // web() and wait_if_paused() above can outlast a channel change.
+        let resp = match reviewed {
+            Some(epoch) => comment_attempt(epoch, self.epoch(), || req.send())?.await,
+            None => req.send().await,
+        }.map_err(sent)?;
         if let Some(a) = account {
             self.keep(a, resp.headers().get_all("set-cookie").iter().filter_map(|c| c.to_str().ok()));
         }
@@ -737,7 +782,7 @@ pub fn session_refused(e: &anyhow::Error) -> bool {
     e.downcast_ref::<ApiError>().is_some_and(|a| a.status == 401 || a.status == 403)
 }
 
-fn is_refused(e: &anyhow::Error) -> bool {
+pub fn is_refused(e: &anyhow::Error) -> bool {
     e.downcast_ref::<ApiError>().is_some_and(is_throttled)
 }
 
@@ -745,6 +790,11 @@ fn is_refused(e: &anyhow::Error) -> bool {
 /// that one may have got part-way through a request that changes something.
 fn is_server_unavailable(e: &anyhow::Error) -> bool {
     e.downcast_ref::<ApiError>().is_some_and(|a| matches!(a.status, 502..=504))
+}
+
+fn comment_attempt<T>(reviewed: u64, current: u64, send: impl FnOnce() -> T) -> anyhow::Result<T> {
+    anyhow::ensure!(reviewed == current, "comment account changed");
+    Ok(send())
 }
 
 /// What a signed-in request is sent again for.
@@ -767,6 +817,9 @@ pub fn between<'a>(s: &'a str, start: &str, end: &str) -> Option<&'a str> {
 /// The system's IANA time zone and current UTC offset, sent with every request the
 /// way the web client does (YouTube Music uses them for "Today", history and charts).
 fn local_tz() -> (String, i32) {
+    #[cfg(target_os = "android")]
+    let name = crate::platform::android::time_zone().unwrap_or_else(|| "UTC".into());
+    #[cfg(not(target_os = "android"))]
     let name = localzone::get_local_zone().unwrap_or_else(|| "UTC".into());
     (name, utc_offset_minutes())
 }
@@ -839,6 +892,20 @@ mod tests {
         assert!(!session_refused(&api(400)));
         assert!(!session_refused(&api(500)));
         assert!(!session_refused(&anyhow::anyhow!("YouTube Music returned an empty artist page")));
+    }
+
+    #[test]
+    fn comment_attempt_never_reposts_or_changes_channels() {
+        for endpoint in ["create_comment", "create_comment_reply", "perform_comment_action"] {
+            let mut sent = Vec::new();
+            let mut gateway = || {
+                sent.push(endpoint);
+                ApiError { status: 504, msg: String::new() }
+            };
+            assert!(comment_attempt(3, 4, &mut gateway).is_err());
+            assert_eq!(comment_attempt(3, 3, gateway).unwrap().status, 504);
+            assert_eq!(sent, [endpoint]);
+        }
     }
 
     #[test]
@@ -925,5 +992,14 @@ mod tests {
         assert_eq!(api.rotated_at.load(Relaxed), 0);
         api.sign_out();
         let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+
+#[cfg(test)]
+impl Api {
+    /// Give offline UI fixtures a separate owner without reading or writing credentials.
+    pub(crate) fn stage_session(&self) {
+        *self.account.write().unwrap() = Some(Arc::new(Session::new(String::new(), 0, None)));
+        self.epoch.fetch_add(1, Relaxed);
     }
 }

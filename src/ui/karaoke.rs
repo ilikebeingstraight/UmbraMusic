@@ -99,6 +99,11 @@ const SCROLL_EASE: Bezier = Bezier(0.86, 0.0, 0.2, 1.0);
 /// more here: a word takes a moment to fill and a line to glide in, and either looked late.
 pub const RICHSYNC_OFFSET: f64 = 0.230;
 pub const LINE_OFFSET: f64 = 0.250;
+
+/// How far ahead of the song its words are shown.
+pub fn lead(sync: Sync) -> f64 {
+    if sync == Sync::Word { RICHSYNC_OFFSET } else { LINE_OFFSET }
+}
 /// `blyrics-lyric-ending-threshold-s`.
 const ENDING_THRESHOLD: f64 = 0.5;
 const TIME_JUMP: f64 = 0.5;
@@ -119,6 +124,8 @@ const LINE_SYNC_DELAY: f64 = 0.05;
 /// Word groups longer than twice `blyrics-long-word-wrap-threshold` may break.
 const LONG_GROUP_CHARS: usize = 20;
 const USER_SCROLL_RESUME: f64 = 25.0;
+/// The last line has arrived by then (`scroll_duration`, for any on a screen).
+const GLIDE: f64 = 1.1;
 const DECO_ENTRY: f64 = 0.35;
 /// Romanization's and translation's usual size, in `deco_rem`s.
 const ROMAN_REM: f32 = 1.6;
@@ -1488,6 +1495,8 @@ pub struct Out {
     pub seek: Option<f64>,
     /// Something is moving: keep drawing frames.
     pub animating: bool,
+    /// Of that, whole lines on their way: slow frames show there, not in a word filling up.
+    pub gliding: bool,
     /// The reader scrolled away; a "resume" control can bring the view back.
     pub user_scrolling: bool,
     /// The line being sung's block height, for a one-line mini viewport.
@@ -1624,7 +1633,7 @@ impl View {
         let lines_n = layout.blocks.iter().filter(|b| b.line.is_some()).count();
 
         // Clock: the extension shows lyrics this far ahead of the media time.
-        let t = f.t + if richsync { RICHSYNC_OFFSET } else { LINE_OFFSET };
+        let t = f.t + lead(f.lyrics.sync);
         // Paused (or just resumed) the wall clock runs on alone: only the song's time says it jumped.
         let drift = if f.playing && self.last_playing { t - self.last_t - (f.now - self.last_wall) } else { t - self.last_t };
         let jumped = drift.abs() > TIME_JUMP || self.last_wall == 0.0;
@@ -1854,6 +1863,7 @@ impl View {
 
         // Scroll animations: per line, eased from where it was.
         self.scrolls.retain(|a| f.now - a.start < 2.0);
+        let gliding = animating || self.scrolls.iter().any(|a| f.now - a.start < GLIDE);
         animating |= !self.scrolls.is_empty();
         for s in &mut self.shifts {
             s.retain(|a| f.now - a.start < DECO_ENTRY);
@@ -2040,6 +2050,10 @@ impl View {
                 (_, Some(d)) if is_past && !on => d,
                 _ => cfg.dim_alpha,
             };
+            // Keep upcoming words legible against a phone's full-bleed cover.
+            let phone_line = on && super::mobile::on();
+            let dim = if phone_line { dim.max(0.68) } else { dim };
+            let blur = if phone_line { 0.0 } else { blur };
             let dim_tint = match cfg.past_color {
                 Some(c) if is_past && !on => c,
                 _ => b.colors.1,
@@ -2331,7 +2345,7 @@ impl View {
         self.word_scratch = word_scratch;
         self.active_scratch = active;
         self.menu_open = menu_open;
-        Out { seek, animating, user_scrolling: user, active_h, copied }
+        Out { seek, animating, gliding, user_scrolling: user, active_h, copied }
     }
 
     fn relayout(&mut self, ui: &mut egui::Ui, cfg: &Cfg, f: &Frame, key: u64, rect: Rect) {

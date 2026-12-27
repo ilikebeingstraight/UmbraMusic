@@ -617,9 +617,12 @@ settings-auto-mini-player = Мини-плеер, когда я в другом �
 settings-auto-mini-player-desc = Полное окно вернётся, когда вы вернётесь в Umbra.
 
 settings-sign-in-finish-browser = Завершите вход в браузере.
+settings-sign-in-in-app = Войти внутри Umbra
+settings-sign-in-in-app-hint = На странице в приложении можно также вставить sp_dc.
 settings-sign-in-window = Вход в отдельном окне
 settings-sign-in-window-desc = Если в браузере не получается войти.
 settings-sign-in-window-open = Открыть окно
+settings-sign-in = Войти
 settings-crossfade-linear = Ровный
 settings-crossfade-smooth = Мягкий
 settings-crossfade-bass-swap = Смена баса

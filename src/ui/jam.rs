@@ -42,57 +42,62 @@ pub enum Order {
     ByListener,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum LocalPause { UntilGain, UntilPlay }
+
 #[derive(Default)]
 pub struct Session {
-    conn: Option<Jam>,
+    pub(super) conn: Option<Jam>,
     /// We started the room (until the server says who the host is).
-    created: bool,
-    welcomed: bool,
-    reconnecting: bool,
-    you: String,
-    host: String,
-    control: bool,
+    pub(super) created: bool,
+    pub(super) welcomed: bool,
+    pub(super) reconnecting: bool,
+    pub(super) you: String,
+    pub(super) host: String,
+    pub(super) control: bool,
     /// Guests may add songs.
-    queue: bool,
+    pub(super) queue: bool,
     /// Songs guests play start right away (the host's choice, sent with the state). Only
     /// while guests may add songs: see `plays_now`.
-    play_now: bool,
+    pub(super) play_now: bool,
     /// Songs one guest may have waiting: the host picks it, guests get it with the state.
-    guest_waiting: GuestCap,
-    members: Vec<Member>,
+    pub(super) guest_waiting: GuestCap,
+    pub(super) members: Vec<Member>,
     /// Host: how the queue is kept in order.
     pub order: Order,
     /// Host: the latest Play next, which By listener leaves next.
-    next: Option<String>,
+    pub(super) next: Option<String>,
     /// The code typed on the page.
-    code_input: String,
+    pub(super) code_input: String,
     /// The name others see (saved); empty: the account's name.
     pub name: String,
-    error: Option<String>,
+    pub(super) error: Option<String>,
 
     // host
     /// Fingerprint of the last state sent, and where playback was then.
-    sent_sig: u64,
-    sent: Option<(Tick, Instant)>,
+    pub(super) sent_sig: u64,
+    pub(super) sent: Option<(Tick, Instant)>,
     /// Index in our queue of the first song sent (guests' indexes are relative to it).
-    sent_from: usize,
+    pub(super) sent_from: usize,
 
     // guest
+    /// A phone call or unplug interrupts only this listener. Keep receiving the room's clock.
+    pub(super) local_pause: Option<LocalPause>,
     /// The host's latest position.
-    last: Option<(Tick, Instant)>,
+    pub(super) last: Option<(Tick, Instant)>,
     /// The song we started for the room, and when we asked for it.
-    loaded: Option<String>,
+    pub(super) loaded: Option<String>,
     /// The last song reported to YouTube as played, so pauses don't count it twice.
-    reported: Option<String>,
-    load_started: Option<Instant>,
+    pub(super) reported: Option<String>,
+    pub(super) load_started: Option<Instant>,
     /// Since when our song has played on for the host's next one to start, to fade into it.
-    fade_wait: Option<Instant>,
+    pub(super) fade_wait: Option<Instant>,
     /// When the crossfade into the song we started for the room is over.
-    fading: Option<Instant>,
+    pub(super) fading: Option<Instant>,
     /// How long songs take to start here, so they're opened that far ahead.
-    load_ms: u64,
+    pub(super) load_ms: u64,
     /// Steps of the YTM_JAM_SCRIPT dev hook already run.
-    script_done: usize,
+    pub(super) script_done: usize,
 }
 
 impl Session {
@@ -141,9 +146,22 @@ impl Session {
         self.members.len()
     }
 
+    /// Hosts only send periodic clock ticks while playing. Room events wake us directly.
+    pub(super) fn next_sync(&self) -> Option<Duration> {
+        if !self.active() || !self.welcomed || self.reconnecting { return None; }
+        if !self.is_host() {
+            // The audio thread wakes us on start. Otherwise only an unfinished fade needs a clock.
+            let wait = self.fade_wait.map(|at| FADE_WAIT.saturating_sub(at.elapsed()));
+            let fade = self.fading.map(|until| until.saturating_duration_since(Instant::now()));
+            return wait.into_iter().chain(fade).min();
+        }
+        let (last, at) = self.sent.as_ref()?;
+        last.playing.then(|| TICK_EVERY.saturating_sub(at.elapsed()))
+    }
+
     fn leave(&mut self) {
         // is_host() depends on conn still being present.
-        let host = self.is_host();
+        let host = self.is_host() && self.welcomed && !self.reconnecting;
         if let Some(c) = self.conn.take() {
             if host {
                 c.end();
@@ -153,7 +171,7 @@ impl Session {
     }
 }
 
-fn my_name(app: &App) -> String {
+pub(super) fn my_name(app: &App) -> String {
     [Some(app.jam.name.clone()), app.account_name.clone()]
         .into_iter()
         .flatten()
@@ -630,6 +648,7 @@ pub fn shuffle_once(app: &mut App) {
     app.queue.sel.clear();
     let (done, rest) = app.queue.entries.split_at_mut(from);
     super::shuffle(rest, done, |e| &e.track);
+    app.queue.changed();
     app.queue.clear_shuffle();
     app.jam.order = Order::Added;
     app.jam.next = None;
@@ -667,6 +686,7 @@ fn reorder_queue(s: &mut Session, q: &mut Queue) -> bool {
     q.sel.clear();
     let mut rest: Vec<Option<_>> = q.entries.drain(from..).map(Some).collect();
     q.entries.extend(order.into_iter().filter_map(|j| rest[j].take()));
+    q.changed();
     true
 }
 
@@ -771,7 +791,7 @@ fn jump_target(sent_from: usize, index: usize, len: usize) -> Option<usize> {
 }
 
 /// Host: what guests may do (control playback, add songs).
-fn set_control(app: &mut App, on: bool, queue: bool) {
+pub(super) fn set_control(app: &mut App, on: bool, queue: bool) {
     app.jam.allow(on, queue);
 }
 
@@ -786,6 +806,7 @@ fn apply_state(app: &mut App, state: RoomState, at: Instant) {
     app.queue.clear_shuffle();
     // The host's rows replace the guest's: nothing of theirs stays picked.
     app.queue.sel.clear();
+    app.queue.changed();
     app.play_pending = None;
     app.queue_pending.clear();
     app.jam.play_now = state.play_now;
@@ -824,8 +845,58 @@ fn fades_in(left: Option<Duration>, skips: bool) -> bool {
     skips || left.is_some_and(|l| l <= ENDING)
 }
 
+/// Android has already silenced the output. A pending load must not start it again.
+pub(super) fn interrupt(app: &mut App, transient: bool) {
+    let heard = app.playing();
+    let loading = app.call_off_loading();
+    if heard || loading {
+        app.mobile.slept = false;
+    }
+    if !app.jam.guest() {
+        // As Pause does: it also reaches speakers on the network.
+        if !loading {
+            app.audio.send(AudioCmd::Pause);
+        }
+        return;
+    }
+    let s = &mut app.jam;
+    if s.local_pause != Some(LocalPause::UntilPlay) {
+        s.local_pause = Some(if transient { LocalPause::UntilGain } else { LocalPause::UntilPlay });
+    }
+    s.fade_wait = None;
+    s.fading = None;
+    s.load_started = None;
+}
+
+pub(super) fn focus_gained(app: &mut App) {
+    if std::mem::take(&mut app.mobile.slept) {
+        return;
+    }
+    if app.jam.guest() {
+        if app.jam.local_pause == Some(LocalPause::UntilGain) {
+            follow_again(app);
+        }
+    } else if app.resume_at.is_some() {
+        app.toggle();
+    } else {
+        app.audio.send(AudioCmd::Resume);
+    }
+}
+
+fn follow_again(app: &mut App) {
+    app.jam.local_pause = None;
+    if app.jam.welcomed && !app.jam.reconnecting {
+        // The pause may still be in the audio queue if focus came straight back.
+        if app.playing() { app.jam.loaded = None; }
+        sync(app);
+    }
+}
+
 /// Get playback to where the host is.
 fn sync(app: &mut App) {
+    if app.jam.local_pause.is_some() {
+        return;
+    }
     let Some((tick, at)) = app.jam.last.clone() else { return };
     if tick.vid.is_empty() {
         return;
@@ -933,6 +1004,13 @@ fn guest_follow(app: &mut App) {
 
 /// Ask the host to do something (as a guest).
 pub fn request(app: &mut App, cmd: Cmd) {
+    if matches!(cmd, Cmd::Toggle) && app.jam.local_pause.is_some() {
+        return follow_again(app);
+    }
+    if !app.jam.welcomed || app.jam.reconnecting {
+        app.toast(if app.jam.reconnecting { crate::tr!("jam-reconnecting") } else { crate::tr!("jam-connecting") });
+        return;
+    }
     if cmd.is_control() && !app.jam.control {
         app.toast(crate::tr!("jam-host-only-playback"));
         return;
@@ -984,7 +1062,7 @@ pub fn guest_action(app: &mut App, a: Action) -> Option<Action> {
         Action::PlayNext(t) => request(app, Cmd::Next { track: t, now: false }),
         Action::PlayCollection(..) | Action::QueueCollection(..) | Action::Shuffle(_) | Action::PlayAll(_) => app.toast(crate::tr!("jam-add-one")),
         Action::QueueJump(i) => request(app, Cmd::Jump { index: i }),
-        Action::QueueRemove(_) | Action::QueueNext(_) => app.toast(crate::tr!("jam-host-only-queue")),
+        Action::QueueRemove(_) | Action::QueueNext(_) | Action::QueueRemoveMany(_) | Action::QueueInsert { .. } => app.toast(crate::tr!("jam-host-only-queue")),
         Action::QueueClear => app.toast(crate::tr!("jam-host-only-queue")),
         Action::QueueMove { .. } => app.toast(crate::tr!("jam-host-only-queue")),
         Action::Seek(secs) => request(app, Cmd::Seek { pos: (secs.max(0.0) * 1000.0) as u64 }),
@@ -1388,6 +1466,92 @@ mod leave_tests {
     }
 
     #[test]
+    fn music_goes_on_after_a_call_unless_the_sleep_timer_went_off() {
+        for asleep in [false, true] {
+            let mut app = App::for_tests();
+            app.play_loose(vec![Track { id: "a".into(), duration: Some(200), ..Default::default() }], 0);
+            app.pass(1.0);
+            assert!(app.playing());
+            interrupt(&mut app, true);
+            app.pass(1.0);
+            assert!(!app.playing());
+            if asleep {
+                app.set_sleep(Some(super::super::Sleep::At(Instant::now())));
+                app.pass(1.0);
+            }
+            focus_gained(&mut app);
+            app.pass(1.0);
+            assert_eq!(app.playing(), !asleep);
+        }
+    }
+
+    #[test]
+    fn guest_interruptions_are_local_and_resume_at_the_latest_host_tick() {
+        use souvlaki::MediaControlEvent as Key;
+        let clock = |id: &str, pos| Event::Tick(Tick { vid: id.into(), pos, playing: true }, Instant::now());
+        for control in [false, true] {
+            let mut app = App::for_tests();
+            let songs = ["first", "second"].map(|id| Track { id: id.into(), duration: Some(200), ..Default::default() });
+            app.play_loose(songs.into(), 0);
+            app.pass(1.0);
+            assert!(app.playing());
+            let (mut session, mut commands) = connected(false, true, "host");
+            session.loaded = Some("first".into());
+            session.control = control;
+            app.jam = session;
+
+            // The JNI callback pauses immediately. The next pass handles its interruption event.
+            app.audio.send(AudioCmd::Pause);
+            interrupt(&mut app, true);
+            on_event(&mut app, clock("second", 30_000));
+            app.pass(1.0);
+            assert!(!app.playing() && !app.buffering);
+            focus_gained(&mut app);
+            app.pass(1.0);
+            assert!(app.playing() && app.current_id() == Some("second"));
+            assert!(app.audio.status.position() >= Duration::from_secs(30));
+
+            // Unplugging during a call must survive another loss, a gain and later host ticks.
+            app.audio.send(AudioCmd::Pause);
+            interrupt(&mut app, true);
+            interrupt(&mut app, false);
+            interrupt(&mut app, true);
+            focus_gained(&mut app);
+            on_event(&mut app, clock("second", 50_000));
+            app.press(Key::Pause);
+            app.pass(1.0);
+            assert!(!app.playing() && !app.buffering);
+            app.press(Key::Play);
+            app.pass(1.0);
+            assert!(app.playing() && app.audio.status.position() >= Duration::from_secs(50));
+            assert!(commands().is_empty());
+            // Once caught up, ordinary presses still honor the host's permissions.
+            app.press(Key::Toggle);
+            app.pass(0.2);
+            assert_eq!(!commands().is_empty(), control);
+        }
+    }
+
+    #[test]
+    fn guest_interruption_cancels_a_buffered_start_and_respects_a_paused_host() {
+        let mut app = App::for_tests();
+        app.silent.hold();
+        app.play_loose(vec![Track { id: "song".into(), duration: Some(180), ..Default::default() }], 0);
+        app.pass(0.5);
+        assert!(app.buffering);
+        let (session, mut commands) = connected(false, true, "host");
+        app.jam = session;
+        interrupt(&mut app, true);
+        app.silent.release();
+        on_event(&mut app, Event::Tick(Tick { vid: "song".into(), pos: 25_000, playing: false }, Instant::now()));
+        app.pass(0.5);
+        focus_gained(&mut app);
+        app.pass(1.0);
+        assert!(!app.playing() && !app.buffering && commands().is_empty());
+        assert_eq!(app.resume_at, Some(Duration::from_secs(25)));
+    }
+
+    #[test]
     fn a_host_ends_the_room_before_leaving_including_after_promotion() {
         for created in [false, true] {
             let (mut session, mut commands) = connected(created, true, "me");
@@ -1413,14 +1577,34 @@ mod leave_tests {
     }
 
     #[test]
-    fn leaving_before_welcome_uses_the_created_role() {
+    fn leaving_before_welcome_does_not_end_an_unconfirmed_room() {
         for created in [false, true] {
             let (mut session, mut commands) = connected(created, false, "");
             session.leave();
             let commands = commands();
-            assert_eq!(commands.iter().any(|m| m["t"] == "end"), created);
+            assert!(!commands.iter().any(|m| m["t"] == "end"));
             assert_eq!(commands.last(), Some(&json!({ "t": "bye" })));
         }
+    }
+
+    #[test]
+    fn a_guest_only_needs_a_deadline_during_a_fade() {
+        let (mut session, _) = connected(false, true, "host");
+        assert_eq!(session.next_sync(), None);
+        session.fading = Some(Instant::now() + Duration::from_secs(12));
+        session.fade_wait = Some(Instant::now());
+        assert!(session.next_sync().is_some_and(|d| d <= FADE_WAIT));
+        session.reconnecting = true;
+        assert_eq!(session.next_sync(), None);
+    }
+
+    #[test]
+    fn a_reconnecting_host_only_leaves_locally() {
+        let (mut session, mut commands) = connected(true, true, "me");
+        session.reconnecting = true;
+        assert!(session.next_sync().is_none());
+        session.leave();
+        assert!(commands().iter().all(|m| m["t"] == "bye"));
     }
 
     #[test]

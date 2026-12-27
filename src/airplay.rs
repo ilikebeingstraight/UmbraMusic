@@ -85,6 +85,16 @@ pub fn stop() {
     BROWSING.store(false, Ordering::Relaxed);
 }
 
+/// Stops looking as `set_allowed(false)` does, but keeps the speakers found: a phone put
+/// away in a pause can still go on playing on the one it was on.
+pub fn rest() {
+    ALLOWED.store(false, Ordering::Relaxed);
+    if let Some(d) = DAEMON.lock().unwrap().take() {
+        let _ = d.shutdown();
+    }
+    BROWSING.store(false, Ordering::Relaxed);
+}
+
 /// Starts looking for speakers, once: they come and go in `speakers()` from then on.
 /// Only once AirPlay's wanted (the output device list opened, or a speaker picked), and
 /// the local network scan's allowed.
@@ -92,6 +102,8 @@ pub fn discover() {
     if !ALLOWED.load(Ordering::Relaxed) || BROWSING.swap(true, Ordering::Relaxed) {
         return;
     }
+    // Those `rest` kept may have gone since.
+    SPEAKERS.lock().unwrap().clear();
     let spawned = std::thread::Builder::new().name("airplay-mdns".into()).spawn(|| {
         let daemon = match mdns_sd::ServiceDaemon::new() {
             Ok(d) => d,

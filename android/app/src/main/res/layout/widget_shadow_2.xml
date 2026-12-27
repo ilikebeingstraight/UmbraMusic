@@ -1,0 +1,6 @@
+<!-- The shadow of a press: there within 90 ms, and gone in 630 ms (Widget.FADES). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/shadow_2">
+  <FrameLayout android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/shadow_comes">
+    <ImageView android:id="@+id/ghost" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+  </FrameLayout>
+</FrameLayout>

@@ -612,9 +612,12 @@ settings-auto-mini-player = 切到别的应用时缩成迷你播放器
 settings-auto-mini-player-desc = 回到 Umbra 时恢复完整窗口。
 
 settings-sign-in-finish-browser = 请在浏览器里完成登录。
+settings-sign-in-in-app = 在 Umbra 里登录
+settings-sign-in-in-app-hint = 也可以在应用内页面粘贴 sp_dc。
 settings-sign-in-window = 用单独的登录窗口
 settings-sign-in-window-desc = 浏览器无法完成登录时用这个。
 settings-sign-in-window-open = 打开窗口
+settings-sign-in = 登录
 settings-crossfade-linear = 匀速
 settings-crossfade-smooth = 柔和
 settings-crossfade-bass-swap = 切换低音

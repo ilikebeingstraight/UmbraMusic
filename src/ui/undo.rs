@@ -495,6 +495,7 @@ impl App {
 
     /// Put back here what removing `target` from the library took out.
     fn put_back_library(&mut self, target: &Target, taken: LibraryTaken) {
+        self.find.invalidate();
         let done = put_back_library(&mut self.lists, self.library.as_mut(), self.sidebar_cache.as_mut(), target, taken);
         if done.songs {
             self.after_put_back(LIBRARY_SONGS);
@@ -509,6 +510,7 @@ impl App {
 
     fn take_album_card(&mut self, id: &str) -> Option<(usize, Box<Card>)> {
         let albums = &mut self.library.as_mut()?.albums;
+        self.find.invalidate();
         let i = albums.iter().position(|c| matches!(&c.target, Target::Album(a) if a == id))?;
         Some((i, Box::new(albums.remove(i))))
     }
@@ -564,6 +566,7 @@ impl App {
         }
         self.back.retain(|p| *p != gone);
         self.back.dedup();
+        super::mobile::nav::clip(self);
         self.forward.retain(|p| *p != gone);
         self.forward.dedup();
     }
@@ -667,6 +670,7 @@ impl App {
 
     /// The playlists the sidebar and Library show: the library's, or last launch's.
     pub(super) fn playlist_cards(&mut self) -> Option<&mut Vec<Card>> {
+        self.find.invalidate();
         self.library.as_mut().map(|l| &mut l.playlists).or(self.sidebar_cache.as_mut())
     }
 

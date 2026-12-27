@@ -67,10 +67,20 @@ pub(super) fn frame(ctx: &egui::Context) {
     }
 }
 
+/// How long this frame has been in the making.
+pub(super) fn since_frame() -> Duration {
+    STATE.lock().unwrap().as_ref().map_or(Duration::ZERO, |p| p.last.elapsed())
+}
+
 /// Asks for the next frame `gap` after this one began. A delay given to egui counts from
 /// the moment it's asked, partway through the frame, so a whole frame's work and the
 /// drawing would add to it and miss the screen's refresh.
 pub(super) fn repaint_after(ctx: &egui::Context, gap: Duration) {
+    if super::mobile::on() {
+        // A phone's frames are asked for in one place.
+        super::mobile::pace::need(ctx, super::mobile::pace::Need::In(gap), "shared");
+        return;
+    }
     let began = STATE.lock().unwrap().as_ref().map_or_else(Instant::now, |p| p.last);
     ctx.request_repaint_after(gap.saturating_sub(began.elapsed()));
 }

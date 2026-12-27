@@ -782,7 +782,7 @@ fn luminance(c: Color32) -> f32 {
 }
 
 /// WCAG contrast between two opaque colours.
-fn contrast(a: Color32, b: Color32) -> f32 {
+pub fn contrast(a: Color32, b: Color32) -> f32 {
     let (a, b) = (luminance(a), luminance(b));
     (a.max(b) + 0.05) / (a.min(b) + 0.05)
 }
@@ -1554,7 +1554,7 @@ fn cjk_order(locale: &str) -> Option<[(&'static str, u32); 4]> {
 #[cfg(windows)]
 fn windows_candidates() -> Vec<(&'static str, u32)> {
     let cjk = cjk_order(&crate::i18n::current())
-        .or_else(|| sys_locale::get_locales().find_map(|l| cjk_order(&l)))
+        .or_else(|| crate::platform::get().languages().iter().find_map(|l| cjk_order(l)))
         .unwrap_or([WIN_JA, WIN_ZH_CN, WIN_ZH_TW, WIN_KO]);
     let mut out = vec![
         ("C:\\Windows\\Fonts\\segoeui.ttf", 0),  // Latin ext., Greek, Cyrillic, Arabic, Hebrew
@@ -1595,7 +1595,22 @@ const CANDIDATES: &[(&str, u32)] = &[
     ("/System/Library/Fonts/Apple Symbols.ttf", 0),
 ];
 
-#[cfg(all(unix, not(target_os = "macos")))]
+// Android's own.
+#[cfg(target_os = "android")]
+const CANDIDATES: &[(&str, u32)] = &[
+    ("/system/fonts/Roboto-Regular.ttf", 0),
+    ("/system/fonts/NotoNaskhArabicUI-Regular.ttf", 0),
+    ("/system/fonts/NotoSansHebrew-Regular.ttf", 0),
+    ("/system/fonts/NotoSansCJK-Regular.ttc", 0),
+    ("/system/fonts/NotoSansDevanagariUI-VF.ttf", 0),
+    ("/system/fonts/NotoSansBengaliUI-VF.ttf", 0),
+    ("/system/fonts/NotoSansTamilUI-VF.ttf", 0),
+    ("/system/fonts/NotoSansThaiUI-Regular.ttf", 0),
+    ("/system/fonts/NotoSansSymbols-Regular-Subsetted.ttf", 0),
+    ("/system/fonts/NotoSansSymbols-Regular-Subsetted2.ttf", 0),
+];
+
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 const CANDIDATES: &[(&str, u32)] = &[
     ("/usr/share/fonts/noto/NotoSans-Regular.ttf", 0),
     ("/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf", 0),
@@ -1613,7 +1628,9 @@ const CANDIDATES: &[(&str, u32)] = &[
 const COLOR_EMOJI: &[&str] = &["C:\\Windows\\Fonts\\seguiemj.ttf"];
 #[cfg(target_os = "macos")]
 const COLOR_EMOJI: &[&str] = &["/System/Library/Fonts/Apple Color Emoji.ttc"];
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(target_os = "android")]
+const COLOR_EMOJI: &[&str] = &["/system/fonts/NotoColorEmoji.ttf"];
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 const COLOR_EMOJI: &[&str] = &[
     "/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
     "/usr/share/fonts/noto-emoji/NotoColorEmoji.ttf",

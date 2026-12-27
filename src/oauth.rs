@@ -3,6 +3,7 @@
 //! address on this computer that only waits for that (RFC 8252, with PKCE). The app gets
 //! access to what was agreed to, never a password or the browser's cookies.
 
+#[cfg(test)]
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
@@ -14,8 +15,8 @@ use sha2::{Digest, Sha256};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-/// How long the page may stay open.
-const PATIENCE: Duration = Duration::from_secs(15 * 60);
+/// Leave time for the token exchange before Android ends the short service.
+const PATIENCE: Duration = Duration::from_secs(if cfg!(target_os = "android") { 120 } else { 15 * 60 });
 
 /// Whom to ask, and for what.
 pub struct Service {
@@ -48,8 +49,7 @@ impl std::fmt::Display for Refused {
 
 impl std::error::Error for Refused {}
 
-/// Shows the service's page with `open` and waits for the answer. None: they said no, gave no
-/// answer, or `wanted` went false.
+/// Check `wanted` just before opening. The caller cancels an active wait by dropping it.
 pub async fn sign_in(http: &reqwest::Client, service: &Service, open: impl FnOnce(&str) -> Result<()>, wanted: impl Fn() -> bool) -> Result<Option<Grant>> {
     let listener = TcpListener::bind(("127.0.0.1", 0)).await?;
     let back = format!("http://127.0.0.1:{}{}", listener.local_addr()?.port(), service.path);
@@ -65,22 +65,26 @@ pub async fn sign_in(http: &reqwest::Client, service: &Service, open: impl FnOnc
         ("code_challenge_method", "S256"),
         ("code_challenge", &URL_SAFE_NO_PAD.encode(Sha256::digest(&verifier))),
     ]);
+    if !wanted() {
+        return Ok(None);
+    }
     open(page.as_str())?;
-    let started = Instant::now();
-    let code = loop {
-        if !wanted() || started.elapsed() > PATIENCE {
-            return Ok(None);
-        }
-        let Ok(visit) = tokio::time::timeout(Duration::from_millis(250), listener.accept()).await else { continue };
-        match answer(visit?.0, service.path, &state).await {
-            Ok(Some(Ok(code))) => break code,
+    let Ok(result) = tokio::time::timeout(PATIENCE, callback(listener, service.path, &state)).await else { return Ok(None) };
+    let Some(code) = result? else { return Ok(None) };
+    grant(http, service, &[("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", &back), ("code_verifier", &verifier)]).await.map(Some)
+}
+
+async fn callback(listener: TcpListener, path: &str, state: &str) -> Result<Option<String>> {
+    loop {
+        let (visit, _) = listener.accept().await?;
+        match answer(visit, path, state).await {
+            Ok(Some(Ok(code))) => return Ok(Some(code)),
             Ok(Some(Err(no))) if no == "access_denied" => return Ok(None),
             Ok(Some(Err(no))) => bail!("{no}"),
             // Something else asked, a browser for the page's icon say.
             Ok(None) | Err(_) => {}
         }
-    };
-    grant(http, service, &[("grant_type", "authorization_code"), ("code", &code), ("redirect_uri", &back), ("code_verifier", &verifier)]).await.map(Some)
+    }
 }
 
 /// New access once the last one has run out.
@@ -128,7 +132,7 @@ async fn answer(mut visit: TcpStream, path: &str, state: &str) -> Result<Option<
         None => ("404 Not Found", ""),
     };
     let page = format!(
-        "<!doctype html><meta charset=utf-8><title>Umbra</title><style>body{{margin:0;height:100vh;display:grid;place-items:center;background:#08080a;color:#eee;font:20px system-ui}}</style><p>{text}</p>"
+        "<!doctype html><meta charset=utf-8><meta name=viewport content=\"width=device-width,initial-scale=1\"><title>Umbra</title><style>body{{margin:0;min-height:100svh;display:grid;place-items:center;background:#0a0b0e;color:#eee;text-align:center;font:18px/1.5 system-ui}}p{{max-width:22em;padding:24px}}</style><p>{text}</p>"
     );
     let head = format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nReferrer-Policy: no-referrer\r\nConnection: close\r\n\r\n", page.len());
     // The answer counts even if the browser doesn't wait for the page.
@@ -138,12 +142,27 @@ async fn answer(mut visit: TcpStream, path: &str, state: &str) -> Result<Option<
 }
 
 fn in_answer(to: &str, path: &str, state: &str) -> Option<Result<String, String>> {
-    let to = url::Url::parse("http://127.0.0.1").ok()?.join(to).ok()?;
-    let find = |key: &str| to.query_pairs().find(|(k, _)| k == key).map(|(_, v)| v.into_owned());
-    if to.path() != path || find("state").as_deref() != Some(state) {
+    let (_, query) = to.split_once('?').filter(|(at, _)| *at == path)?;
+    let (mut sent, mut code, mut error) = (None, None, None);
+    for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+        let slot = match key.as_ref() {
+            "state" => &mut sent,
+            "code" => &mut code,
+            "error" => &mut error,
+            _ => continue,
+        };
+        if value.is_empty() || slot.replace(value.into_owned()).is_some() {
+            return None;
+        }
+    }
+    if sent.as_deref() != Some(state) {
         return None;
     }
-    find("code").map(Ok).or_else(|| find("error").map(Err))
+    match (code, error) {
+        (Some(code), None) => Some(Ok(code)),
+        (None, Some(error)) => Some(Err(error)),
+        _ => None,
+    }
 }
 
 fn random() -> Result<String> {
@@ -166,8 +185,16 @@ struct Kept {
 }
 
 impl Keeper {
+    /// Use the access that just came back without immediately spending its refresh token.
+    pub async fn keep(&self, grant: Grant) -> Option<String> {
+        let renew = grant.renew.filter(|s| !s.is_empty())?;
+        let until = Instant::now() + grant.lasts.saturating_sub(Duration::from_secs(120));
+        *self.0.lock().await = Some(Kept { access: grant.access, until, from: renew.clone(), renew: renew.clone() });
+        Some(renew)
+    }
+
     /// Access for whoever has `renew`. `changed` is told when the next one needs something new.
-    pub async fn access(&self, http: &reqwest::Client, service: &Service, renew: &str, changed: impl FnOnce(&str)) -> Result<String> {
+    pub async fn access(&self, http: &reqwest::Client, service: &Service, renew: &str, changed: impl FnOnce(&str, &str)) -> Result<String> {
         let mut kept = self.0.lock().await;
         // Someone who read it before the last change still has the old one.
         let mine = kept.as_ref().filter(|k| k.from == renew || k.renew == renew);
@@ -178,7 +205,7 @@ impl Keeper {
         let grant = self::renew(http, service, &with).await?;
         let next = grant.renew.unwrap_or_else(|| with.clone());
         if next != with {
-            changed(&next);
+            changed(&with, &next);
         }
         *kept = Some(Kept { access: grant.access.clone(), until: Instant::now() + grant.lasts.saturating_sub(Duration::from_secs(120)), from: with, renew: next });
         Ok(grant.access)
@@ -187,17 +214,33 @@ impl Keeper {
 
 /// Which sign-in is under way: a new one, or calling it off, ends the one before.
 #[derive(Default)]
-pub struct Turn(Mutex<u64>);
+pub struct Turn(tokio::sync::watch::Sender<u64>);
 
 impl Turn {
     pub fn next(&self) -> u64 {
-        let mut n = self.0.lock().unwrap();
-        *n += 1;
-        *n
+        let mut turn = 0;
+        self.0.send_modify(|n| {
+            *n += 1;
+            turn = *n;
+        });
+        turn
     }
 
     pub fn is(&self, turn: u64) -> bool {
-        *self.0.lock().unwrap() == turn
+        *self.0.borrow() == turn
+    }
+
+    /// Cancellation wakes a blocked accept, read or token exchange without polling.
+    pub async fn cancelled(&self, turn: u64) {
+        let _ = self.0.subscribe().wait_for(|n| *n != turn).await;
+    }
+
+    /// A late answer must never save over a new sign-in, or clear its busy flag.
+    pub fn finish(&self, turn: u64, save: impl FnOnce()) {
+        let current = self.0.borrow();
+        if *current == turn {
+            save();
+        }
     }
 }
 
@@ -299,17 +342,95 @@ mod tests {
         let http = reqwest::Client::builder().no_proxy().build().unwrap();
         let keeper = Keeper::default();
         let changed = Mutex::new(Vec::new());
-        let ask = |with: &'static str| keeper.access(&http, service, with, |new| changed.lock().unwrap().push(new.to_owned()));
+        let ask = |with: &'static str| keeper.access(&http, service, with, |old, new| changed.lock().unwrap().push((old.to_owned(), new.to_owned())));
         // Two at once, and one who hasn't heard of the change.
         let (a, b) = tokio::join!(ask("first"), ask("first"));
         assert_eq!((a.unwrap(), b.unwrap()), ("access1".to_owned(), "access1".to_owned()));
         assert_eq!(ask("renew1").await.unwrap(), "access1");
-        assert_eq!((asked.lock().unwrap().len(), changed.lock().unwrap().clone()), (1, vec!["renew1".to_owned()]));
+        assert_eq!((asked.lock().unwrap().len(), changed.lock().unwrap().clone()), (1, vec![("first".to_owned(), "renew1".to_owned())]));
         // Run out: the newest is used, whoever asks.
         keeper.0.lock().await.as_mut().unwrap().until = Instant::now();
         assert_eq!(ask("first").await.unwrap(), "access2");
         assert_eq!(asked.lock().unwrap()[1]["refresh_token"], "renew1");
+        assert_eq!(changed.lock().unwrap()[1], ("renew1".to_owned(), "renew2".to_owned()));
         // Someone else signs in, with something that's no longer taken.
         assert!(ask("old").await.unwrap_err().is::<Refused>());
+    }
+
+    #[test]
+    fn only_a_single_unambiguous_answer_for_this_path_counts() {
+        let parse = |s| in_answer(s, "/login", "ours");
+        assert_eq!(parse("/login?state=ours&code=a%2Bb"), Some(Ok("a+b".into())));
+        for target in [
+            "//elsewhere/login?state=ours&code=a",
+            "/other?state=ours&code=a",
+            "/login?code=a",
+            "/login?state=ours&code=",
+            "/login?state=ours&state=other&code=a",
+            "/login?state=ours&code=a&code=b",
+            "/login?state=ours&code=a&error=access_denied",
+        ] {
+            assert_eq!(parse(target), None, "{target}");
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn leaving_the_browser_open_times_out_and_releases_the_port() {
+        let service = service(Default::default()).await;
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let mut port = 0;
+        let opened = |page: &str| {
+            let page = url::Url::parse(page)?;
+            let back = page.query_pairs().find(|(k, _)| k == "redirect_uri").unwrap().1;
+            port = url::Url::parse(&back)?.port().unwrap();
+            Ok(())
+        };
+        let start = tokio::time::Instant::now();
+        assert_eq!(sign_in(&http, service, opened, || true).await.unwrap(), None);
+        assert!(start.elapsed() >= PATIENCE);
+        assert!(port > 0 && TcpStream::connect(("127.0.0.1", port)).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn cancellation_wakes_the_listener_and_a_late_result_cannot_win() {
+        let turn = Turn::default();
+        let current = turn.next();
+        let service = service(Default::default()).await;
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let (opened, ready) = tokio::sync::oneshot::channel();
+        let wait = async {
+            tokio::select! {
+                _ = turn.cancelled(current) => {}
+                _ = sign_in(&http, service, |_| { opened.send(()).unwrap(); Ok(()) }, || true) => panic!("unexpected answer"),
+            }
+        };
+        let cancel = async {
+            ready.await.unwrap();
+            let next = turn.next();
+            turn.finish(current, || panic!("stale result"));
+            assert!(turn.is(next));
+        };
+        tokio::time::timeout(Duration::from_secs(2), async { tokio::join!(wait, cancel) }).await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn a_broken_opener_or_an_already_cancelled_request_never_waits() {
+        let service = service(Default::default()).await;
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let failed = sign_in(&http, service, |_| bail!("no browser"), || true).await.unwrap_err();
+        assert_eq!(failed.to_string(), "no browser");
+        assert_eq!(sign_in(&http, service, |_| panic!("cancelled"), || false).await.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn the_first_access_needs_no_refresh() {
+        let asked = Arc::new(Mutex::new(Vec::new()));
+        let service = service(asked.clone()).await;
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let keeper = Keeper::default();
+        let grant = Grant { access: "first".into(), lasts: Duration::from_secs(3600), renew: Some("next".into()) };
+        let renew = keeper.keep(grant).await.unwrap();
+        assert_eq!(keeper.access(&http, service, &renew, |_, _| panic!()).await.unwrap(), "first");
+        assert!(asked.lock().unwrap().is_empty());
     }
 }

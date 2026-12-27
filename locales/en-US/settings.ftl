@@ -45,11 +45,14 @@ settings-not-signed-in = Not signed in
 settings-not-signed-in-desc = Sign in to get your home feed, library and likes.
 settings-sign-in-with-google = Sign in with Google
 settings-sign-in-finish = Finish signing in in the window that opened.
-settings-sign-in-finish-browser = Finish signing in in your browser.
+settings-sign-in-finish-browser = Finish signing in with your browser.
+settings-sign-in-in-app = Sign in inside Umbra
+settings-sign-in-in-app-hint = You can also paste sp_dc on the in-app page.
 # A second way to sign in, for when the listener's own browser won't do.
-settings-sign-in-window = Sign in in a separate window
-settings-sign-in-window-desc = If it doesn't work in your browser. You type your account there once.
+settings-sign-in-window = Use a separate sign-in window
+settings-sign-in-window-desc = Use this if your browser can’t finish signing in.
 settings-sign-in-window-open = Open window
+settings-sign-in = Sign in
 settings-no-channel = { $name } (No channel)
 settings-another-channel = Another channel
 settings-channel-not-during-transfer = Not while a transfer runs

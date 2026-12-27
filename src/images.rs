@@ -17,12 +17,14 @@ const RETRY_AFTER: Duration = Duration::from_secs(30);
 /// Thumbnails up to this size are also kept on disk, so the next launch shows them at
 /// once (the account picture, playlist covers, the home feed).
 const DISK_MAX_FILE: usize = 256 * 1024;
-/// The disk cache is trimmed to this, oldest first, at launch.
+/// The disk cache is trimmed to this, oldest first, at launch and each time this session
+/// has added `TRIM_EVERY`.
 const DISK_BUDGET: u64 = 64 * 1024 * 1024;
+const TRIM_EVERY: u64 = 16 * 1024 * 1024;
 /// A page full of covers doesn't ask for them all at once.
 const MAX_DOWNLOADS: usize = 8;
 /// Downloaded pictures not made into textures yet, kept in memory.
-const BYTES_BUDGET: usize = 32 * 1024 * 1024;
+const BYTES_BUDGET: usize = if cfg!(target_os = "android") { 16 * 1024 * 1024 } else { 32 * 1024 * 1024 };
 
 enum Entry {
     Pending,
@@ -36,10 +38,10 @@ fn is_http(uri: &str) -> bool {
 
 /// The most a picture may be: far over any cover or theme picture, and short of what an
 /// answer that never ends would take of memory.
-const MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
+pub(crate) const MAX_IMAGE_BYTES: usize = 16 * 1024 * 1024;
 
 /// The picture at `uri` and its type, read no further than `max` bytes.
-async fn fetch(http: &reqwest::Client, uri: &str, max: usize) -> Result<(Vec<u8>, Option<String>), String> {
+pub(crate) async fn fetch(http: &reqwest::Client, uri: &str, max: usize) -> Result<(Vec<u8>, Option<String>), String> {
     let mut resp = http.get(uri).send().await.map_err(|e| e.to_string())?;
     // Not 2xx, a redirect included where the client doesn't follow them.
     if !resp.status().is_success() {
@@ -69,6 +71,8 @@ pub struct HttpImages {
     dir: std::path::PathBuf,
     /// Downloads wait for one of these.
     turns: Arc<tokio::sync::Semaphore>,
+    /// Bytes written to the disk cache since it was last trimmed.
+    written: Arc<std::sync::atomic::AtomicU64>,
 }
 
 impl HttpImages {
@@ -76,7 +80,22 @@ impl HttpImages {
         let dir = backend.data_dir().join("thumbs");
         let _ = std::fs::create_dir_all(&dir);
         trim(&dir);
-        Self { backend, cache: Default::default(), dir, turns: Arc::new(tokio::sync::Semaphore::new(MAX_DOWNLOADS)) }
+        Self { backend, cache: Default::default(), dir, turns: Arc::new(tokio::sync::Semaphore::new(MAX_DOWNLOADS)), written: Default::default() }
+    }
+}
+
+/// Whether a picture read back from the disk is all there: one cut short by a full disk or
+/// a crash would stay blank for good, since the disk is asked before the net.
+fn whole(bytes: &[u8]) -> bool {
+    let tail = &bytes[bytes.len().saturating_sub(64)..];
+    if bytes.starts_with(&[0xff, 0xd8]) {
+        tail.windows(2).any(|w| w == [0xff, 0xd9])
+    } else if bytes.starts_with(b"\x89PNG") {
+        tail.windows(4).any(|w| w == b"IEND")
+    } else if bytes.starts_with(b"RIFF") {
+        bytes.get(4..8).is_some_and(|n| u32::from_le_bytes([n[0], n[1], n[2], n[3]]) as usize + 8 <= bytes.len())
+    } else {
+        !bytes.is_empty()
     }
 }
 
@@ -158,7 +177,7 @@ impl BytesLoader for HttpImages {
 
         let (http, cache, uri, backend) =
             (self.backend.http(), self.cache.clone(), uri.to_owned(), self.backend.clone());
-        let turns = self.turns.clone();
+        let (turns, written) = (self.turns.clone(), self.written.clone());
         let file = disk_path(&self.dir, &uri);
         self.backend.spawn(async move {
             // From the song's file, which is kept anyway: not copied to the disk cache.
@@ -171,7 +190,7 @@ impl BytesLoader for HttpImages {
                 backend.wake();
                 return;
             }
-            if let Ok(bytes) = std::fs::read(&file) {
+            if let Some(bytes) = std::fs::read(&file).ok().filter(|b| whole(b)) {
                 // Touch it, so trimming drops pictures that aren't used any more.
                 let _ = std::fs::File::options().write(true).open(&file).and_then(|f| f.set_modified(std::time::SystemTime::now()));
                 store(&cache, &uri, Entry::Ready(Arc::from(bytes), None));
@@ -187,8 +206,15 @@ impl BytesLoader for HttpImages {
             .await;
             let entry = match res {
                 Ok((bytes, mime)) => {
-                    if bytes.len() <= DISK_MAX_FILE {
-                        let _ = std::fs::write(&file, &bytes);
+                    if bytes.len() <= DISK_MAX_FILE && crate::cache::write_atomic(&file, &bytes).is_ok() {
+                        use std::sync::atomic::Ordering::Relaxed;
+                        let len = bytes.len() as u64;
+                        if written.fetch_add(len, Relaxed) + len >= TRIM_EVERY {
+                            written.store(0, Relaxed);
+                            if let Some(dir) = file.parent().map(std::path::Path::to_owned) {
+                                tokio::task::spawn_blocking(move || trim(&dir));
+                            }
+                        }
                     }
                     Entry::Ready(Arc::from(bytes), mime)
                 }
@@ -226,7 +252,7 @@ impl BytesLoader for HttpImages {
 }
 
 /// GPU memory the thumbnails may keep before the least recently drawn are dropped.
-const TEXTURE_BUDGET: usize = 64 * 1024 * 1024;
+const TEXTURE_BUDGET: usize = if cfg!(target_os = "android") { 32 * 1024 * 1024 } else { 64 * 1024 * 1024 };
 /// A big picture (now playing's cover, a banner: 3.5 MB at 960 px) not drawn for this
 /// long is dropped even under the budget: one per song played would otherwise pile up
 /// until it. It comes back from the disk cache when it's next shown.
@@ -401,6 +427,13 @@ mod cache_tests {
         let mut state = textures.state.lock().unwrap();
         state.total_bytes += bytes;
         state.cache.insert(key(name), Texture { handle, options: TextureOptions::LINEAR, size, bytes, last_used, drawn: Instant::now() - super::BIG_UNUSED - std::time::Duration::from_secs(1) });
+    }
+
+    #[test]
+    fn a_cut_short_picture_is_not_kept() {
+        let jpeg = [&[0xff, 0xd8, 0xff, 0xe0][..], &[7; 100], &[0xff, 0xd9]].concat();
+        assert!(super::whole(&jpeg) && !super::whole(&jpeg[..60]) && !super::whole(&[]));
+        assert!(super::whole(b"RIFF\x04\0\0\0WEBP") && !super::whole(b"RIFF\xff\0\0\0WEBP") && !super::whole(b"RIFF"));
     }
 
     #[test]

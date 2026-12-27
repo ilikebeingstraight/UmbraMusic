@@ -17,6 +17,11 @@ use super::widgets::{self, chip, pill};
 use super::{Action, App, LibTab, Page};
 
 const FILE: &str = "offline-playlists.json";
+static STARTED: AtomicU64 = AtomicU64::new(0);
+
+pub(super) fn revision() -> u64 {
+    STARTED.load(Ordering::Relaxed)
+}
 
 #[derive(Clone, Default, Serialize, Deserialize)]
 pub(super) struct Snapshots {
@@ -25,22 +30,22 @@ pub(super) struct Snapshots {
 }
 
 #[derive(Clone, PartialEq, Serialize, Deserialize)]
-struct Playlist {
-    title: String,
+pub(super) struct Playlist {
+    pub(super) title: String,
     /// Who made it, and its cover: shown offline too (the cover from the thumbnail cache).
     #[serde(default, skip_serializing_if = "String::is_empty")]
-    author: String,
+    pub(super) author: String,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    thumbs: Vec<Thumb>,
-    tracks: Vec<Track>,
+    pub(super) thumbs: Vec<Thumb>,
+    pub(super) tracks: Vec<Track>,
 }
 
 pub(super) struct PendingPlay {
-    generation: u64,
-    allow_song: bool,
-    clean: bool,
-    guest: bool,
-    ready: Receiver<crate::downloads::CheckedPlaylist>,
+    pub(super) generation: u64,
+    pub(super) allow_song: bool,
+    pub(super) clean: bool,
+    pub(super) guest: bool,
+    pub(super) ready: Receiver<crate::downloads::CheckedPlaylist>,
 }
 
 impl Snapshots {
@@ -55,7 +60,6 @@ impl Snapshots {
     /// As with the Home cache, serialize and replace the whole file off the UI thread.
     /// A write started later always wins, including a sign-out clearing the file.
     fn store(&self, dir: &Path) {
-        static STARTED: AtomicU64 = AtomicU64::new(0);
         static WRITTEN: Mutex<u64> = Mutex::new(0);
         let path = dir.join(FILE);
         let copy = self.clone();
@@ -84,7 +88,7 @@ impl Snapshots {
         });
     }
 
-    fn for_scope(&self, scope: &(String, String)) -> Option<&BTreeMap<String, Playlist>> {
+    pub(super) fn for_scope(&self, scope: &(String, String)) -> Option<&BTreeMap<String, Playlist>> {
         (self.login == scope.0).then(|| self.channels.get(&scope.1)).flatten()
     }
 }
@@ -252,6 +256,9 @@ pub(super) fn draw(app: &mut App, ui: &mut Ui, rows: &Rows) -> bool {
         let tracks = tracks.into_iter().cloned().collect();
         app.drop_pending_play();
         let ready = app.backend.check_offline_playlist(tracks, picked, allow_song, clean);
+        if let Some(media) = &app.media {
+            media.set_direct(false);
+        }
         app.offline_play_pending = Some(PendingPlay { generation: app.generation, allow_song, clean, guest: app.jam.guest(), ready });
     }
     true

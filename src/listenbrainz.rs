@@ -79,7 +79,9 @@ fn load_state(data_dir: &Path, credentials: Arc<dyn Credentials>) -> State {
         if name.trim().is_empty() || token.trim().is_empty() {
             return None;
         }
-        Some(Arc::new(Session { name: name.to_owned(), token: token.to_owned(), root: root.map(str::to_owned) }))
+        // Older versions accepted public HTTP endpoints. Never restore one with its token.
+        let root = root.map(api_root).transpose().ok()?.flatten();
+        Some(Arc::new(Session { name: name.to_owned(), token: token.to_owned(), root }))
     });
     let queue = match QueueFile(data_dir.join("listenbrainz_queue.json")).restore(session.as_ref().map(|s| s.owner()).as_deref()) {
         Ok(queue) => queue,
@@ -144,31 +146,60 @@ fn is_current(st: &State, session: &Arc<Session>) -> bool {
     st.session.as_ref().is_some_and(|current| Arc::ptr_eq(current, session))
 }
 
-/// The API root typed in Settings, as a URL ending in '/'. Empty, or listenbrainz.org's
-/// own, is `None`. A missing scheme means https.
-fn api_root(input: &str) -> anyhow::Result<Option<String>> {
+/// The confirmation and the request must refer to the same destination.
+pub(crate) fn server_url(input: &str) -> Option<reqwest::Url> {
     let input = input.trim();
-    let scheme = input.contains("://");
-    let input = input.trim_end_matches('/');
-    if input.is_empty() {
+    let address = if input.contains("://") { input.to_owned() } else { format!("https://{input}") };
+    let mut url = reqwest::Url::parse(&address).ok()?;
+    if !url.username().is_empty() || url.password().is_some() || url.query().is_some() || url.fragment().is_some() {
+        return None;
+    }
+    let local = match url.host()? {
+        url::Host::Ipv4(ip) => ip.is_loopback(),
+        url::Host::Ipv6(ip) => ip.is_loopback(),
+        url::Host::Domain(host) => host == "localhost",
+    };
+    if url.scheme() != "https" && !(local && url.scheme() == "http") {
+        return None;
+    }
+    url.set_path(&format!("{}/", url.path().trim_end_matches('/')));
+    Some(url)
+}
+
+/// Empty, or listenbrainz.org's own address, is `None`.
+fn api_root(input: &str) -> anyhow::Result<Option<String>> {
+    if input.trim().is_empty() {
         return Ok(None);
     }
-    let url = if scheme { format!("{input}/") } else { format!("https://{input}/") };
-    let url = reqwest::Url::parse(&url).ok().filter(|u| matches!(u.scheme(), "http" | "https") && u.host().is_some() && u.query().is_none() && u.fragment().is_none());
-    let Some(url) = url else { anyhow::bail!(crate::tr!("settings-listenbrainz-server-invalid")) };
+    let Some(url) = server_url(input) else { anyhow::bail!(crate::tr!("settings-listenbrainz-server-invalid")) };
     let root = url.to_string();
     Ok((root != ROOT).then_some(root))
 }
 
+/// The shared streaming client follows redirects. A token belongs only to the
+/// server the listener confirmed. Keep the loopback exception off all proxies.
+fn authenticated(root: &str) -> anyhow::Result<reqwest::Client> {
+    let Some(url) = server_url(root) else { anyhow::bail!(crate::tr!("settings-listenbrainz-server-invalid")) };
+    let builder = reqwest::Client::builder().redirect(reqwest::redirect::Policy::none()).user_agent(concat!("Umbra/", env!("CARGO_PKG_VERSION")));
+    let builder = if url.scheme() == "http" {
+        use std::net::{Ipv4Addr, Ipv6Addr, SocketAddr};
+        builder.no_proxy().resolve_to_addrs("localhost", &[SocketAddr::from((Ipv4Addr::LOCALHOST, 0)), SocketAddr::from((Ipv6Addr::LOCALHOST, 0))])
+    } else {
+        crate::proxy::apply(builder.https_only(true))
+    };
+    Ok(builder.build()?)
+}
+
 /// Check the user token with the server and keep both. Returns the account name.
-pub async fn connect(http: &reqwest::Client, server: &str, token: &str) -> anyhow::Result<String> {
+pub async fn connect(_http: &reqwest::Client, server: &str, token: &str) -> anyhow::Result<String> {
     let token = token.trim();
     anyhow::ensure!(!token.is_empty(), crate::tr!("settings-listenbrainz-token-missing"));
     let root = api_root(server)?;
-    let resp = http.get(format!("{}validate-token", root.as_deref().unwrap_or(ROOT))).header("Authorization", format!("Token {token}")).timeout(Duration::from_secs(20)).send().await?;
+    let endpoint = root.as_deref().unwrap_or(ROOT);
+    let resp = authenticated(endpoint)?.get(format!("{endpoint}validate-token")).header("Authorization", format!("Token {token}")).timeout(Duration::from_secs(20)).send().await?;
     // A wrong address usually answers 404 or a web page rather than the API's JSON.
     let v: Value = match resp.status() {
-        reqwest::StatusCode::NOT_FOUND => None,
+        status if status.is_redirection() || status == reqwest::StatusCode::NOT_FOUND => None,
         _ => resp.json().await.ok(),
     }
     .ok_or_else(|| anyhow::anyhow!(crate::tr!("settings-listenbrainz-not-a-server")))?;
@@ -183,13 +214,13 @@ pub async fn connect(http: &reqwest::Client, server: &str, token: &str) -> anyho
     };
     let queue = save_session(&data_dir, credentials.as_ref(), &session)?;
     use_session(&mut STATE.lock().unwrap(), session, queue);
-    log::info!("listenbrainz: connected as {name}");
+    log::info!("listenbrainz: connected");
     Ok(name)
 }
 
-pub fn now_playing(http: &reqwest::Client, s: &Listen) -> impl Future<Output = ()> + Send + 'static {
-    let (http, s) = (http.clone(), s.clone());
-    now_playing_with(&STATE, move |session| async move { send_now_playing(&http, &s, &session).await })
+pub fn now_playing(_http: &reqwest::Client, s: &Listen) -> impl Future<Output = ()> + Send + 'static {
+    let s = s.clone();
+    now_playing_with(&STATE, move |session| async move { send_now_playing(&s, &session).await })
 }
 
 fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(state: &Mutex<State>, send: impl FnOnce(Arc<Session>) -> F + Send) -> impl Future<Output = ()> + Send {
@@ -207,18 +238,14 @@ fn now_playing_with<F: Future<Output = anyhow::Result<()>> + Send>(state: &Mutex
     }
 }
 
-async fn send_now_playing(http: &reqwest::Client, s: &Listen, session: &Session) -> anyhow::Result<()> {
+async fn send_now_playing(s: &Listen, session: &Session) -> anyhow::Result<()> {
     let body = json!({ "listen_type": "playing_now", "payload": [{ "track_metadata": metadata(s) }] });
-    submit(http, session, &body).await
+    submit(session, &body).await
 }
 
 /// Submit `l`, along with any earlier listens still waiting.
-pub fn listen(http: &reqwest::Client, l: Listen) -> impl Future<Output = ()> + Send + 'static {
-    let http = http.clone();
-    listen_with(&STATE, &SENDING, l, move |batch, session| {
-        let http = http.clone();
-        async move { submit(&http, &session, &listens_body(&batch)).await }
-    })
+pub fn listen(_http: &reqwest::Client, l: Listen) -> impl Future<Output = ()> + Send + 'static {
+    listen_with(&STATE, &SENDING, l, move |batch, session| async move { submit(&session, &listens_body(&batch)).await })
 }
 
 /// Capture the session now, before the returned future is spawned or waits its turn.
@@ -330,8 +357,8 @@ impl std::fmt::Display for ApiError {
 
 impl std::error::Error for ApiError {}
 
-async fn submit(http: &reqwest::Client, session: &Session, body: &Value) -> anyhow::Result<()> {
-    let resp = http.post(format!("{}submit-listens", session.root())).header("Authorization", format!("Token {}", session.token)).json(body).timeout(Duration::from_secs(20)).send().await?;
+async fn submit(session: &Session, body: &Value) -> anyhow::Result<()> {
+    let resp = authenticated(session.root())?.post(format!("{}submit-listens", session.root())).header("Authorization", format!("Token {}", session.token)).json(body).timeout(Duration::from_secs(20)).send().await?;
     let status = resp.status();
     if status.is_success() {
         return Ok(());
@@ -385,10 +412,42 @@ mod tests {
         assert_eq!(api_root("https://api.listenbrainz.org/1/").unwrap(), None);
         assert_eq!(api_root("api.listenbrainz.org/1").unwrap(), None);
         assert_eq!(api_root("https://koito.example.com/apis/listenbrainz/1").unwrap().as_deref(), Some("https://koito.example.com/apis/listenbrainz/1/"));
-        assert_eq!(api_root("http://192.168.1.5:4110/apis/listenbrainz/1//").unwrap().as_deref(), Some("http://192.168.1.5:4110/apis/listenbrainz/1/"));
-        for bad in ["ftp://example.com/1", "https://", "https://example.com/1?x=1"] {
+        for host in ["localhost", "127.0.0.1", "[::1]"] {
+            let root = format!("http://{host}:4110/apis/listenbrainz/1/");
+            assert_eq!(api_root(&format!("{root}/")).unwrap(), Some(root));
+        }
+        for bad in ["ftp://example.com/1", "https://", "https://example.com/1?x=1", "http://192.168.1.5:4110/1", "http://localhost.example/", "http://example.org/", "https://alice@example.org/"] {
             assert!(api_root(bad).is_err(), "{bad}");
         }
+    }
+
+    #[test]
+    fn public_http_is_refused_before_sending_or_restoring() {
+        let profile = crate::scrobble_tests::Profile::new();
+        let credentials = Arc::new(crate::scrobble_tests::MemoryCredentials::default());
+        let root = "http://example.org/1/";
+        credentials.set(VAULT, &profile.0, format!("alice\ndummy\n{root}").as_bytes()).unwrap();
+        assert!(load_state(&profile.0, credentials).session.is_none());
+        assert!(authenticated(root).is_err());
+    }
+
+    #[tokio::test]
+    async fn authenticated_requests_never_follow_redirects() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let mock = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let root = format!("http://{}/", mock.local_addr().unwrap());
+        let responder = tokio::spawn(async move {
+            let (mut socket, _) = mock.accept().await.unwrap();
+            let mut request = Vec::new();
+            while !request.ends_with(b"\r\n\r\n") {
+                request.push(socket.read_u8().await.unwrap());
+            }
+            assert!(String::from_utf8_lossy(&request).to_lowercase().contains("authorization: token dummy"));
+            socket.write_all(b"HTTP/1.1 307 Temporary Redirect\r\nLocation: /wrong\r\nContent-Length: 0\r\nConnection: close\r\n\r\n").await.unwrap();
+        });
+        let response = authenticated(&root).unwrap().get(&root).header("Authorization", "Token dummy").send().await.unwrap();
+        assert_eq!(response.status(), reqwest::StatusCode::TEMPORARY_REDIRECT);
+        responder.await.unwrap();
     }
 
     #[test]

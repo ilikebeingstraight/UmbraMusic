@@ -45,6 +45,7 @@ settings-not-signed-in = 未ログイン
 settings-not-signed-in-desc = ログインすると、ホームフィード、ライブラリ、高評価を利用できます。
 settings-sign-in-with-google = Google でログイン
 settings-sign-in-finish = 開いたウィンドウでログインを完了してください。
+settings-sign-in = ログイン
 settings-no-channel = { $name }（チャンネルなし）
 settings-another-channel = 別のチャンネル
 settings-channel-not-during-transfer = 移行中は利用できません
@@ -695,6 +696,8 @@ settings-history = 聴いた曲を記録
 settings-history-desc = 自分の統計に使います。このパソコンに保存し、どこにも送りません。
 
 settings-sign-in-finish-browser = ブラウザーでログインを完了してください。
+settings-sign-in-in-app = Umbra 内でログイン
+settings-sign-in-in-app-hint = アプリ内の画面に sp_dc を貼り付けることもできます。
 settings-sign-in-window = 別のログイン用ウィンドウを使う
 settings-sign-in-window-desc = ブラウザーでログインを完了できないときに使ってください。
 settings-sign-in-window-open = ウィンドウを開く

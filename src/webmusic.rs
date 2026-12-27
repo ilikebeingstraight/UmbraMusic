@@ -153,19 +153,25 @@ impl Session {
     /// `None` when signed out. Two that renew the same login, a browser and Umbra, look to
     /// Google like a thief and the owner: it then signs out both, with every account in that
     /// browser. So one that may be shared is forgotten here, and only here: it goes on in the
-    /// browser.
+    /// browser. Never on a phone: its sign-in page always made a login of its own.
     pub fn load(data_dir: &Path) -> Option<Self> {
+        Self::load_on(data_dir, crate::platform::PHONE)
+    }
+
+    fn load_on(data_dir: &Path, phone: bool) -> Option<Self> {
         let saved = crate::vault::get(VAULT, data_dir).and_then(|b| serde_json::from_slice::<Self>(&b).ok());
         // No plain copy may outlive this (an older version's).
         Self::forget_plain(data_dir);
         let mut s = saved?;
+        let known = s.own;
+        s.own |= phone;
         if !s.own {
             log::info!("letting go of a login that a browser may use too");
             Self::remove(data_dir);
             LET_GO.store(true, std::sync::atomic::Ordering::Relaxed);
             return None;
         }
-        if s.add_cache_id() {
+        if s.add_cache_id() | !known {
             s.save(data_dir);
         }
         Some(s)
@@ -339,9 +345,12 @@ impl Session {
     /// music.youtube.com.
     pub async fn upload(&self, http: &reqwest::Client, path: &Path) -> anyhow::Result<()> {
         let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        let p = path.to_owned();
-        let bytes = tokio::task::spawn_blocking(move || std::fs::read(p)).await??;
-        anyhow::ensure!(bytes.len() <= 300 * 1024 * 1024, "{name} is larger than 300 MB");
+        // Looked at before it's read: a file of gigabytes would fill the memory.
+        let (p, of) = (path.to_owned(), name.clone());
+        let bytes = tokio::task::spawn_blocking(move || {
+            anyhow::ensure!(std::fs::metadata(&p)?.len() <= 300 * 1024 * 1024, "{of} is larger than 300 MB");
+            Ok(std::fs::read(p)?)
+        }).await??;
         let start = format!("https://upload.youtube.com/upload/usermusic/http?authuser={}", self.session_index);
         self.resumable(http, &start, "https://music.youtube.com/", format!("filename={name}"), bytes, 600).await?;
         Ok(())
@@ -438,36 +447,42 @@ impl Session {
         let formats = resp["streamingData"]["adaptiveFormats"].as_array().map(Vec::as_slice).unwrap_or_default();
         let f = pick_format(formats, want).ok_or_else(|| anyhow::anyhow!("no audio stream in web player response"))?;
         log::info!("web music: {video_id} itag {} ({} kbps)", f["itag"], f["bitrate"].as_u64().unwrap_or(0) / 1000);
-        let size = f["contentLength"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| anyhow::anyhow!("unknown stream size"))?;
-        let duration_ms = f["approxDurationMs"].as_str().and_then(|d| d.parse().ok()).unwrap_or(0);
-        let loudness_db = crate::innertube::loudness(&resp, f);
-
-        // Either a plain URL, or `signatureCipher` = s=<challenge>&sp=<param>&url=<url>.
-        let (raw, cipher) = match f["url"].as_str() {
-            Some(u) => (u.to_owned(), None),
-            None => {
-                let c = f["signatureCipher"].as_str().ok_or_else(|| anyhow::anyhow!("format has no URL"))?;
-                let q: Vec<(String, String)> = Url::parse(&format!("http://x/?{c}"))?.query_pairs().into_owned().collect();
-                let get = |k: &str| q.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
-                let url = get("url").ok_or_else(|| anyhow::anyhow!("cipher has no url"))?;
-                let s = get("s").ok_or_else(|| anyhow::anyhow!("cipher has no signature"))?;
-                (url, Some((s, get("sp").unwrap_or_else(|| "signature".into()))))
-            }
-        };
-        let mut url = Url::parse(&raw)?;
-        let mut pairs: Vec<(String, String)> = url.query_pairs().into_owned().collect();
-        let n = pairs.iter().find(|(k, _)| k == "n").map(|(_, v)| v.clone());
-        let (n_out, sig_out) = solver.solve(&player, n, cipher.as_ref().map(|(s, _)| s.clone())).await?;
-        if let Some(n) = n_out {
-            pairs.iter_mut().filter(|(k, _)| k == "n").for_each(|(_, v)| *v = n.clone());
-        }
-        if let (Some(sig), Some((_, sp))) = (sig_out, cipher) {
-            pairs.push((sp, sig));
-        }
-        url.query_pairs_mut().clear().extend_pairs(pairs);
-        let (itag, bitrate) = (f["itag"].as_u64().unwrap_or(0) as u32, crate::innertube::bitrate(f));
-        Ok(Audio::YouTube(Stream { url: url.into(), size, duration_ms, loudness_db, opus: is_opus(f), itag, bitrate }))
+        Ok(Audio::YouTube(solved(solver, &player, &resp, f).await?))
     }
+}
+
+/// The stream of `f`, a format of the answer `resp` to a request made with `player`'s
+/// timestamp, with its URL's challenges solved. The TV player's (`tv`) too.
+pub async fn solved(solver: &Solver, player: &crate::jsc::Player, resp: &Value, f: &Value) -> anyhow::Result<Stream> {
+    let size = f["contentLength"].as_str().and_then(|s| s.parse().ok()).ok_or_else(|| anyhow::anyhow!("unknown stream size"))?;
+    let duration_ms = f["approxDurationMs"].as_str().and_then(|d| d.parse().ok()).unwrap_or(0);
+    let loudness_db = crate::innertube::loudness(resp, f);
+
+    // Either a plain URL, or `signatureCipher` = s=<challenge>&sp=<param>&url=<url>.
+    let (raw, cipher) = match f["url"].as_str() {
+        Some(u) => (u.to_owned(), None),
+        None => {
+            let c = f["signatureCipher"].as_str().ok_or_else(|| anyhow::anyhow!("format has no URL"))?;
+            let q: Vec<(String, String)> = Url::parse(&format!("http://x/?{c}"))?.query_pairs().into_owned().collect();
+            let get = |k: &str| q.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+            let url = get("url").ok_or_else(|| anyhow::anyhow!("cipher has no url"))?;
+            let s = get("s").ok_or_else(|| anyhow::anyhow!("cipher has no signature"))?;
+            (url, Some((s, get("sp").unwrap_or_else(|| "signature".into()))))
+        }
+    };
+    let mut url = Url::parse(&raw)?;
+    let mut pairs: Vec<(String, String)> = url.query_pairs().into_owned().collect();
+    let n = pairs.iter().find(|(k, _)| k == "n").map(|(_, v)| v.clone());
+    let (n_out, sig_out) = solver.solve(player, n, cipher.as_ref().map(|(s, _)| s.clone())).await?;
+    if let Some(n) = n_out {
+        pairs.iter_mut().filter(|(k, _)| k == "n").for_each(|(_, v)| *v = n.clone());
+    }
+    if let (Some(sig), Some((_, sp))) = (sig_out, cipher) {
+        pairs.push((sp, sig));
+    }
+    url.query_pairs_mut().clear().extend_pairs(pairs);
+    let (itag, bitrate) = (f["itag"].as_u64().unwrap_or(0) as u32, crate::innertube::bitrate(f));
+    Ok(Stream { url: url.into(), size, duration_ms, loudness_db, opus: is_opus(f), itag, bitrate })
 }
 
 pub enum Audio {
@@ -517,7 +532,7 @@ fn feed_of(resp: &Value) -> anyhow::Result<Option<Feed>> {
 /// (AAC-LC, ~256 kbps); 251 and 140 are the ~128 kbps pair. Opus sounds better at the
 /// same bitrate, but 256 kbps of either beats 128 of the other, to play. A download
 /// takes the format it's saved in first: AAC only for an .m4a, Opus first for an .opus.
-fn pick_format(formats: &[Value], want: Want) -> Option<&Value> {
+pub fn pick_format(formats: &[Value], want: Want) -> Option<&Value> {
     let itags: &[u64] = match want {
         Want::Play => &[774, 141, 251, 140, 139],
         Want::Aac => &[141, 140, 139],
@@ -648,7 +663,12 @@ mod tests {
         // As versions up to 0.6.1 saved it: it may be a browser's.
         let mut old = serde_json::to_value(&own).unwrap();
         old.as_object_mut().unwrap().remove("own");
-        crate::vault::set(VAULT, &dir, &serde_json::to_vec(&old).unwrap()).unwrap();
+        let old = serde_json::to_vec(&old).unwrap();
+        crate::vault::set(VAULT, &dir, &old).unwrap();
+        // A phone's was always its own: it's kept, and saved as that.
+        assert!(Session::load_on(&dir, true).unwrap().own && Session::load_on(&dir, false).is_some());
+        assert!(!let_go_of_a_shared_login());
+        crate::vault::set(VAULT, &dir, &old).unwrap();
         // And the plain copies of much older ones.
         std::fs::write(dir.join(FILE), "{}").unwrap();
         std::fs::write(dir.join(LEGACY), json!({ "clients": {}, "auth_cookie": { "cookie": "SAPISID=abc" } }).to_string()).unwrap();

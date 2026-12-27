@@ -885,6 +885,29 @@ fn steady_url_for(ctx: &egui::Context, base: &str, px: u32, wide: bool) -> Strin
     }
 }
 
+/// A cover's own picture and the part of it to show, for what draws it in a shape of its own
+/// (the phone's). `None` until it has loaded.
+pub fn cover_texture(ctx: &egui::Context, thumbs: &[Thumb], px: u32) -> Option<(egui::TextureId, Rect)> {
+    let px = fetch_px(px);
+    let t = pick_thumb(thumbs, px.min(544))?;
+    let at = |url: &str| match egui::Image::new(url).load_for_size(ctx, Vec2::splat(px as f32)) {
+        Ok(egui::load::TexturePoll::Ready { texture }) => Some(texture.id),
+        _ => None,
+    };
+    if wants_bigger(px, t, false)
+        && let Some(big) = crate::model::ytimg_max(&t.url).and_then(|url| at(&url))
+    {
+        return Some((big, Thumb { url: String::new(), width: 1280, height: 720 }.square_uv()));
+    }
+    at(&steady_url(ctx, &t.url, px)).map(|id| (id, t.square_uv()))
+}
+
+/// [`cover_texture`] of a song: the cover in its file where it's downloaded and its own can't
+/// be had, as offline.
+pub fn song_texture(ui: &Ui, t: &Track, px: u32) -> Option<(egui::TextureId, Rect)> {
+    file_cover(ui, t, px).map(|(tex, uv)| (tex.id, uv)).or_else(|| cover_texture(ui.ctx(), &t.thumbs, px))
+}
+
 /// Paint a cover image (square-cropped, CDN-resized) with a placeholder underneath.
 pub fn paint_cover(ui: &Ui, rect: Rect, thumbs: &[Thumb], radius: f32, zoom: f32) {
     cover_shown(ui, rect, thumbs, radius, zoom);
@@ -1111,7 +1134,7 @@ fn wants_bigger(px: u32, t: &Thumb, wide: bool) -> bool {
 }
 
 /// Paint a 16:9 widescreen thumbnail into `rect` (cropping 4:3 letterboxing or square images).
-fn paint_cover_wide(ui: &Ui, rect: Rect, thumbs: &[Thumb], radius: f32, zoom: f32) {
+pub(super) fn paint_cover_wide(ui: &Ui, rect: Rect, thumbs: &[Thumb], radius: f32, zoom: f32) {
     let px = (rect.width().max(rect.height()) * ui.ctx().pixels_per_point()) as u32;
     cover_px_shown(ui, rect, thumbs, radius, zoom, px, true);
 }

@@ -10,7 +10,7 @@ use crate::theme::{self, icon};
 
 /// The shortest stretch that loops: long enough that going back shows as a seek to a
 /// jam's guests (a jump of over 1.5 s) and comes after SponsorBlock's 1.5 s between skips.
-const MIN_LEN: f64 = 2.0;
+pub(super) const MIN_LEN: f64 = 2.0;
 
 /// How long a seek takes to show in the position: no second one meanwhile.
 const SEEK_SETTLE: Duration = Duration::from_millis(500);
@@ -102,7 +102,7 @@ impl App {
     /// (the engine's fade is in real time, so more of the song when faster), and of the
     /// end itself, with half a second to spare for a frame that comes late. A song no longer
     /// than two fades isn't crossfaded (as the engine has it).
-    fn loop_latest(&self) -> Option<f64> {
+    pub(super) fn loop_latest(&self) -> Option<f64> {
         let speed = self.audio.status.speed() as f64;
         let d = self.audio.status.duration()?.as_secs_f64();
         let fade = if self.crossfade { self.crossfade_secs as f64 * speed } else { 0.0 };

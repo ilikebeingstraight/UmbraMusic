@@ -1,0 +1,4 @@
+<resources>
+  <string name="widget_open">Open Umbra, %1$s</string>
+  <string name="widget_resume">Resume</string>
+</resources>

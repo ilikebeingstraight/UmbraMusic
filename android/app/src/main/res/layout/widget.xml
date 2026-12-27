@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A picture as large as there is room for in its own proportions, whatever size the launcher said there would be; over it the words, when they are sung, and the buttons. -->
+<RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent">
+  <ImageView android:id="@+id/art" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_centerInParent="true" android:adjustViewBounds="true" android:scaleType="fitCenter"/>
+  <LinearLayout android:id="@+id/words_right" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_alignLeft="@id/art" android:layout_alignTop="@id/art" android:layout_alignRight="@id/art" android:layout_alignBottom="@id/art" android:orientation="horizontal" android:baselineAligned="false" android:gravity="left" android:weightSum="1">
+    <LinearLayout android:id="@+id/words_left" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:gravity="right" android:weightSum="1">
+      <LinearLayout android:id="@+id/words_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:weightSum="1">
+        <LinearLayout android:id="@+id/words_top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:gravity="bottom" android:weightSum="1">
+          <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+            <FrameLayout android:id="@+id/line" android:layout_width="match_parent" android:layout_height="match_parent"/>
+          </FrameLayout>
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <FrameLayout android:id="@+id/shadow" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_alignLeft="@id/art" android:layout_alignTop="@id/art" android:layout_alignRight="@id/art" android:layout_alignBottom="@id/art"/>
+  <include layout="@layout/widget_taps" android:layout_width="match_parent" android:layout_height="match_parent" android:layout_alignLeft="@id/art" android:layout_alignTop="@id/art" android:layout_alignRight="@id/art" android:layout_alignBottom="@id/art"/>
+</RelativeLayout>

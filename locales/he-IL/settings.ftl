@@ -45,6 +45,7 @@ settings-not-signed-in = לא מחובר
 settings-not-signed-in-desc = אפשר להתחבר כדי לקבל דף בית, ספרייה ולייקים.
 settings-sign-in-with-google = התחברות עם Google
 settings-sign-in-finish = יש להשלים את ההתחברות בחלון שנפתח.
+settings-sign-in = התחברות
 settings-no-channel = { $name } (ללא ערוץ)
 settings-another-channel = ערוץ אחר
 settings-channel-not-during-transfer = לא בזמן העברה

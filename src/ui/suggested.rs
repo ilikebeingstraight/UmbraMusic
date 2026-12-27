@@ -149,9 +149,45 @@ impl State {
     }
 }
 
+/// The phone lays out its own rows and uses the same batch, tokens and request checks.
+pub(super) enum Shelf<'a> {
+    Waiting(usize),
+    Failed,
+    Songs { rows: Vec<&'a Track>, more: bool, refreshing: bool },
+}
+
+impl State {
+    pub(super) fn prepare(&mut self, backend: &crate::backend::Backend, c: &crate::backend::Collection, now: f64) {
+        self.sync_account(backend.api().epoch());
+        let token = c.suggestions_token.as_deref();
+        self.sync_token(&c.id, token);
+        if let Some(req) = self.want(&c.id, token, now) {
+            backend.request(req);
+        }
+        self.expire(&c.id, now);
+    }
+
+    pub(super) fn shelf(&self, c: &crate::backend::Collection, hide_explicit: bool) -> Option<Shelf<'_>> {
+        Some(match self.lists.get(&c.id)? {
+            Entry::Loading(_) => Shelf::Waiting(PLACEHOLDER_ROWS),
+            Entry::Failed(_) => Shelf::Failed,
+            Entry::Ready(r) => Shelf::Songs { rows: r.shown(&c.tracks, hide_explicit), more: r.next.is_some(), refreshing: r.refreshing },
+        })
+    }
+
+    pub(super) fn again(&mut self, id: &str, now: f64) -> Option<Req> {
+        if matches!(self.lists.get(id), Some(Entry::Failed(_))) {
+            let token = self.sources.get(id)?.clone();
+            self.lists.remove(id);
+            return self.want(id, Some(&token), now);
+        }
+        self.refresh(id, now)
+    }
+}
+
 /// Whether a section starting at `top` is in the view that ends at `bottom`, or close
 /// enough below it to ask for its songs.
-fn near_view(top: f32, bottom: f32) -> bool {
+pub(super) fn near_view(top: f32, bottom: f32) -> bool {
     top <= bottom + LOOKAHEAD
 }
 

@@ -515,6 +515,13 @@ impl App {
             .collect();
         self.ratings.sync(&self.backend, ctx, now, &fetch);
         let mut ratings: HashMap<_, _> = wanted.iter().filter_map(|id| Some((id.clone(), self.ratings.shown(id, &self.liked)?))).collect();
+        if super::mobile::on() {
+            for id in &wanted {
+                if self.liked.contains(id) {
+                    ratings.entry(id.clone()).or_insert(SongRating::Like);
+                }
+            }
+        }
         ratings.extend(self.pending_unlikes().iter().map(|id| (id.clone(), SongRating::Indifferent)));
         ctx.data_mut(|d| d.insert_temp(rows_id(), Rows {
             enabled,

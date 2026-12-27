@@ -1,0 +1,212 @@
+phone-play-info-credits = 制作人员
+phone-play-info-no-notes = 没有介绍
+phone-play-info-no-art = 没有封面
+phone-play-info-copied = 已复制到剪贴板
+
+phone-play-confirm-history = 这会删除这台设备上保存的所有账号的收听记录，删除后无法恢复。
+
+phone-play-queue-save = 保存队列
+phone-play-queue-options = 队列和随机播放
+phone-play-queue-continue = 继续收听
+phone-play-queue-pickup = 接着另一台设备听
+phone-play-queue-pickup-desc = 如果这里没有在播放，Umbra 会接上你在另一台设备上最后听的歌。需要 Premium。
+phone-play-queue-resume = 打开 Umbra 时继续播放
+phone-play-queue-resume-desc = 从上次停下的地方播放最后那首歌。
+phone-play-queue-unplayed = 只随机播放还没听过的歌
+
+phone-play-fx-title = 音效
+phone-play-fx-session = 到关闭 Umbra 为止
+phone-play-fx-session-why = 下次启动 Umbra 时，速度、音调和回声会恢复正常。
+phone-play-fx-levels = 小声的歌变大声，大声的歌变小声。“小声”和“大声”决定整体音量。
+phone-play-fx-output = 左右声道
+phone-play-fx-mono = 两只耳朵听到全部声音。适合只戴一只耳机。
+phone-play-fx-mono-feed = 单声道开启时，此项暂停。
+phone-play-fx-crossfeed = 每只耳朵能听到一点另一边的声音，像在房间里听音箱。
+
+phone-play-rating-hold = 长按多久
+phone-play-rating-undo = 可撤销取消点赞
+phone-play-rating-dislikes = 不喜欢
+phone-play-rating-button = 播放器里的“不喜欢”按钮
+phone-play-rating-button-why = 在爱心下面显示一个拇指向下。
+phone-play-rating-skip = 点不喜欢后跳过这首歌
+phone-play-rating-lists = 歌曲列表
+phone-play-rating-icons = 在列表中显示我的评价
+phone-play-rating-icons-why = 在评价过的歌旁边显示爱心或拇指向下。
+phone-play-rating-hidden = 已隐藏的歌曲
+phone-play-rating-none = 没有隐藏的歌曲。在歌曲菜单里选“隐藏歌曲”，队列里就会跳过它。
+phone-play-rating-hidden-why = Umbra 在队列里跳过这些歌，主页和搜索里也不显示。
+phone-play-rating-unhide = 取消隐藏
+phone-play-rating-hidden-note = 歌曲已隐藏。可以在“歌曲评分”里取消隐藏。
+
+phone-play-flow-title = 歌曲衔接和播放器
+phone-play-flow-between = 歌曲之间
+phone-play-flow-normal = 短暂停顿
+phone-play-flow-normal-why = 每首歌都播到底。下一首开始前可能会停一下。
+phone-play-flow-gapless = 不停顿
+phone-play-flow-blend = 混合过渡
+phone-play-flow-linear = 上一首匀速变小，下一首同时变大。
+phone-play-flow-smooth = 过渡的开头和结尾更柔和。
+phone-play-flow-bass = 过渡到一半时切换低音，像 DJ 那样。
+phone-play-flow-skips = 切歌时也混合过渡
+phone-play-flow-pause-why = 暂停时音乐慢慢变小，继续时慢慢变大。
+phone-play-flow-silence = 跳过结尾的静音
+phone-play-flow-silence-why = 歌曲快结束时没声音了，就直接播下一首。长静音后的隐藏曲目也会跳过。
+phone-play-flow-display = 播放器内
+phone-play-flow-awake = 保持屏幕常亮
+phone-play-flow-awake-why = 播放音乐且 Umbra 打开时，屏幕不会熄灭。
+phone-play-flow-left = 显示剩余时间
+phone-play-flow-left-why = 右边的时间倒着数。在播放器里点它也能切换。
+phone-play-flow-handle = 进度条上用大圆点
+phone-play-flow-handle-why = 手指更容易按住。
+
+phone-play-preview = 试听歌曲
+phone-play-preview-cancel = 取消试听
+phone-play-preview-stop = 停止试听
+phone-play-preview-failed = 这首歌无法试听。
+
+phone-play-sources-languages = 歌词语言
+phone-play-sources-except = 这些语言不翻译
+phone-play-sources-order = 歌词来自哪里
+phone-play-sources-order-why = Umbra 用第一个有这首歌的来源。拖动可改顺序，点拖动把手会出现箭头。不想要的可以关掉。
+phone-play-sources-move = 移动 { $name }
+phone-play-sources-up = 上移 { $name }
+phone-play-sources-down = 下移 { $name }
+phone-play-sources-this = 这首歌
+phone-play-sources-auto = 自动选择
+phone-play-sources-disabled = 有这首歌歌词的来源都关掉了。
+
+phone-play-type-timing = 歌词时间
+phone-play-type-text = 歌词外观
+phone-play-type-quick-why = 下一行更快跳到位。
+phone-play-type-rate = 超流畅歌词
+phone-play-type-no-song = 播放一首带时间的歌词的歌，就能在这里调整。
+phone-play-type-reset = 重置
+phone-play-type-song = 这首歌
+phone-play-type-offset = 只针对这份歌词
+phone-play-type-all = 所有歌曲
+phone-play-type-why = 歌词慢了点减号，快了点加号。点一下移动 0.1 秒。最后两项各只调一种歌词。
+
+phone-play-edit-repeat = 循环片段
+phone-play-repeat-start = 设起点
+phone-play-repeat-end = 设终点
+phone-play-repeat-back = 回到 A
+phone-play-repeat-clear = 清除
+phone-play-repeat-first = 播到想开始的地方，点 A。然后在至少两秒后设 B。
+phone-play-repeat-next = B 要比 A 晚至少两秒。可以拖动 A 调整。
+phone-play-repeat-active = 拖动任一标记，或点 − 和 + 每次调 0.1 秒。
+phone-play-repeat-late = 请往前移一些，给循环和淡入淡出留出时间。
+phone-play-repeat-none = 播放一首歌后，就能循环其中一段。
+phone-play-repeat-short-track = 这首歌太短，无法循环。
+phone-play-repeat-unknown = 知道歌曲时长后才能设循环。
+phone-play-repeat-guest = 只有主持人能设循环。
+phone-play-edit-title = 歌词工具
+phone-play-edit-reset = 重置
+phone-play-edit-reset-why = 这会删掉你给这首歌保存的歌词。Umbra 会重新查找歌词。
+phone-play-edit-replace = 这会替换你给这首歌保存的歌词。
+phone-play-edit-confirm = 使用这份歌词？
+phone-play-edit-use = 使用歌词
+phone-play-edit-paste = 导入
+phone-play-edit-copy = 复制
+phone-play-edit-duration = 输入分和秒，例如 3:45，也可以不填时长。
+phone-play-edit-need-title = 请输入歌名再搜索。
+phone-play-edit-empty = 没找到歌词。换个歌名或歌手试试。
+phone-play-edit-paste-why = 粘贴纯文字歌词或带时间的 LRC 歌词。保存到这首歌之前先预览一下。
+phone-play-edit-paste-hint = 在这里粘贴歌词
+phone-play-edit-preview = 预览
+phone-play-edit-copy-why = 点某一行，只复制这一行。
+
+phone-play-art-title = 专辑封面
+phone-play-art-why = 有些专辑封面会动。为了找到它们，Umbra 会把歌名和歌手发给 Apple Music。可能会用流量。
+phone-play-art-data = 只在播放音乐时封面才会动。关掉可省流量和电。
+phone-play-art-still = 想看动态封面，请把“动效”设为“正常”或“丰富”。
+
+phone-play-jam-intro = 大家同步听同样的歌。一起听的每个人都能看到你的名字。
+phone-play-jam-sleep = 退出一起听后才能设睡眠定时。
+
+phone-play-jamq-me = 你
+phone-play-jamq-me-host = 主持人（你）
+phone-play-jamq-guests = 客人
+phone-play-jamq-control = 控制播放
+phone-play-jamq-add = 添加歌曲
+phone-play-jamq-add-why = 客人可以往共享队列里加歌。
+phone-play-jamq-now = 立即播放
+phone-play-jamq-now-why = 客人点播的歌马上为所有人播放。
+phone-play-jamq-guest-now = 你播放的歌会马上为所有人播放。播放由主持人控制。
+phone-play-jamq-limit = 你最多可以同时排 { $count } 首歌。
+phone-play-jamq-no-limit = 你排多少首歌都可以。
+
+phone-play-motion-title = 动效
+phone-play-motion-calm = 柔和
+phone-play-motion-normal = 正常
+phone-play-motion-full = 丰富
+phone-play-motion-still-why = 什么都不动，页面直接切换。
+phone-play-motion-calm-why = 轻柔地动，专辑封面保持静止。
+phone-play-motion-normal-why = 短小的动画，带一点弹性。
+phone-play-motion-full-why = 到处都更有弹性。
+phone-play-motion-try = 点一下试试
+phone-play-motion-glide = 划动后列表会继续滑行。
+phone-play-motion-stretch = 弹性列表
+phone-play-motion-stretch-why = 列表到头时会拉长一点再弹回。
+phone-play-motion-haptics = 点按时振动
+phone-play-motion-haptics-why = 选择时能感到轻轻一震。
+phone-play-motion-text = 文字大小和字体
+phone-play-motion-library = 你的媒体库
+phone-play-motion-library-why = 歌曲、专辑和歌手
+phone-play-motion-scale = 在手机字体大小的基础上，让 Umbra 的字更大。
+phone-play-motion-contrast = 更易阅读
+phone-play-motion-contrast-why = 让歌手名等灰色文字更亮。
+
+phone-play-bg-title = 播放器背景
+phone-play-bg-flat = 用单一颜色代替封面的多种颜色。封面本身还在。
+phone-play-bg-dim = 把太亮的封面调暗，让歌名看得清。
+phone-play-bg-drift = 播放时歌曲后面的颜色缓缓流动。
+phone-play-bg-pulse = 音乐越响，光晕越亮。
+phone-play-bg-bars = 在进度条上方显示跳动的音柱。
+phone-play-bg-still = “动效”关闭或调低时，这些会暂停。
+
+phone-play-video-song = 切换到歌曲
+phone-play-video-watch = 看视频
+phone-play-video-offline = 离线
+phone-play-video-lyrics = 歌词跟着歌曲版本走。
+phone-play-video-this = 这首
+phone-play-video-default = 显示视频
+phone-play-video-default-why = 在播放器里显示视频，用视频自己的声音。更费流量。
+phone-play-video-album = 用歌曲代替视频
+phone-play-video-album-why = 有普通歌曲版就播它。想看音乐视频请关掉。
+phone-play-video-quality = 数字越大越清晰，越小越省流量和电。
+phone-play-video-frame = 画面大小
+phone-play-video-fit = 完整画面
+phone-play-video-fill = 铺满
+phone-play-video-fit-why = 显示整个视频画面。
+phone-play-video-fill-why = 裁掉边缘，让视频铺满播放器。
+phone-play-video-light = 播放器随视频颜色发光。
+
+phone-play-art-network = 当前网络下动态封面已暂停。
+phone-play-art-mobile = 使用流量
+phone-play-art-mobile-why = 在按流量计费或未知的网络上也播放动态封面。
+phone-play-import-format = 请选一个不超过 2 MB 的 LRC 或 TXT 文件。
+phone-play-import-time = 有个时间超出了范围。请检查时间和偏移。
+phone-play-import-limits = 请用纯文字，最多 8,192 行，每行不超过 4 KB。
+phone-play-import-untimed = 给第 { $line } 行加上时间，或删掉所有时间当纯文字用。
+phone-play-save-failed = 歌词没保存成功。重新打开编辑器再试。
+phone-play-motion-system = 手机关闭了动画。你的选择已保存。
+phone-play-motion-power = 手机省电或降温时，动效会暂停。
+
+phone-play-edit-discard = 放弃草稿
+phone-play-edit-discard-why = 放弃这些没保存的歌词？已保存的歌词不变。
+phone-play-edit-retry = 草稿还在。预览后可以再试着保存。
+phone-play-edit-saving = 正在保存歌词…
+phone-play-edit-paste-limit = 文字太长，无法在这里编辑。请改为导入不超过 2 MB 的 LRC 或 TXT 文件。
+phone-play-edit-copy-limit = 歌词太长，无法一次复制。点较短的一行来复制。
+
+phone-play-queue-invite = 输入代码或粘贴邀请链接。
+phone-play-people = { $count ->
+   *[other] { $count } 人
+    }
+phone-play-invite = 来 Umbra 和我一起听吧。打开“一起听”输入 { $code }，或粘贴这个链接。{ $link }
+phone-play-selected = 已选 { $count } 项
+phone-play-no-credits = 这首歌没有制作人员信息。
+phone-play-reverb-amount = 回声
+phone-play-hold-like = 保护我的点赞
+phone-play-hold-why = 要长按爱心才能取消点赞。
+phone-play-queue-copy-failed = 无法复制到剪贴板。

@@ -105,10 +105,18 @@ pub fn touch(path: &Path) {
 /// ending in `ext`) that `stale` says are no use, then the least recently used until the
 /// entries take at most `cap` bytes. Returns how many were evicted for room, and the bytes left.
 pub fn trim(dir: &Path, ext: &str, cap: u64, stale: impl Fn(&Path, &std::fs::Metadata) -> bool) -> (usize, u64) {
+    trim_except(dir, ext, cap, stale, None)
+}
+
+/// Exclude the old file being atomically replaced, both from eviction and the total.
+pub(crate) fn trim_except(dir: &Path, ext: &str, cap: u64, stale: impl Fn(&Path, &std::fs::Metadata) -> bool, except: Option<&Path>) -> (usize, u64) {
     let Ok(rd) = std::fs::read_dir(dir) else { return (0, 0) };
     let mut kept = Vec::new();
     for e in rd.flatten() {
         let path = e.path();
+        if except == Some(path.as_path()) {
+            continue;
+        }
         let Ok(meta) = e.metadata() else { continue };
         if !meta.is_file() {
             continue;
@@ -155,12 +163,23 @@ pub struct Storage {
 
 #[derive(Default)]
 struct Inner {
+    generation: u64,
     size: Option<u64>,
     /// Of which the songs kept on disk.
     audio: Option<u64>,
     clearing: bool,
     /// What the last clear freed, until it's said.
     freed: Option<u64>,
+}
+
+impl Inner {
+    fn publish(&mut self, generation: u64, total: u64, audio: u64) -> bool {
+        if self.generation != generation || self.clearing {
+            return false;
+        }
+        (self.size, self.audio) = (Some(total), Some(audio));
+        true
+    }
 }
 
 /// Measured again this often while Settings shows it: covers keep coming in.
@@ -171,14 +190,18 @@ impl Storage {
     pub fn size(&mut self, ctx: &egui::Context, data_dir: &Path, now: f64) -> Option<u64> {
         let stale = self.measured.is_none_or(|at| now - at > REMEASURE);
         if stale && !self.clearing() {
+            let generation = {
+                let mut g = self.inner.lock().unwrap();
+                g.generation += 1;
+                g.generation
+            };
             self.measured = Some(now);
             let (inner, dir, ctx) = (self.inner.clone(), data_dir.to_owned(), ctx.clone());
             std::thread::spawn(move || {
                 let (n, audio) = (size(&dir), dir_size(&crate::audio_cache::dir(&dir)));
-                let mut g = inner.lock().unwrap();
-                (g.size, g.audio) = (Some(n), Some(audio));
-                drop(g);
-                ctx.request_repaint();
+                if inner.lock().unwrap().publish(generation, n, audio) && crate::platform::get().on_screen() {
+                    ctx.request_repaint();
+                }
             });
         }
         self.inner.lock().unwrap().size
@@ -203,6 +226,7 @@ impl Storage {
         if g.clearing {
             return;
         }
+        g.generation += 1;
         g.clearing = true;
         drop(g);
         let (inner, dir, ctx) = (self.inner.clone(), data_dir.to_owned(), ctx.clone());
@@ -213,7 +237,9 @@ impl Storage {
             let mut g = inner.lock().unwrap();
             (g.size, g.audio, g.freed, g.clearing) = (Some(left), Some(audio), Some(freed), false);
             drop(g);
-            ctx.request_repaint();
+            if crate::platform::get().on_screen() {
+                ctx.request_repaint();
+            }
         });
     }
 
@@ -239,6 +265,16 @@ pub fn size_text(bytes: u64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_late_measurement_cannot_replace_the_totals_after_clear() {
+        let mut g = Inner::default();
+        assert!(g.publish(0, 100, 90));
+        g.generation += 1;
+        assert!(g.publish(1, 10, 0));
+        assert!(!g.publish(0, 120, 110));
+        assert_eq!((g.size, g.audio), (Some(10), Some(0)));
+    }
 
     #[test]
     fn clears_the_cache_and_keeps_the_rest() {

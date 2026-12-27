@@ -45,6 +45,7 @@ settings-not-signed-in = Nu ești conectat
 settings-not-signed-in-desc = Conectează-te pentru a vedea recomandările, biblioteca și aprecierile tale.
 settings-sign-in-with-google = Conectează-te prin Google
 settings-sign-in-finish = Finalizează conectarea în fereastra care s-a deschis.
+settings-sign-in = Conectează-te
 settings-no-channel = { $name } (fără canal)
 settings-another-channel = Alt canal
 settings-channel-not-during-transfer = Indisponibil în timpul transferului

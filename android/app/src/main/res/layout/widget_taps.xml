@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Nothing of these is seen: the sign in the picture answers. A place for each button over a widget's picture, in shares of it (Widget.place): right at any size it is shown at. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutDirection="ltr">
+  <LinearLayout android:id="@+id/previous_right" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:gravity="left" android:weightSum="1">
+    <LinearLayout android:id="@+id/previous_left" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:gravity="right" android:weightSum="1">
+      <LinearLayout android:id="@+id/previous_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:weightSum="1">
+        <LinearLayout android:id="@+id/previous_top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone" android:gravity="bottom" android:weightSum="1">
+          <ImageView android:id="@+id/previous" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/previous"/>
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/next_right" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:gravity="left" android:weightSum="1">
+    <LinearLayout android:id="@+id/next_left" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:gravity="right" android:weightSum="1">
+      <LinearLayout android:id="@+id/next_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:weightSum="1">
+        <LinearLayout android:id="@+id/next_top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone" android:gravity="bottom" android:weightSum="1">
+          <ImageView android:id="@+id/next" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/next"/>
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/play_right" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:gravity="left" android:weightSum="1">
+    <LinearLayout android:id="@+id/play_left" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:gravity="right" android:weightSum="1">
+      <LinearLayout android:id="@+id/play_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:weightSum="1">
+        <LinearLayout android:id="@+id/play_top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone" android:gravity="bottom" android:weightSum="1">
+          <ImageView android:id="@+id/play" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/play"/>
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/like_right" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:gravity="left" android:weightSum="1">
+    <LinearLayout android:id="@+id/like_left" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:gravity="right" android:weightSum="1">
+      <LinearLayout android:id="@+id/like_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:weightSum="1">
+        <LinearLayout android:id="@+id/like_top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone" android:gravity="bottom" android:weightSum="1">
+          <ImageView android:id="@+id/like" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/like"/>
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+  <LinearLayout android:id="@+id/shuffle_right" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:baselineAligned="false" android:gravity="left" android:weightSum="1">
+    <LinearLayout android:id="@+id/shuffle_left" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="horizontal" android:baselineAligned="false" android:gravity="right" android:weightSum="1">
+      <LinearLayout android:id="@+id/shuffle_foot" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:orientation="vertical" android:gravity="top" android:weightSum="1">
+        <LinearLayout android:id="@+id/shuffle_top" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical" android:visibility="gone" android:gravity="bottom" android:weightSum="1">
+          <ImageView android:id="@+id/shuffle" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:contentDescription="@string/shuffle"/>
+        </LinearLayout>
+      </LinearLayout>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

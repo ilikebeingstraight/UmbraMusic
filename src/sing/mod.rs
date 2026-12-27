@@ -11,7 +11,13 @@ pub mod client;
 pub mod install;
 pub mod proto;
 pub mod source;
+#[cfg(not(target_os = "android"))]
 pub mod worker;
+/// A phone has no worker: Sing isn't offered there.
+#[cfg(target_os = "android")]
+pub mod worker {
+    pub const FLAG: &str = "--sing-worker";
+}
 
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicU8, AtomicU64, Ordering};

@@ -22,38 +22,38 @@ const SPOTIFY: Color32 = Color32::from_rgb(30, 215, 96);
 #[derive(Default)]
 pub struct Setup {
     /// Library entries in the order they were selected.
-    picked: Vec<Source>,
-    pending: VecDeque<(Source, Dest)>,
-    batch_epoch: u64,
-    completed: Vec<CompletedTransfer>,
-    link: String,
+    pub(super) picked: Vec<Source>,
+    pub(super) pending: VecDeque<(Source, Dest)>,
+    pub(super) batch_epoch: u64,
+    pub(super) completed: Vec<CompletedTransfer>,
+    pub(super) link: String,
     /// Playlist name; follows the picked source until edited.
-    name: String,
-    name_for: Option<Source>,
+    pub(super) name: String,
+    pub(super) name_for: Option<Source>,
     /// For Liked Songs (or a playlist called Likes): add to Liked Music instead of a playlist.
-    to_liked: bool,
+    pub(super) to_liked: bool,
     /// Keep the playlists made in sync with Spotify afterwards.
-    keep_synced: bool,
+    pub(super) keep_synced: bool,
     /// Running list filter.
-    tab: Tab,
+    pub(super) tab: Tab,
     /// The candidate chosen for the doubt on screen: (doubt, candidate).
-    pick: Option<(usize, usize)>,
+    pub(super) pick: Option<(usize, usize)>,
     /// Phase changes already announced (toast, library refresh).
-    seen: Option<Phase>,
+    pub(super) seen: Option<Phase>,
     /// Dev hooks applied (YTM_TRANSFER_LINK / _START).
-    dev: bool,
+    pub(super) dev: bool,
     /// When the transfer finished (app time); the sidebar card leaves a few seconds later.
-    done_at: Option<f64>,
+    pub(super) done_at: Option<f64>,
     /// The song shown in the review (its place in the review), when one was picked from the list.
-    focus: Option<usize>,
+    pub(super) focus: Option<usize>,
     /// The review list shows the songs that matched instead of the ones to check.
-    show_matched: bool,
+    pub(super) show_matched: bool,
     /// Height of the review card last frame, for the list beside it.
-    card_h: f32,
+    pub(super) card_h: f32,
     /// The song the review list last scrolled to.
-    scrolled_to: Option<usize>,
+    pub(super) scrolled_to: Option<usize>,
     /// When the last review decision was made (app time), so a double click decides one song, not two.
-    decided_at: f64,
+    pub(super) decided_at: f64,
     /// The song being matched (its place in the review). It follows onto every page
     /// until a song is picked or the review ends; the banner on the page says so.
     pub picking: Option<usize>,
@@ -63,11 +63,13 @@ pub struct Setup {
     /// unless a match is being chosen for it: that follows onto every page.
     pub signed_out_query: Option<String>,
     /// The review is open; until then the song list stays up so the matches can be looked over.
-    reviewing: bool,
+    pub(super) reviewing: bool,
+    /// Behind the phone browser, only until this attempt ends or the listener backs out.
+    pub(super) browser_prompt: bool,
 }
 
 #[derive(Default, Clone, Copy, PartialEq)]
-enum Tab {
+pub(super) enum Tab {
     #[default]
     All,
     Matched,
@@ -75,7 +77,7 @@ enum Tab {
     Missing,
 }
 
-fn spotify_thumbs(art: &Option<String>) -> Vec<Thumb> {
+pub(super) fn spotify_thumbs(art: &Option<String>) -> Vec<Thumb> {
     art.iter().map(|u| Thumb { url: u.clone(), width: 64, height: 64 }).collect()
 }
 
@@ -171,7 +173,7 @@ fn progress_of(count: usize, state: &str) -> String {
     crate::tr!("transfer-progress-of", count = fmt_n(count), state = state)
 }
 
-fn fmt_secs(s: u64) -> String {
+pub(super) fn fmt_secs(s: u64) -> String {
     match s {
         0..60 => crate::tr!("transfer-seconds", count = s),
         _ if s.is_multiple_of(60) || s >= 600 => crate::tr!("transfer-minutes", count = (s + 30) / 60),
@@ -236,17 +238,16 @@ fn setup(app: &mut App, ui: &mut Ui) {
     }
 
     // An earlier transfer that stopped part way.
-    let resumable = xfer.resumable.lock().unwrap().clone();
-    if let Some(r) = resumable {
+    for r in xfer.recoveries(&app.backend) {
         let mut go = None;
         settings_card(ui, |ui| {
-            let desc = crate::tr!("transfer-resume-progress", done = fmt_n(r.searched), total = fmt_n(r.total));
+            let desc = if r.uncertain { crate::tr!("phone-set-safe-uncertain").to_owned() } else { crate::tr!("transfer-resume-progress", done = fmt_n(r.searched), total = fmt_n(r.total)) };
             setting_row(ui, &crate::tr!("transfer-pick-up", name = r.name.as_str()), Some(&desc), |ui| {
                 if pill(ui, crate::tr!("transfer-discard"), None, false).clicked() {
                     go = Some(false);
                 }
                 ui.add_space(8.0);
-                if pill(ui, crate::tr!("transfer-resume"), None, true).clicked() {
+                if !r.uncertain && pill(ui, crate::tr!("transfer-resume"), None, true).clicked() {
                     go = Some(true);
                 }
             });
@@ -257,7 +258,7 @@ fn setup(app: &mut App, ui: &mut Ui) {
         }
         match go {
             Some(true) => xfer.start(&app.backend, r.source, r.dest, true, false),
-            Some(false) => xfer.discard_saved(&r.source),
+            Some(false) => xfer.discard_saved(&app.backend, &r),
             None => {}
         }
         ui.add_space(18.0);
@@ -385,7 +386,12 @@ fn setup(app: &mut App, ui: &mut Ui) {
                 } else {
                     destination(app, ui, chosen, accent);
                 }
-                keep_synced_row(app, ui);
+                if selected_sources.contains(&Source::Liked) || chosen.is_some_and(|c| c.source == Source::Liked) {
+                    app.xfer.keep_synced = false;
+                    dim(ui, crate::tr!("phone-set-safe-liked"));
+                } else {
+                    keep_synced_row(app, ui);
+                }
                 ui.add_space(14.0);
             });
             ui.add_space(gap);
@@ -474,7 +480,7 @@ fn keep_synced_row(app: &mut App, ui: &mut Ui) {
 }
 
 /// How long ago a check was, in words.
-fn checked_ago(at: Option<u64>) -> String {
+pub(super) fn checked_ago(at: Option<u64>) -> String {
     let Some(at) = at else { return crate::tr!("sync-never-checked").to_owned() };
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs());
     let mins = now.saturating_sub(at) / 60;
@@ -523,6 +529,8 @@ fn synced(app: &mut App, ui: &mut Ui) {
             widgets::menu_popup(&more).show(|ui| act = link_menu(ui, link, own, false));
             let need = if busy {
                 None
+            } else if link.key == Source::Liked.key() {
+                Some((crate::tr!("sync-stop"), LinkAct::Stop, false))
             } else if !own {
                 Some((crate::tr!("sync-use-sign-in"), LinkAct::Adopt, false))
             } else if gone {
@@ -555,6 +563,10 @@ fn synced(app: &mut App, ui: &mut Ui) {
             text_at(ui, pos2(x, rect.center().y - 19.0), &link.name, theme::semibold(15.0), theme::text(), tw);
             let (status, color) = if busy {
                 (crate::tr!("sync-checking").to_owned(), theme::text_dim())
+            } else if xfer.suspended(&link.key) {
+                (crate::tr!("phone-set-safe-link").into(), WARN)
+            } else if link.key == Source::Liked.key() {
+                (crate::tr!("phone-set-safe-liked").into(), WARN)
             } else if !own {
                 (crate::tr!("sync-other-sign-in").to_owned(), WARN)
             } else if let Some(p) = link.problem {
@@ -586,10 +598,10 @@ fn synced(app: &mut App, ui: &mut Ui) {
                     xfer.review_link(&app.backend, &link.key);
                     reset_run(app);
                 }
-                Some(LinkAct::Adopt) => xfer.adopt_link(&link.key, &api),
-                Some(LinkAct::Stop) => xfer.unlink(&link.key),
-                Some(LinkAct::Remove(on)) => xfer.set_remove(&link.key, on),
-                Some(LinkAct::SignIn) => app.start_spotify_sign_in(),
+                Some(LinkAct::Adopt) => { let _ = xfer.adopt_link(&link.key, &api); }
+                Some(LinkAct::Stop) => { if xfer.unlink(&link.key).is_err() { app.toast(crate::tr!("phone-set-safe-link")); } }
+                Some(LinkAct::Remove(on)) => { let _ = xfer.set_remove(&link.key, on); }
+                Some(LinkAct::SignIn) => app.start_spotify_sign_in(ui.ctx()),
                 Some(LinkAct::Open) => match &link.playlist {
                     Some(id) => app.actions.push(Action::Open(Target::Playlist(id.clone()))),
                     None => app.actions.push(Action::Go(Page::Library(LibTab::Songs))),
@@ -621,10 +633,11 @@ pub(super) enum LinkAct {
 fn link_menu(ui: &mut Ui, link: &Row, own: bool, here: bool) -> Option<LinkAct> {
     let mut act = None;
     widgets::menu_body(ui, 270.0);
-    if own && widgets::menu_action(ui, Some(icon::REPEAT), crate::tr!("sync-check-now")) {
+    let active = own && link.key != Source::Liked.key();
+    if active && widgets::menu_action(ui, Some(icon::REPEAT), crate::tr!("sync-check-now")) {
         act = Some(LinkAct::Check);
     }
-    if here && link.to_review > 0 && widgets::menu_action(ui, Some(icon::LIST_MUSIC), &crate::tr!("sync-to-review", count = link.to_review)) {
+    if active && here && link.to_review > 0 && widgets::menu_action(ui, Some(icon::LIST_MUSIC), &crate::tr!("sync-to-review", count = link.to_review)) {
         act = Some(LinkAct::Review);
     }
     if !here && link.playlist.is_some() && link.problem != Some(Problem::PlaylistGone) && widgets::menu_action(ui, Some(icon::LIST_MUSIC), crate::tr!("sync-open-playlist")) {
@@ -634,7 +647,7 @@ fn link_menu(ui: &mut Ui, link: &Row, own: bool, here: bool) -> Option<LinkAct> 
         act = Some(LinkAct::Open);
     }
     // Liked Music only ever gains songs.
-    if own && !link.liked {
+    if active && !link.liked {
         widgets::menu_divider(ui);
         if widgets::menu_choice(ui, crate::tr!("sync-remove"), link.remove) {
             act = Some(LinkAct::Remove(!link.remove));
@@ -663,14 +676,14 @@ pub(super) fn synced_tag(xfer: &std::sync::Arc<Transfer>, backend: &crate::backe
     widgets::menu_popup(&resp).show(|ui| act = link_menu(ui, link, true, true));
     match act {
         Some(LinkAct::Check) => xfer.check_link(backend, &link.key),
-        Some(LinkAct::Remove(on)) => xfer.set_remove(&link.key, on),
-        Some(LinkAct::Stop) => xfer.unlink(&link.key),
+        Some(LinkAct::Remove(on)) => { let _ = xfer.set_remove(&link.key, on); }
+        Some(LinkAct::Stop) => { let _ = xfer.unlink(&link.key); }
         Some(LinkAct::Review) => acts.push(Action::Go(Page::Transfer)),
         _ => {}
     }
 }
 
-fn toggle_source(selection: &mut Vec<Source>, source: &Source) {
+pub(super) fn toggle_source(selection: &mut Vec<Source>, source: &Source) {
     if let Some(index) = selection.iter().position(|entry| entry == source) {
         selection.remove(index);
     } else {
@@ -678,7 +691,7 @@ fn toggle_source(selection: &mut Vec<Source>, source: &Source) {
     }
 }
 
-fn batch_transfer(entry: &Entry) -> (Source, Dest) {
+pub(super) fn batch_transfer(entry: &Entry) -> (Source, Dest) {
     let dest = if entry.source == Source::Liked {
         Dest::Liked
     } else {
@@ -687,13 +700,13 @@ fn batch_transfer(entry: &Entry) -> (Source, Dest) {
     (entry.source.clone(), dest)
 }
 
-fn start_transfer(app: &mut App, source: Source, dest: Dest) {
+pub(super) fn start_transfer(app: &mut App, source: Source, dest: Dest) {
     app.transfer.start(&app.backend, source, dest, false, app.xfer.keep_synced);
     reset_run(app);
 }
 
 /// A new run starts with the running screen as it first shows.
-fn reset_run(app: &mut App) {
+pub(super) fn reset_run(app: &mut App) {
     app.xfer.tab = Tab::All;
     app.xfer.pick = None;
     app.xfer.focus = None;
@@ -702,7 +715,7 @@ fn reset_run(app: &mut App) {
     app.xfer.seen = None;
 }
 
-fn start_next(app: &mut App) {
+pub(super) fn start_next(app: &mut App) {
     if let Some((source, dest)) = app.xfer.pending.pop_front() {
         start_transfer(app, source, dest);
     }
@@ -817,7 +830,7 @@ fn spotify_account_row(app: &mut App, ui: &mut Ui, account: &Account, compact: b
         }
     }
     if sign_in {
-        app.start_spotify_sign_in();
+        app.start_spotify_sign_in(ui.ctx());
     }
 }
 
@@ -1092,7 +1105,7 @@ fn running(app: &mut App, ui: &mut Ui, _now: f64) {
     apply_controls(app, pause, cancel, paused);
 }
 
-fn apply_controls(app: &mut App, pause: bool, cancel: bool, paused: bool) {
+pub(super) fn apply_controls(app: &mut App, pause: bool, cancel: bool, paused: bool) {
     if pause {
         app.transfer.set_paused(!paused);
     }
@@ -1103,7 +1116,7 @@ fn apply_controls(app: &mut App, pause: bool, cancel: bool, paused: bool) {
     }
 }
 
-fn duplicates(job: &Job) -> usize {
+pub(super) fn duplicates(job: &Job) -> usize {
     let mut seen = std::collections::HashSet::new();
     job.results.iter().filter_map(Search::track).filter(|t| !seen.insert(t.id.as_str())).count()
 }
@@ -1592,17 +1605,17 @@ fn candidate_row(ui: &mut Ui, t: &YtTrack, video: bool, current: bool, selected:
 // ---------------------------------------------------------------------- 4. done
 
 /// Keep the completion details before the queue replaces the active job.
-struct CompletedTransfer {
-    name: String,
-    dest: Dest,
-    summary: Summary,
-    cover: Vec<Thumb>,
-    matched: usize,
-    missed: Vec<(Track, NotAdded)>,
+pub(super) struct CompletedTransfer {
+    pub(super) name: String,
+    pub(super) dest: Dest,
+    pub(super) summary: Summary,
+    pub(super) cover: Vec<Thumb>,
+    pub(super) matched: usize,
+    pub(super) missed: Vec<(Track, NotAdded)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum NotAdded {
+pub(super) enum NotAdded {
     Missing,
     Skipped,
 }
@@ -1824,7 +1837,7 @@ fn failed(app: &mut App, ui: &mut Ui, e: &str) {
     ui.add_space(10.0);
     // Only this transfer's own progress (one that failed before saving any has none).
     let source = xfer.job.lock().unwrap().as_ref().map(|j| j.source.clone());
-    let resumable = xfer.resumable.lock().unwrap().clone().filter(|r| Some(&r.source) == source.as_ref());
+    let resumable = xfer.recoveries(&app.backend).into_iter().find(|r| !r.uncertain && Some(&r.source) == source.as_ref());
     let (mut retry, mut close) = (false, false);
     settings_card(ui, |ui| {
         setting_row(ui, crate::tr!("transfer-error"), Some(e), |ui| {
@@ -1914,6 +1927,16 @@ pub fn settings_section(app: &mut App, ui: &mut Ui) {
                 }
             });
         });
+        match xfer.auto_save() {
+            (Some(_), _) => dim(ui, crate::tr!("ui-loading")),
+            (_, Some(choice)) => {
+                dim(ui, crate::tr!("phone-set-safe-schedule"));
+                if pill(ui, crate::tr!("ui-try-again"), None, false).clicked() {
+                    xfer.set_auto(choice);
+                }
+            }
+            _ => {}
+        }
     });
     if open {
         app.actions.push(Action::Go(Page::Transfer));
@@ -2017,14 +2040,23 @@ fn synced_card(app: &mut App, ui: &mut Ui, row: &Row, collapsed: bool, fade: f32
 /// Once a frame: tell the user when the transfer needs them or finished.
 /// The transfer, with a pasted Spotify playlist's link filled in (the page looks it up).
 pub fn open_playlist(app: &mut App, id: &str) {
+    if super::mobile::on() {
+        app.xfer.picked.clear();
+        app.mobile.import = Default::default();
+    }
     app.xfer.link = format!("https://open.spotify.com/playlist/{id}");
     app.go(Page::Transfer);
 }
 
 pub fn poll(app: &mut App, ctx: &egui::Context, now: f64) {
-    if app.logged_in {
-        app.transfer.ensure_schedule(&app.backend);
+    if !app.transfer.job_visible(&app.backend) {
+        app.transfer.leave_account();
+        app.xfer = Setup::default();
+        app.mobile.import = Default::default();
+        return;
     }
+    let foreground = app.logged_in && !app.offline && !app.window_hidden && crate::platform::get().on_screen();
+    app.transfer.ensure_schedule(&app.backend, foreground);
     for notice in app.transfer.take_notices() {
         app.toast(notice);
     }
@@ -2067,24 +2099,33 @@ pub fn poll(app: &mut App, ctx: &egui::Context, now: f64) {
     }
     let on_page = app.page == Page::Transfer;
     match &phase {
-        Some(Phase::Review) if !on_page => app.toast(crate::tr!("transfer-review-notice", count = fmt_n(doubts))),
+        Some(Phase::Review) if !on_page => app.toast_marked(crate::platform::NoteId::Transfer, crate::tr!("transfer-review-notice", count = fmt_n(doubts))),
         Some(Phase::Done) => {
             // Liked Music and the sidebar's playlists changed.
             app.request_library();
             app.request_liked(true);
             if !on_page {
-                app.toast(crate::tr!("transfer-complete-notice", name = name.as_str()));
+                app.toast_marked(crate::platform::NoteId::Transfer, crate::tr!("transfer-complete-notice", name = name.as_str()));
             }
         }
-        Some(Phase::Failed(_)) if !on_page => app.toast(crate::tr!("transfer-failed-notice")),
+        Some(Phase::Failed(_)) if !on_page => app.toast_marked(crate::platform::NoteId::Transfer, crate::tr!("transfer-failed-notice")),
         _ => {}
     }
     if phase == Some(Phase::Done) && !app.xfer.pending.is_empty() {
         if app.logged_in && app.backend.api().epoch() == app.xfer.batch_epoch {
             if on_page {
-                app.toast(crate::tr!("transfer-complete-notice", name = name.as_str()));
+                app.toast_marked(crate::platform::NoteId::Transfer, crate::tr!("transfer-complete-notice", name = name.as_str()));
             }
-            start_next(app);
+            if super::mobile::on() {
+                // finish_file already advanced the durable batch plan. A missing
+                // checkpoint must not silently launch an unreviewed fresh job.
+                if let Some((source, dest)) = app.xfer.pending.pop_front() {
+                    app.transfer.start(&app.backend, source, dest, true, false);
+                    reset_run(app);
+                }
+            } else {
+                start_next(app);
+            }
             return;
         }
         app.xfer.pending.clear();

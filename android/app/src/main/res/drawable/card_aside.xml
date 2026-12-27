@@ -1,0 +1,2 @@
+<!-- What is beside the card once it has gone aside, in the card's shape. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android"><solid android:color="#FF1B1B1C"/><corners android:radius="24dp"/></shape>

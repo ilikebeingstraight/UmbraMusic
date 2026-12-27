@@ -1,0 +1,212 @@
+phone-play-info-credits = クレジット
+phone-play-info-no-notes = 説明はありません
+phone-play-info-no-art = ジャケットがありません
+phone-play-info-copied = クリップボードにコピーしました
+
+phone-play-confirm-history = この端末に保存された全アカウントの再生履歴を削除します。元に戻せません。
+
+phone-play-queue-save = 再生キューを保存
+phone-play-queue-options = 再生キューとシャッフル
+phone-play-queue-continue = 続きを聴く
+phone-play-queue-pickup = 他のデバイスの続きから
+phone-play-queue-pickup-desc = ここで何も再生していないとき、他のデバイスで最後に聴いた曲を引き継ぎます。Premium が必要です。
+phone-play-queue-resume = Umbra を開いたら続きを再生
+phone-play-queue-resume-desc = 最後の曲を止めた所から再生します。
+phone-play-queue-unplayed = まだ聴いていない曲だけシャッフル
+
+phone-play-fx-title = 音の効果
+phone-play-fx-session = Umbra を閉じるまで
+phone-play-fx-session-why = 次に Umbra を起動すると、速さ・高さ・エコーは元に戻ります。
+phone-play-fx-levels = 小さい曲は大きく、大きい曲は小さくします。「小さめ」「大きめ」で全体の音量が変わります。
+phone-play-fx-output = 左右の音
+phone-play-fx-mono = 両耳ですべての音が聞こえます。片耳イヤホンに便利です。
+phone-play-fx-mono-feed = モノラルがオンの間は停止します。
+phone-play-fx-crossfeed = 部屋のスピーカーのように、反対側の音も少し聞こえます。
+
+phone-play-rating-hold = 長押しする時間
+phone-play-rating-undo = 高評価の取り消しを戻せる
+phone-play-rating-dislikes = 低評価
+phone-play-rating-button = プレーヤーの低評価ボタン
+phone-play-rating-button-why = ハートの下に下向きの親指を表示します。
+phone-play-rating-skip = 低評価にしたら次の曲へ
+phone-play-rating-lists = 曲の一覧
+phone-play-rating-icons = 一覧に自分の評価を表示
+phone-play-rating-icons-why = 評価した曲の横にハートか下向きの親指を表示します。
+phone-play-rating-hidden = 非表示の曲
+phone-play-rating-none = 非表示の曲はありません。曲のメニューで「曲を非表示」を選ぶと、再生キューで飛ばされます。
+phone-play-rating-hidden-why = これらの曲は再生キューで飛ばし、ホームと検索にも表示しません。
+phone-play-rating-unhide = 再表示
+phone-play-rating-hidden-note = 曲を非表示にしました。「曲の評価」で元に戻せます。
+
+phone-play-flow-title = 曲のつなぎとプレーヤー
+phone-play-flow-between = 曲と曲の間
+phone-play-flow-normal = 少し間をあける
+phone-play-flow-normal-why = 曲は最後まで流れます。次の曲の前に少し間があくことがあります。
+phone-play-flow-gapless = 間をあけない
+phone-play-flow-blend = 重ねてつなぐ
+phone-play-flow-linear = 前の曲が一定の速さで小さくなり、次の曲が大きくなります。
+phone-play-flow-smooth = 重なりの始めと終わりがやわらかくなります。
+phone-play-flow-bass = DJ のように、途中で低音が入れ替わります。
+phone-play-flow-skips = 曲を飛ばすときも重ねる
+phone-play-flow-pause-why = 一時停止で音がだんだん小さくなり、再開でだんだん戻ります。
+phone-play-flow-silence = 終わりの無音を飛ばす
+phone-play-flow-silence-why = 曲の終わりで音が消えたら次の曲へ進みます。長い無音の後の隠し曲も飛ばします。
+phone-play-flow-display = プレーヤー内
+phone-play-flow-awake = 画面をつけたままにする
+phone-play-flow-awake-why = 再生中に Umbra を開いていると、画面が消えません。
+phone-play-flow-left = 残り時間を表示
+phone-play-flow-left-why = 右の時間がカウントダウンします。プレーヤーでタップしても切り替えられます。
+phone-play-flow-handle = 再生バーの点を大きく
+phone-play-flow-handle-why = 指でつかみやすくなります。
+
+phone-play-preview = 試し聴き
+phone-play-preview-cancel = 試し聴きをキャンセル
+phone-play-preview-stop = 試し聴きを停止
+phone-play-preview-failed = この曲は試し聴きできませんでした。
+
+phone-play-sources-languages = 歌詞の言語
+phone-play-sources-except = 翻訳しない言語
+phone-play-sources-order = 歌詞の取得先
+phone-play-sources-order-why = その曲がある最初の取得先を使います。ドラッグで順番を変えられます。つまみをタップすると矢印が出ます。不要なものはオフにできます。
+phone-play-sources-move = { $name } を移動
+phone-play-sources-up = { $name } を上へ
+phone-play-sources-down = { $name } を下へ
+phone-play-sources-this = この曲
+phone-play-sources-auto = 自動で選ぶ
+phone-play-sources-disabled = この曲の歌詞がある取得先はオフになっています。
+
+phone-play-type-timing = 歌詞のタイミング
+phone-play-type-text = 歌詞の見た目
+phone-play-type-quick-why = 次の行がすばやく移動します。
+phone-play-type-rate = 歌詞をとてもなめらかに
+phone-play-type-no-song = タイミング付き歌詞のある曲を再生すると、ここで調整できます。
+phone-play-type-reset = リセット
+phone-play-type-song = この曲
+phone-play-type-offset = この歌詞だけ
+phone-play-type-all = すべての曲
+phone-play-type-why = 歌詞が遅ければ −、早ければ + をタップします。1回で 0.1 秒動きます。下の2つは片方の種類の歌詞だけを動かします。
+
+phone-play-edit-repeat = 区間リピート
+phone-play-repeat-start = 始点を設定
+phone-play-repeat-end = 終点を設定
+phone-play-repeat-back = A に戻る
+phone-play-repeat-clear = 解除
+phone-play-repeat-first = 始めたい所まで進めて A をタップします。次に2秒以上後で B を設定します。
+phone-play-repeat-next = B は A の2秒以上後に設定してください。A はドラッグで動かせます。
+phone-play-repeat-active = 印をドラッグするか、− と + で 0.1 秒ずつ調整します。
+phone-play-repeat-late = リピートと曲の重なりの余裕をとるため、もう少し前にしてください。
+phone-play-repeat-none = 曲を再生すると一部をくり返せます。
+phone-play-repeat-short-track = この曲は短すぎてくり返せません。
+phone-play-repeat-unknown = 曲の長さがわかると設定できます。
+phone-play-repeat-guest = 区間リピートはホストだけが設定できます。
+phone-play-edit-title = 歌詞ツール
+phone-play-edit-reset = リセット
+phone-play-edit-reset-why = この曲に保存した歌詞を削除し、もう一度歌詞を探します。
+phone-play-edit-replace = この曲に保存した歌詞が置き換わります。
+phone-play-edit-confirm = この歌詞を使いますか？
+phone-play-edit-use = 歌詞を使う
+phone-play-edit-paste = 読み込む
+phone-play-edit-copy = コピー
+phone-play-edit-duration = 3:45 のように分と秒を入力するか、長さは空欄にしてください。
+phone-play-edit-need-title = 検索する曲名を入力してください。
+phone-play-edit-empty = 歌詞が見つかりません。曲名やアーティスト名を変えてみてください。
+phone-play-edit-paste-why = 文字だけの歌詞か、時間付きの LRC 歌詞を貼り付けてください。この曲に保存する前に確認できます。
+phone-play-edit-paste-hint = ここに歌詞を貼り付け
+phone-play-edit-preview = プレビュー
+phone-play-edit-copy-why = 行をタップすると、その行だけコピーします。
+
+phone-play-art-title = アルバムのジャケット
+phone-play-art-why = 動くジャケットがあります。探すために、曲名とアーティスト名を Apple Music に送ります。モバイル通信を使うことがあります。
+phone-play-art-data = ジャケットは再生中だけ動きます。オフにすると通信と電池を節約できます。
+phone-play-art-still = 動くジャケットを見るには、「動き」を「ふつう」か「多め」にしてください。
+
+phone-play-jam-intro = 同じ曲を同じタイミングで聴けます。参加者全員にあなたの名前が表示されます。
+phone-play-jam-sleep = スリープタイマーを使うには、一緒に聴くのをやめてください。
+
+phone-play-jamq-me = 自分
+phone-play-jamq-me-host = ホスト（自分）
+phone-play-jamq-guests = ゲスト
+phone-play-jamq-control = 再生を操作
+phone-play-jamq-add = 曲を追加
+phone-play-jamq-add-why = ゲストは共有の再生キューに曲を入れられます。
+phone-play-jamq-now = すぐに再生
+phone-play-jamq-now-why = ゲストが再生した曲が、全員ですぐに流れます。
+phone-play-jamq-guest-now = あなたが再生した曲は全員ですぐに流れます。再生の操作はホストが行います。
+phone-play-jamq-limit = 順番待ちにできる曲は { $count } 曲までです。
+phone-play-jamq-no-limit = 何曲でも順番待ちにできます。
+
+phone-play-motion-title = 動き
+phone-play-motion-calm = 控えめ
+phone-play-motion-normal = ふつう
+phone-play-motion-full = 多め
+phone-play-motion-still-why = 何も動きません。画面はすぐ切り替わります。
+phone-play-motion-calm-why = やわらかな動きで、ジャケットは止まったままです。
+phone-play-motion-normal-why = 軽くはずむ短い動きです。
+phone-play-motion-full-why = 全体的にもっとはずみます。
+phone-play-motion-try = タップして試す
+phone-play-motion-glide = スワイプ後も一覧がすべり続けます。
+phone-play-motion-stretch = のびる一覧
+phone-play-motion-stretch-why = 一覧の端で少しのびて、はね返ります。
+phone-play-motion-haptics = タップで振動
+phone-play-motion-haptics-why = 何かを選ぶと軽く振動します。
+phone-play-motion-text = 文字の大きさとフォント
+phone-play-motion-library = ライブラリ
+phone-play-motion-library-why = 曲、アルバム、アーティスト
+phone-play-motion-scale = スマホの文字サイズに加えて、Umbra の文字を大きくします。
+phone-play-motion-contrast = 読みやすくする
+phone-play-motion-contrast-why = アーティスト名などの灰色の文字を明るくします。
+
+phone-play-bg-title = プレーヤーの背景
+phone-play-bg-flat = ジャケットの色合いではなく1色にします。ジャケットはそのままです。
+phone-play-bg-dim = 明るいジャケットを暗くして、曲名を読みやすくします。
+phone-play-bg-drift = 再生中、曲の後ろの色がゆっくり動きます。
+phone-play-bg-pulse = 音が大きいほど光が明るくなります。
+phone-play-bg-bars = 再生バーの上に動くバーを表示します。
+phone-play-bg-still = 「動き」がオフか少ないため、停止しています。
+
+phone-play-video-song = 曲に切り替え
+phone-play-video-watch = 動画を見る
+phone-play-video-offline = オフライン
+phone-play-video-lyrics = 歌詞は曲の音源に合わせています。
+phone-play-video-this = この曲
+phone-play-video-default = 動画を表示
+phone-play-video-default-why = プレーヤーで動画を音声付きで流します。通信量が増えます。
+phone-play-video-album = 動画より曲を優先
+phone-play-video-album-why = 通常の曲があればそれを再生します。ミュージックビデオを見たいときはオフにしてください。
+phone-play-video-quality = 数字が大きいほどきれいです。小さいほど通信と電池を節約します。
+phone-play-video-frame = 画面サイズ
+phone-play-video-fit = 全体を表示
+phone-play-video-fill = 画面に合わせて拡大
+phone-play-video-fit-why = 動画全体を表示します。
+phone-play-video-fill-why = 端を切り取り、プレーヤーいっぱいに表示します。
+phone-play-video-light = プレーヤーが動画の色で光ります。
+
+phone-play-art-network = この接続では動くジャケットを停止しています。
+phone-play-art-mobile = モバイル通信を使う
+phone-play-art-mobile-why = 従量制や不明な接続でも動くジャケットを許可します。
+phone-play-import-format = 2 MB までの LRC か TXT ファイルを選んでください。
+phone-play-import-time = 使えない範囲の時間があります。時間とずれを確認してください。
+phone-play-import-limits = 8,192 行まで、1行 4 KB までの文字データを使ってください。
+phone-play-import-untimed = { $line } 行目に時間を付けるか、時間をすべて消して文字だけにしてください。
+phone-play-save-failed = 歌詞を保存できませんでした。編集画面を開き直してください。
+phone-play-motion-system = スマホのアニメーションがオフです。選んだ内容は保存されます。
+phone-play-motion-power = 省電力や温度上昇の間、動きは停止します。
+
+phone-play-edit-discard = 下書きを破棄
+phone-play-edit-discard-why = 保存していない歌詞を破棄しますか？保存済みの歌詞はそのままです。
+phone-play-edit-retry = 下書きは残っています。プレビューしてもう一度保存できます。
+phone-play-edit-saving = 歌詞を保存中…
+phone-play-edit-paste-limit = 長すぎてここでは編集できません。2 MB までの LRC か TXT ファイルを読み込んでください。
+phone-play-edit-copy-limit = 長すぎて一度にコピーできません。短い行をタップしてコピーしてください。
+
+phone-play-queue-invite = コードを入力するか、招待リンクを貼り付けてください。
+phone-play-people = { $count ->
+   *[other] { $count } 人
+    }
+phone-play-invite = Umbra で一緒に聴こう。「一緒に聴く」を開いて { $code } を入力するか、このリンクを貼り付けてください。{ $link }
+phone-play-selected = { $count } 件選択中
+phone-play-no-credits = この曲のクレジットはありません。
+phone-play-reverb-amount = エコー
+phone-play-hold-like = 高評価を守る
+phone-play-hold-why = 高評価を取り消すにはハートを長押しします。
+phone-play-queue-copy-failed = クリップボードにコピーできませんでした。

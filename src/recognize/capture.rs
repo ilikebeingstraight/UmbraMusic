@@ -147,7 +147,43 @@ fn run(stop: &AtomicBool, tx: &Tx) -> Result<(), Problem> {
     let _ = reader.join();
     done
 }
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+#[cfg(target_os = "android")]
+fn run(stop: &AtomicBool, tx: &Tx) -> Result<(), Problem> {
+    use std::sync::mpsc::{channel, RecvTimeoutError};
+    // A rapid cancel and restart must finish releasing the previous projection first.
+    static DEVICE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    let _guard = DEVICE.lock().unwrap();
+    if stop.load(Ordering::Relaxed) {
+        return Ok(());
+    }
+    let platform = crate::platform::get();
+    let (to, from) = channel();
+    if !platform.record_output(Some(to)) {
+        return Err(Problem::NoDevice);
+    }
+    let mut started = false;
+    let result = loop {
+        if stop.load(Ordering::Relaxed) {
+            break Ok(());
+        }
+        let audio = match from.recv_timeout(TICK) {
+            Ok(audio) => audio,
+            Err(RecvTimeoutError::Timeout) => continue,
+            Err(RecvTimeoutError::Disconnected) => break Err(Problem::NoDevice),
+        };
+        if !started && tx.send(Event::Rate(audio.rate, 1)).is_err() {
+            break Ok(());
+        }
+        started = true;
+        if tx.send(Event::Audio(audio.samples)).is_err() {
+            break Ok(());
+        }
+    };
+    platform.record_output(None);
+    result
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux", target_os = "android")))]
 fn run(_stop: &AtomicBool, _tx: &Tx) -> Result<(), Problem> {
     Err(Problem::Unsupported)
 }

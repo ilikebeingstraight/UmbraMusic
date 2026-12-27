@@ -180,8 +180,16 @@ impl Recognizer {
     /// keeps recording (one ask at a time: a slow one makes the next wait). Closing the run
     /// drops this, and so any ask under way.
     async fn listen(&self, run: u64, mut rx: tokio::sync::mpsc::UnboundedReceiver<Event>, skip: Duration, stop: &AtomicBool, api: &crate::ytmapi::Api, http: &reqwest::Client) -> Phase {
-        let start = Instant::now();
         let mut ear = Ear::default();
+        // Android asks for permission on every attempt. Its system sheets can easily
+        // take longer than the whole listening window.
+        #[cfg(target_os = "android")]
+        match tokio::time::timeout(Duration::from_secs(80), rx.recv()).await {
+            Ok(Some(Event::Rate(r, c))) => (ear.rate, ear.channels) = (r, c),
+            Ok(Some(Event::Failed(p))) => return Phase::Failed(p),
+            _ => return Phase::Failed(Problem::NoDevice),
+        }
+        let start = Instant::now();
         // The next of `ASK_AT`; one is due; how much audio the last ask had.
         let (mut next, mut due, mut asked) = (0, false, 0);
         let mut asking = None;

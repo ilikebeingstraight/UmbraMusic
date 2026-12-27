@@ -1012,8 +1012,15 @@ async fn fetch(http: &reqwest::Client, url: &str, ua: &str, range: Range) -> any
         Range::Param(a, b) | Range::Header(a, b) => Some(b - a + 1),
         Range::Whole => None,
     };
-    let mut buf = bytes::BytesMut::with_capacity(expect.or(resp.content_length()).unwrap_or(0) as usize);
+    // No more than that is taken in: a server that answers with the whole file, or without
+    // an end, mustn't fill the memory.
+    let most = expect.unwrap_or(FRAGMENT_MAX as u64);
+    let too_much = || anyhow::anyhow!("the server sent more than was asked for");
+    let said = resp.content_length();
+    anyhow::ensure!(said.is_none_or(|n| n <= most), too_much());
+    let mut buf = bytes::BytesMut::with_capacity(expect.or(said).unwrap_or(0) as usize);
     while let Some(chunk) = tokio::time::timeout(STALL, resp.chunk()).await.map_err(|_| stalled())?.map_err(reqwest::Error::without_url)? {
+        anyhow::ensure!((buf.len() + chunk.len()) as u64 <= most, too_much());
         buf.extend_from_slice(&chunk);
     }
     if let Some(expect) = expect {
@@ -1299,8 +1306,9 @@ pub async fn probe_feed(http: &reqwest::Client, url: &str, ua: &str) -> anyhow::
         .get(reqwest::header::CONTENT_RANGE)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.rsplit_once('/'))
-        .and_then(|(_, t)| t.parse().ok())
-        .ok_or_else(|| anyhow::anyhow!("the podcast's server didn't give the file's size"))?;
+        .and_then(|(_, t)| t.trim().parse().ok())
+        .filter(|t| (1..=SOURCE_MAX).contains(t))
+        .ok_or_else(|| anyhow::anyhow!("the podcast's server didn't give a size the file can have"))?;
     Ok((resp.url().to_string(), total))
 }
 

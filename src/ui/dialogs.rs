@@ -9,7 +9,8 @@ use crate::model::{Target, Track};
 use crate::theme;
 use crate::ytm::Duplicates;
 
-use super::{Action, App, Dialog, NewCover, Page, BackupPrompt, SongCredits, motion, notes, pages, widgets};
+use super::flow::{Backup, Question};
+use super::{Action, App, Dialog, NewCover, BackupPrompt, SongCredits, motion, notes, pages, widgets};
 
 /// State for the manual lyrics search and local file import dialog.
 pub(super) struct ManualLyrics {
@@ -67,9 +68,32 @@ fn utf16(bytes: &[u8], le: bool) -> Option<String> {
 }
 
 /// A picked lyrics file read and parsed (off the UI thread), for a song `song_ms` long.
-fn import_lyrics(path: &std::path::Path, song_ms: i32) -> Result<crate::lyrics::Lyrics, String> {
+pub(super) fn import_lyrics(path: &std::path::Path, song_ms: i32) -> Result<crate::lyrics::Lyrics, String> {
     let text = read_import_file(path)?;
-    crate::lyrics::from_local_file(&text, song_ms).ok_or_else(|| crate::tr!("dialog-lyrics-import-empty").to_owned())
+    parse_import_lyrics(&text, song_ms)
+}
+
+pub(super) fn parse_import_lyrics(text: &str, song_ms: i32) -> Result<crate::lyrics::Lyrics, String> {
+    let text = text.trim_start_matches('\u{feff}').replace("\r\n", "\n").replace('\r', "\n");
+    if text.lines().count() > 8192 || text.lines().any(|line| line.len() > 4096)
+        || text.chars().any(|c| c.is_control() && !matches!(c, '\t' | '\n'))
+    {
+        return Err(crate::tr!("phone-play-import-limits").to_owned());
+    }
+    if let Some(line) = crate::lyrics::missing_local_stamp(&text) {
+        return Err(crate::tr!("phone-play-import-untimed", line = line));
+    }
+    let mut lyrics = crate::lyrics::from_local_file(&text, song_ms)
+        .ok_or_else(|| crate::tr!("dialog-lyrics-import-empty").to_owned())?;
+    if lyrics.lines.iter().any(|l| l.start.unsigned_abs() > 86_400_000 || l.dur.unsigned_abs() > 86_400_000
+        || l.parts.iter().any(|p| p.start.unsigned_abs() > 86_400_000 || p.dur.unsigned_abs() > 86_400_000))
+    {
+        return Err(crate::tr!("phone-play-import-time").to_owned());
+    }
+    if lyrics.lines.iter().any(|l| l.parts.iter().any(|p| p.dur > 0 && !p.text.trim().is_empty())) {
+        lyrics.sync = crate::lyrics::Sync::Word;
+    }
+    Ok(lyrics)
 }
 
 /// A large download asked about before it starts, even while another dialog is open.
@@ -115,6 +139,11 @@ impl DownloadConfirmations {
         self.0.is_empty()
     }
 
+    /// The one to ask about now: the list's name, and how many songs of it are to come.
+    pub(super) fn first(&self) -> Option<(&str, usize)> {
+        self.0.front().map(|p| (p.title.as_str(), p.count))
+    }
+
     pub(super) fn contains_kept(&self, id: &str) -> bool {
         self.0.iter().any(|p| p.kept_id() == Some(id))
     }
@@ -135,7 +164,7 @@ impl DownloadConfirmations {
         });
     }
 
-    fn ask(&mut self, show: impl FnOnce(&DownloadConfirmation) -> Option<bool>) -> Option<(DownloadConfirmation, bool)> {
+    pub(super) fn ask(&mut self, show: impl FnOnce(&DownloadConfirmation) -> Option<bool>) -> Option<(DownloadConfirmation, bool)> {
         let accepted = show(self.0.front()?)?;
         self.0.pop_front().map(|prompt| (prompt, accepted))
     }
@@ -157,37 +186,16 @@ impl App {
     }
 
     pub(super) fn draw_dialog(&mut self, ctx: &egui::Context) {
-        if self.move_downloads.moving() {
-            return;
-        }
-        // Done added to playlists that had some of the songs: their questions, one by one,
-        // once nothing else is open.
-        if self.dialog.is_none() && !self.mini.busy() {
-            self.dialog = self.done_adds.next_question();
-        }
-        // Then a theme link's.
-        if self.themes.link_waits() {
-            let open = self.something_open(ctx) || self.mini.busy() || ctx.memory(|m| m.top_modal_layer()).is_some();
-            if let Some(question) = self.themes.next_question(open) {
-                self.dialog = Some(question);
-            }
-        }
-        if self.dialog.is_none() {
-            if !self.download_confirmations.is_empty() {
-                self.draw_download_confirmation(ctx);
-            } else if self.backup_prompt == BackupPrompt::Open {
-                if self.backup_stream {
-                    self.backup_prompt = BackupPrompt::Hidden;
+        match self.next_question(ctx) {
+            None => {}
+            Some(Question::LargeDownload) => self.draw_download_confirmation(ctx),
+            Some(Question::Backup) => self.backup_stream_dialog(ctx),
+            Some(Question::Dialog) => {
+                self.draw_active_dialog(ctx);
+                if self.dialog.is_none() && (!self.download_confirmations.is_empty() || self.done_adds.waiting() || self.themes.link_waits()) {
                     ctx.request_repaint();
-                } else {
-                    self.backup_stream_dialog(ctx);
                 }
             }
-            return;
-        }
-        self.draw_active_dialog(ctx);
-        if self.dialog.is_none() && (!self.download_confirmations.is_empty() || self.done_adds.waiting() || self.themes.link_waits()) {
-            ctx.request_repaint();
         }
     }
 
@@ -569,7 +577,7 @@ impl App {
             let (slot, ctx, song_ms) = (d.picked_import.clone(), ui.ctx().clone(), d.track_duration_ms);
             std::thread::spawn(move || {
                 let path = super::picking(|| {
-                    rfd::FileDialog::new()
+                    crate::filepick::FileDialog::new()
                         .set_title(crate::tr!("dialog-lyrics-import"))
                         .add_filter(crate::tr!("dialog-lyrics-file-filter"), &["lrc", "txt"])
                         .pick_file()
@@ -641,6 +649,12 @@ impl App {
     fn draw_download_confirmation(&mut self, ctx: &egui::Context) {
         let accent = self.accent_color();
         let Some((prompt, accepted)) = self.download_confirmations.ask(|prompt| download_confirmation(ctx, prompt, accent)) else { return };
+        self.large_download_answered(prompt, accepted);
+        ctx.request_repaint();
+    }
+
+    /// A download of many songs was let through, or not.
+    pub(super) fn large_download_answered(&mut self, prompt: DownloadConfirmation, accepted: bool) {
         let DownloadConfirmation { target, title, tracks, kept, .. } = prompt;
         if let (true, Some(Target::Playlist(id))) = (kept, &target) {
             if accepted {
@@ -651,7 +665,6 @@ impl App {
         } else if accepted {
             self.backend.request(Req::DownloadMany { target, title, tracks: Some(tracks), confirmed: true, kept: None });
         }
-        ctx.request_repaint();
     }
 
     fn backup_stream_dialog(&mut self, ctx: &egui::Context) {
@@ -680,23 +693,12 @@ impl App {
                 matches!(event, egui::Event::PointerButton { pos, pressed: true, .. } if !modal.response.rect.contains(*pos))
             })
         });
-        if enable || open || dismiss || pressed_outside || modal.should_close() {
-            self.backup_prompt = BackupPrompt::Dismissed;
-        }
         if enable {
-            self.backup_stream = true;
-            self.backend.set_backup_stream(true);
-            // The song waits where it stopped: reopen it there, now on the backup stream.
-            if let Some(at) = self.resume_at {
-                self.play_current_at(at, false);
-            }
-        }
-        if open {
-            self.settings_query.clear();
-            self.settings_tab = pages::SettingsTab::Advanced;
-            self.settings_page = true;
-            self.reveal_backup_setting = true;
-            self.go(Page::Settings);
+            self.answer_backup(Backup::TurnOn);
+        } else if open {
+            self.answer_backup(Backup::Settings);
+        } else if dismiss || pressed_outside || modal.should_close() {
+            self.answer_backup(Backup::NotNow);
         }
     }
 
@@ -1047,11 +1049,11 @@ fn done_button(ui: &mut Ui) -> bool {
 /// has the song (`initial`), and what's currently ticked in the dialog (`on`). Changes
 /// stay local until Done commits the diff.
 pub(super) struct Ticks {
-    initial: HashSet<String>,
+    pub(super) initial: HashSet<String>,
     pub on: HashSet<String>,
-    known: Membership,
+    pub(super) known: Membership,
     /// The pointer went down while YouTube was being asked, and hasn't come up.
-    held: bool,
+    pub(super) held: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1066,7 +1068,7 @@ pub(super) enum Membership {
 
 /// A playlist row's box.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
-enum Tick {
+pub(super) enum Tick {
     Off,
     On,
     /// Not known yet.
@@ -1109,7 +1111,7 @@ impl Ticks {
         }
     }
 
-    fn toggle(&mut self, id: &str) {
+    pub(super) fn toggle(&mut self, id: &str) {
         match self.tick(id) {
             Tick::Off | Tick::Unknown => {
                 self.on.insert(id.to_owned());
@@ -1121,7 +1123,7 @@ impl Ticks {
         }
     }
 
-    fn tick(&self, id: &str) -> Tick {
+    pub(super) fn tick(&self, id: &str) -> Tick {
         match (self.on.contains(id), self.known) {
             (true, _) => Tick::On,
             (false, Membership::Asking) => Tick::Unknown,
@@ -1130,7 +1132,7 @@ impl Ticks {
     }
 
     /// Playlists newly ticked and newly unticked since the dialog opened.
-    fn diff(&self) -> (Vec<String>, Vec<String>) {
+    pub(super) fn diff(&self) -> (Vec<String>, Vec<String>) {
         let mut added: Vec<String> = self.on.difference(&self.initial).cloned().collect();
         let mut removed: Vec<String> = if self.known == Membership::Known {
             self.initial.difference(&self.on).cloned().collect()
@@ -1182,7 +1184,8 @@ impl DoneAdds {
 /// Signed in or out: picks made and questions asked about the last account's playlists
 /// go, so none is sent as this one.
 pub(super) fn forget_account(dialog: &mut Option<Dialog>, done_adds: &mut DoneAdds) {
-    if matches!(dialog, Some(Dialog::PickPlaylist { .. } | Dialog::ConfirmAddDuplicates { .. })) {
+    if matches!(dialog, Some(Dialog::PickPlaylist { .. } | Dialog::ConfirmAddDuplicates { .. }
+        | Dialog::ConfirmDelete { .. } | Dialog::ConfirmDeleteUpload { .. })) {
         *dialog = None;
     }
     *done_adds = DoneAdds::default();
@@ -1323,7 +1326,7 @@ fn confirm(ctx: &egui::Context, heading: &str, body: &str, label: &str, name: &s
 }
 
 pub(super) struct AlbumCover {
-    thumbs: Vec<crate::model::Thumb>,
+    pub(super) thumbs: Vec<crate::model::Thumb>,
     /// When the page behind was asked for, and when the preview first showed.
     asked_at: Option<f64>,
     opened_at: Option<f64>,
@@ -1551,6 +1554,8 @@ mod tests {
     #[test]
     fn switching_accounts_forgets_picks_and_questions() {
         for open in [
+            Dialog::ConfirmDelete { id: "PL1".into(), title: "List".into() },
+            Dialog::ConfirmDeleteUpload { entity: "1".into(), title: "Song".into() },
             Dialog::PickPlaylist { tracks: songs(&["a"]), query: String::new(), ticks: Ticks::new(Membership::AddOnly) },
             question("PL1"),
         ] {

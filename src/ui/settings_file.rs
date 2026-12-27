@@ -47,6 +47,12 @@ pub const KEYS: &[&str] = &[
     "mini_cover_opacity", "mini_pill_opacity",
     // Updates and Discord
     "updates", "update_channel", "discord_enabled", "discord",
+    // Only on a phone
+    "phone_motion", "phone_text_size", "phone_strong_text", "phone_haptics", "phone_cover_whole", "phone_lyrics_on_cover", "phone_lyrics_in_dock", "phone_sleep_fade",
+    "phone_stop_when_swiped", "phone_lyrics_rate", "phone_resume_after_plug", "phone_pip", "phone_data_high_quality", "phone_data_video", "phone_data_downloads",
+    "phone_data_moving_covers", "phone_data_ahead", "phone_grid", "phone_lib_tab", "phone_icon", "phone_nudged",
+    "phone_widget_horizon", "phone_widget_eclipse", "phone_widget_square", "phone_widget_strip", "phone_widget_lock", "phone_widget_bar",
+    "phone_shadow", "phone_shadow_skip", "phone_shadow_pause", "phone_shadow_back", "phone_widget_song", "phone_hidden_labels",
 ];
 
 /// The preferences saved as a number. The rest are saved as 1 or 0, apart from
@@ -54,13 +60,15 @@ pub const KEYS: &[&str] = &[
 const NUMBERS: &[&str] = &[
     "volume_step", "video_quality", "crossfade_secs", "balance", "bg_speed", "bg_brightness", "lyric_offset", "lyric_trim_word",
     "lyric_trim_line", "lyric_scale", "lyric_deco_scale", "mini_cover_blur", "mini_cover_opacity", "mini_pill_opacity",
-    "ratings_unlike_hold_ms", "audio_cache_gb", "sing_level",
+    "ratings_unlike_hold_ms", "audio_cache_gb", "sing_level", "phone_data_video", "phone_text_size", "phone_nudged",
 ];
 /// The preferences saved as a word or a short line of text.
 const TEXT: &[&str] = &[
     "normalize", "crossfade_style", "crossfeed", "reverb_room", "content_language", "content_country", "start_page", "home_feed", "download_lyrics",
     "download_format", "language", "appearance", "custom_accent", "theme", "font", "lyric_providers", "lyric_lang", "lyric_skip_languages", "lyric_weight",
-    "lyric_look", "lyric_font", "updates", "update_channel", "sing_model",
+    "lyric_look", "lyric_font", "updates", "update_channel", "sing_model", "phone_motion", "phone_lib_tab", "phone_icon",
+    "phone_widget_horizon", "phone_widget_eclipse", "phone_widget_square", "phone_widget_strip", "phone_widget_lock", "phone_widget_bar",
+    "phone_shadow_skip", "phone_shadow_pause", "phone_shadow_back",
 ];
 /// No text preference comes close to this long.
 const MAX_TEXT: usize = 1000;
@@ -70,7 +78,7 @@ fn fits(k: &str, v: &str) -> bool {
     let number = |v: &str| v.parse::<f64>().is_ok_and(f64::is_finite);
     match k {
         "eq_gains" => v.split(',').all(number),
-        "hidden_home_sections" | "hidden_tracks" | "discord" => serde_json::from_str::<serde_json::Value>(v).is_ok(),
+        "hidden_home_sections" | "hidden_tracks" | "discord" | "phone_widget_song" | "phone_hidden_labels" => serde_json::from_str::<serde_json::Value>(v).is_ok(),
         "flat_color" => crate::preset::hex(v).is_some(),
         "anim_speed" => v == "off" || number(v),
         _ if NUMBERS.contains(&k) => number(v),
@@ -108,7 +116,7 @@ pub enum Bad {
 }
 
 impl Bad {
-    fn say(&self) -> String {
+    pub(super) fn say(&self) -> String {
         match self {
             Bad::NotSettings => crate::tr!("status-settings-not-a-settings-file").to_owned(),
             Bad::Newer => crate::tr!("status-settings-from-newer-app").to_owned(),
@@ -143,7 +151,7 @@ impl App {
     pub(super) fn pick_settings_export(&self, ctx: &egui::Context) {
         let (slot, ctx) = (self.settings_file.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let dialog = rfd::FileDialog::new().set_title(crate::tr!("settings-export-settings-title")).set_file_name("Umbra settings.json").add_filter("JSON", &["json"]);
+            let dialog = crate::filepick::FileDialog::new().set_title(crate::tr!("settings-export-settings-title")).set_file_name("Umbra settings.json").add_filter("JSON", &["json"]);
             if let Some(path) = super::picking(|| dialog.save_file()) {
                 *slot.lock().unwrap() = Some(Picked::Export(path));
                 ctx.request_repaint();
@@ -155,7 +163,7 @@ impl App {
     pub(super) fn pick_settings_import(&self, ctx: &egui::Context) {
         let (slot, ctx) = (self.settings_file.clone(), ctx.clone());
         std::thread::spawn(move || {
-            let dialog = rfd::FileDialog::new().set_title(crate::tr!("settings-import-settings-title")).add_filter("JSON", &["json"]);
+            let dialog = crate::filepick::FileDialog::new().set_title(crate::tr!("settings-import-settings-title")).add_filter("JSON", &["json"]);
             if let Some(path) = super::picking(|| dialog.pick_file()) {
                 *slot.lock().unwrap() = Some(Picked::Import(read(&path)));
                 ctx.request_repaint();
@@ -327,7 +335,7 @@ mod tests {
 
     #[test]
     fn every_preference_is_one_the_app_saves() {
-        let sources = [include_str!("mod.rs"), include_str!("ratings.rs"), include_str!("mini.rs"), include_str!("lyric_prefs.rs")].concat();
+        let sources = [include_str!("mod.rs"), include_str!("ratings.rs"), include_str!("mini.rs"), include_str!("lyric_prefs.rs"), include_str!("../mobile/prefs.rs")].concat();
         for k in KEYS {
             assert!(sources.contains(&format!("\"{k}\"")), "{k} isn't one of the app's settings");
         }
@@ -337,7 +345,7 @@ mod tests {
         for k in NUMBERS.iter().chain(TEXT) {
             assert!(KEYS.contains(k), "{k}");
         }
-        let special = ["eq_gains", "hidden_home_sections", "hidden_tracks", "discord", "flat_color", "anim_speed"];
+        let special = ["eq_gains", "hidden_home_sections", "hidden_tracks", "discord", "flat_color", "anim_speed", "phone_widget_song", "phone_hidden_labels"];
         for k in KEYS.iter().filter(|k| !NUMBERS.contains(k) && !TEXT.contains(k) && !special.contains(k)) {
             let flag = [format!("\"{k}\", b("), format!("\"{k}\", if self."), format!("(\"{k}\", self.")];
             assert!(flag.iter().any(|f| sources.contains(f.as_str())), "{k} isn't saved as 1 or 0");

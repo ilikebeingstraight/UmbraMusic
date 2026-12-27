@@ -615,9 +615,12 @@ settings-auto-mini-player = Virar miniplayer quando eu usar outro app
 settings-auto-mini-player-desc = A janela completa volta quando você retorna ao Umbra.
 
 settings-sign-in-finish-browser = Termine de entrar no seu navegador.
+settings-sign-in-in-app = Entrar pelo Umbra
+settings-sign-in-in-app-hint = Você também pode colar o sp_dc na página do app.
 settings-sign-in-window = Usar outra janela para entrar
 settings-sign-in-window-desc = Use se o navegador não conseguir terminar o login.
 settings-sign-in-window-open = Abrir janela
+settings-sign-in = Entrar
 settings-crossfade-linear = Por igual
 settings-crossfade-smooth = Suave
 settings-crossfade-bass-swap = Troca de grave

@@ -1247,20 +1247,21 @@ pub struct SuggestedSongs {
 /// two asks: the sections hold a Suggestions shelf, usually empty, with a reload token,
 /// and the reload token brings the songs and the next one. With `refresh`, `token` is
 /// such a reload token, for the next batch: one ask.
-pub async fn playlist_suggestions(api: &Api, token: &str, refresh: bool) -> anyhow::Result<SuggestedSongs> {
+pub async fn playlist_suggestions(api: &Api, epoch: u64, token: &str, refresh: bool) -> anyhow::Result<SuggestedSongs> {
+    let account = api.account_at(epoch)?.ok_or_else(|| anyhow::anyhow!("sign in first"))?;
     if refresh {
-        return suggestions_batch(api, token).await;
+        return suggestions_batch(api, &account, token).await;
     }
-    let v = api.call_signed_in("browse", json!({ "continuation": token })).await?;
+    let v = api.call_with("browse", json!({ "continuation": token }), Some(&account)).await?;
     let first = parse_suggested_section(&v["continuationContents"]["sectionListContinuation"]["contents"]);
     match first.next.as_deref() {
-        Some(next) if first.tracks.is_empty() => suggestions_batch(api, next).await,
+        Some(next) if first.tracks.is_empty() && api.epoch() == epoch => suggestions_batch(api, &account, next).await,
         _ => Ok(first),
     }
 }
 
-async fn suggestions_batch(api: &Api, token: &str) -> anyhow::Result<SuggestedSongs> {
-    let v = api.call_signed_in("browse", json!({ "continuation": token })).await?;
+async fn suggestions_batch(api: &Api, account: &Session, token: &str) -> anyhow::Result<SuggestedSongs> {
+    let v = api.call_with("browse", json!({ "continuation": token }), Some(account)).await?;
     let shelf = &v["continuationContents"]["musicShelfContinuation"];
     anyhow::ensure!(!shelf.is_null(), "no suggestions page");
     Ok(suggested_songs(shelf))
@@ -1703,14 +1704,28 @@ fn parse_credits(v: &Value) -> Vec<Credit> {
         .collect()
 }
 
-/// A song's radio, or with `mix` a list's own (an album's, playlist's or artist's, from
+/// The continuation belongs to the session that returned it, including anonymous fallback.
+pub struct RadioMore {
+    pub token: String,
+    pub auth: bool,
+}
+
+#[derive(Default)]
+pub struct Radio {
+    pub tracks: Vec<Track>,
+    pub more: Option<RadioMore>,
+}
+
+/// What plays after a song, or with `mix` a list's own (an album's, playlist's or artist's, from
 /// its page), as YouTube Music's Start mix plays it.
-pub async fn radio(api: &Api, video_id: &str, mix: Option<&str>, auth: bool, limit: usize) -> anyhow::Result<Vec<Track>> {
+pub async fn radio(api: &Api, video_id: &str, mix: Option<&str>, auth: bool, limit: usize) -> anyhow::Result<Radio> {
     let body = match mix {
         Some(mix) => json!({ "playlistId": mix, "params": "wAEB", "enablePersistentPlaylistPanel": true, "isAudioOnly": true }),
+        // As a tap on the song asks there. With the "wAEB8gECeAE%3D" of its Start radio the
+        // songs closest to it, its artist's above all, are left out for ones to discover.
         None => json!({
+            "videoId": video_id,
             "playlistId": format!("RDAMVM{video_id}"),
-            "params": "wAEB8gECeAE%3D",
             "enablePersistentPlaylistPanel": true,
             "isAudioOnly": true,
             "tunerSettingValue": "AUTOMIX_SETTING_NORMAL",
@@ -1719,19 +1734,37 @@ pub async fn radio(api: &Api, video_id: &str, mix: Option<&str>, auth: bool, lim
     let v = api.call("next", body, auth).await?;
     let panel = &v["contents"]["singleColumnMusicWatchNextResultsRenderer"]["tabbedRenderer"]["watchNextTabbedResultsRenderer"]["tabs"][0]
         ["tabRenderer"]["content"]["musicQueueRenderer"]["content"]["playlistPanelRenderer"];
-    let (mut items, mut token) = panel_page(panel);
+    let (items, token) = panel_page(panel);
+    radio_pages(api, video_id, auth, limit, items, token).await
+}
+
+pub async fn more_radio(api: &Api, video_id: &str, more: RadioMore, limit: usize) -> anyhow::Result<Radio> {
+    radio_pages(api, video_id, more.auth, limit, Vec::new(), Some(more.token)).await
+}
+
+async fn radio_pages(api: &Api, video_id: &str, auth: bool, limit: usize, mut items: Vec<(Track, bool)>, mut token: Option<String>) -> anyhow::Result<Radio> {
+    let mut pages = HashSet::new();
+    let mut seen = HashSet::new();
+    items.retain(|(t, _)| seen.insert(t.id.clone()));
     while radio_tracks(&items).count() < limit {
-        let Some(t) = token.take() else { break };
+        let Some(t) = token.take().filter(|t| pages.insert(t.clone())) else { break };
         let body = json!({ "continuation": t, "enablePersistentPlaylistPanel": true, "isAudioOnly": true });
-        let v = api.call("next", body, auth).await?;
-        let (more, next) = panel_page(&v["continuationContents"]["playlistPanelContinuation"]);
+        let v = match api.call("next", body, auth).await {
+            Ok(v) => v,
+            // A failed continuation mustn't discard the account's first page.
+            Err(_) if radio_tracks(&items).any(|t| t.id != video_id) => break,
+            Err(e) => return Err(e),
+        };
+        let (mut more, next) = panel_page(&v["continuationContents"]["playlistPanelContinuation"]);
+        more.retain(|(t, _)| seen.insert(t.id.clone()));
         if more.is_empty() {
             break;
         }
         items.extend(more);
         token = next;
     }
-    Ok(radio_tracks(&items).cloned().collect())
+    let more = token.filter(|t| !pages.contains(t)).map(|token| RadioMore { token, auth });
+    Ok(Radio { tracks: radio_tracks(&items).cloned().collect(), more })
 }
 
 /// A radio's songs, without its videos (`is_video`); all of it when it's videos only.
@@ -2156,6 +2189,8 @@ fn upload_row(r: &Value) -> Option<Track> {
     });
     if let Some(e) = entity {
         UPLOAD_ENTITIES.lock().unwrap().insert(t.id.clone(), e.to_owned());
+    } else {
+        UPLOAD_ENTITIES.lock().unwrap().remove(&t.id);
     }
     Some(t)
 }
@@ -2419,28 +2454,49 @@ fn cpn() -> String {
 
 /// Check the response here so a rejected edit never looks successful in the UI.
 async fn write(api: &Api, endpoint: &str, body: Value) -> anyhow::Result<Value> {
-    let value = api.call_signed_in(endpoint, body).await?;
+    write_at(api, api.epoch(), endpoint, body).await
+}
+
+async fn write_at(api: &Api, epoch: u64, endpoint: &str, body: Value) -> anyhow::Result<Value> {
+    let account = api.account_at(epoch)?.ok_or_else(|| anyhow::anyhow!("sign in first"))?;
+    let value = api.call_with(endpoint, body, Some(&account)).await?;
     if value["status"].as_str().is_some_and(|s| !s.contains("SUCCEEDED")) {
         anyhow::bail!("YouTube Music rejected the change");
     }
     Ok(value)
 }
 
-pub async fn create_playlist(api: &Api, title: &str, video_id: Option<&str>) -> anyhow::Result<String> {
+pub async fn create_playlist(api: &Api, epoch: u64, title: &str, video_id: Option<&str>) -> anyhow::Result<String> {
     let mut body = json!({"title": title, "description": "", "privacyStatus": "PRIVATE"});
     if let Some(id) = video_id {
         body["videoIds"] = json!([id]);
     }
-    let value = write(api, "playlist/create", body).await?;
+    make_playlist(api, epoch, body).await
+}
+
+/// As the account signed in at `epoch`, or not at all. A refusal made nothing and is sent
+/// again, as for any change. A gateway's error or a lost answer isn't: the playlist may be
+/// there by then, and every further try would make another.
+async fn make_playlist(api: &Api, epoch: u64, body: Value) -> anyhow::Result<String> {
+    let mut waits = [700, 2_000, 4_000].into_iter();
+    let value = loop {
+        match api.comment_once("playlist/create", body.clone(), epoch).await {
+            Err(e) if crate::ytmapi::is_refused(&e) => match waits.next() {
+                Some(ms) => tokio::time::sleep(std::time::Duration::from_millis(ms)).await,
+                None => return Err(e),
+            },
+            answer => break answer?,
+        }
+    };
+    anyhow::ensure!(!value["status"].as_str().is_some_and(|s| !s.contains("SUCCEEDED")), "YouTube Music rejected the change");
     value["playlistId"].as_str().map(str::to_owned).ok_or_else(|| anyhow::anyhow!("YouTube Music did not return a playlist"))
 }
 
 /// Create a private playlist holding `video_ids` (a few hundred at most; add more with [`add_videos`]).
-pub async fn create_playlist_with(api: &Api, title: &str, video_ids: &[String]) -> anyhow::Result<String> {
+pub async fn create_playlist_with(api: &Api, epoch: u64, title: &str, video_ids: &[String]) -> anyhow::Result<String> {
     // YouTube Music errors out on titles containing these.
     let title: String = title.chars().filter(|c| !matches!(c, '<' | '>')).collect();
-    let value = write(api, "playlist/create", json!({"title": title, "description": "", "privacyStatus": "PRIVATE", "videoIds": video_ids})).await?;
-    value["playlistId"].as_str().map(str::to_owned).ok_or_else(|| anyhow::anyhow!("YouTube Music did not return a playlist"))
+    make_playlist(api, epoch, json!({"title": title, "description": "", "privacyStatus": "PRIVATE", "videoIds": video_ids})).await
 }
 
 /// What an add does with songs the playlist has already.
@@ -2457,6 +2513,21 @@ pub enum Duplicates {
 /// Add songs to a playlist in one request: `Ok(false)` when [`Duplicates::Ask`] found
 /// some there already, and none went in.
 pub async fn add_videos(api: &Api, playlist_id: &str, video_ids: &[String], duplicates: Duplicates) -> anyhow::Result<bool> {
+    add_videos_at(api, api.epoch(), playlist_id, video_ids, duplicates).await
+}
+
+/// [`add_videos`] with the account signed in at `epoch`, or not at all.
+pub(crate) async fn add_videos_at(api: &Api, epoch: u64, playlist_id: &str, video_ids: &[String], duplicates: Duplicates) -> anyhow::Result<bool> {
+    let value = add_videos_response_at(api, epoch, playlist_id, video_ids, duplicates).await?;
+    Ok(duplicates != Duplicates::Ask || !asks_about_duplicates(&value))
+}
+
+/// Keep the server's individual entry receipts for links that can mirror removals.
+pub(crate) async fn add_videos_response(api: &Api, playlist_id: &str, video_ids: &[String], duplicates: Duplicates) -> anyhow::Result<Value> {
+    add_videos_response_at(api, api.epoch(), playlist_id, video_ids, duplicates).await
+}
+
+async fn add_videos_response_at(api: &Api, epoch: u64, playlist_id: &str, video_ids: &[String], duplicates: Duplicates) -> anyhow::Result<Value> {
     // DEDUPE_OPTION_SKIP skips the check, not the songs: it's the one that adds twice.
     let option = match duplicates {
         Duplicates::Ask => "DEDUPE_OPTION_CHECK",
@@ -2464,12 +2535,13 @@ pub async fn add_videos(api: &Api, playlist_id: &str, video_ids: &[String], dupl
         Duplicates::Add => "DEDUPE_OPTION_SKIP",
     };
     let actions: Vec<Value> = video_ids.iter().map(|v| json!({"action": "ACTION_ADD_VIDEO", "addedVideoId": v, "dedupeOption": option})).collect();
-    let value = api.call_signed_in("browse/edit_playlist", json!({"playlistId": playlist_id, "actions": actions})).await?;
+    let account = api.account_at(epoch)?.ok_or_else(|| anyhow::anyhow!("sign in first"))?;
+    let value = api.call_with("browse/edit_playlist", json!({"playlistId": playlist_id, "actions": actions}), Some(&account)).await?;
     if duplicates == Duplicates::Ask && asks_about_duplicates(&value) {
-        return Ok(false);
+        return Ok(value);
     }
     anyhow::ensure!(!value["status"].as_str().is_some_and(|s| !s.contains("SUCCEEDED")), "YouTube Music rejected the change");
-    Ok(true)
+    Ok(value)
 }
 
 /// The account's playlists that have the song, as youtube.com's "Save to playlist" ticks
@@ -2516,7 +2588,7 @@ fn asks_about_duplicates(answer: &Value) -> bool {
     answer["status"].as_str().is_some_and(|s| !s.contains("SUCCEEDED")) && answer["actions"].to_string().contains("DEDUPE_OPTION_SKIP")
 }
 
-pub async fn edit_playlist(api: &Api, id: &str, title: &str, description: &str, privacy: Option<&str>) -> anyhow::Result<()> {
+pub async fn edit_playlist(api: &Api, epoch: u64, id: &str, title: &str, description: &str, privacy: Option<&str>) -> anyhow::Result<()> {
     let mut actions = vec![
         json!({"action": "ACTION_SET_PLAYLIST_NAME", "playlistName": title}),
         json!({"action": "ACTION_SET_PLAYLIST_DESCRIPTION", "playlistDescription": description}),
@@ -2524,27 +2596,31 @@ pub async fn edit_playlist(api: &Api, id: &str, title: &str, description: &str, 
     if let Some(privacy) = privacy {
         actions.push(json!({"action": "ACTION_SET_PLAYLIST_PRIVACY", "playlistPrivacy": privacy}));
     }
-    write(api, "browse/edit_playlist", json!({"playlistId": id, "actions": actions})).await?;
+    write_at(api, epoch, "browse/edit_playlist", json!({"playlistId": id, "actions": actions})).await?;
     Ok(())
 }
 
 /// Make an uploaded picture (`Session::upload_playlist_cover`'s id) a playlist's cover.
-pub async fn set_playlist_cover(api: &Api, id: &str, blob: &str) -> anyhow::Result<()> {
+pub async fn set_playlist_cover(api: &Api, epoch: u64, id: &str, blob: &str) -> anyhow::Result<()> {
     let image = json!({"imageKey": {"type": "PLAYLIST_IMAGE_TYPE_CUSTOM_THUMBNAIL", "name": "studio_square_thumbnail"}, "playlistScottyEncryptedBlobId": blob});
-    write(api, "browse/edit_playlist", json!({"playlistId": id, "actions": [{"action": "ACTION_SET_CUSTOM_THUMBNAIL", "addedCustomThumbnail": image}]})).await?;
+    write_at(api, epoch, "browse/edit_playlist", json!({"playlistId": id, "actions": [{"action": "ACTION_SET_CUSTOM_THUMBNAIL", "addedCustomThumbnail": image}]})).await?;
     Ok(())
 }
 
 /// Take a playlist's own picture off, back to YouTube Music's cover.
-pub async fn remove_playlist_cover(api: &Api, id: &str) -> anyhow::Result<()> {
+pub async fn remove_playlist_cover(api: &Api, epoch: u64, id: &str) -> anyhow::Result<()> {
     let image = json!({"type": "PLAYLIST_IMAGE_TYPE_CUSTOM_THUMBNAIL", "name": "studio_square_thumbnail"});
-    write(api, "browse/edit_playlist", json!({"playlistId": id, "actions": [{"action": "ACTION_REMOVE_CUSTOM_THUMBNAIL", "deletedCustomThumbnail": image}]})).await?;
+    write_at(api, epoch, "browse/edit_playlist", json!({"playlistId": id, "actions": [{"action": "ACTION_REMOVE_CUSTOM_THUMBNAIL", "deletedCustomThumbnail": image}]})).await?;
     Ok(())
 }
 
 /// Take entries out of a playlist, `(videoId, setVideoId)` pairs, in one request. Without
 /// a setVideoId (an empty one), the song goes, wherever it is in the playlist.
 pub async fn remove_videos(api: &Api, playlist_id: &str, items: &[(String, String)]) -> anyhow::Result<()> {
+    remove_videos_at(api, api.epoch(), playlist_id, items).await
+}
+
+pub(crate) async fn remove_videos_at(api: &Api, epoch: u64, playlist_id: &str, items: &[(String, String)]) -> anyhow::Result<()> {
     let actions: Vec<Value> = items
         .iter()
         .map(|(v, set)| match set.is_empty() {
@@ -2552,13 +2628,13 @@ pub async fn remove_videos(api: &Api, playlist_id: &str, items: &[(String, Strin
             false => json!({"action": "ACTION_REMOVE_VIDEO", "removedVideoId": v, "setVideoId": set}),
         })
         .collect();
-    write(api, "browse/edit_playlist", json!({"playlistId": playlist_id, "actions": actions})).await?;
+    write_at(api, epoch, "browse/edit_playlist", json!({"playlistId": playlist_id, "actions": actions})).await?;
     Ok(())
 }
 
 /// Move a playlist's entry `set_id` to just before the entry `before`, or to the end.
-pub async fn move_video(api: &Api, playlist_id: &str, set_id: &str, before: Option<&str>) -> anyhow::Result<()> {
-    let answer = write(api, "browse/edit_playlist", json!({"playlistId": playlist_id, "actions": [move_action(set_id, before)]})).await?;
+pub async fn move_video(api: &Api, epoch: u64, playlist_id: &str, set_id: &str, before: Option<&str>) -> anyhow::Result<()> {
+    let answer = write_at(api, epoch, "browse/edit_playlist", json!({"playlistId": playlist_id, "actions": [move_action(set_id, before)]})).await?;
     // No reload follows, so nothing else would notice a move that didn't happen.
     anyhow::ensure!(answer["status"].as_str().is_some_and(|s| s.contains("SUCCEEDED")), "YouTube Music didn't confirm the move");
     Ok(())
@@ -2573,13 +2649,13 @@ fn move_action(set_id: &str, before: Option<&str>) -> Value {
 }
 
 /// Delete an uploaded song from the account (`Track::upload`).
-pub async fn delete_upload(api: &Api, entity: &str) -> anyhow::Result<()> {
-    write(api, "music/delete_privately_owned_entity", json!({"entityId": entity})).await?;
+pub async fn delete_upload(api: &Api, epoch: u64, entity: &str) -> anyhow::Result<()> {
+    write_at(api, epoch, "music/delete_privately_owned_entity", json!({"entityId": entity})).await?;
     Ok(())
 }
 
-pub async fn delete_playlist(api: &Api, id: &str) -> anyhow::Result<()> {
-    let response = write(api, "playlist/delete", json!({"playlistId": id})).await?;
+pub async fn delete_playlist(api: &Api, epoch: u64, id: &str) -> anyhow::Result<()> {
+    let response = write_at(api, epoch, "playlist/delete", json!({"playlistId": id})).await?;
     let deleted_id = arr(&response["command"]["commandExecutorCommand"]["commands"])
         .iter()
         .find_map(|command| command["handlePlaylistDeletionCommand"]["playlistId"].as_str());
@@ -2588,9 +2664,9 @@ pub async fn delete_playlist(api: &Api, id: &str) -> anyhow::Result<()> {
 }
 
 /// Subscribe to an artist's channel, or unsubscribe.
-pub async fn set_subscribed(api: &Api, channel_id: &str, on: bool) -> anyhow::Result<()> {
+pub async fn set_subscribed(api: &Api, epoch: u64, channel_id: &str, on: bool) -> anyhow::Result<()> {
     let endpoint = if on { "subscription/subscribe" } else { "subscription/unsubscribe" };
-    write(api, endpoint, json!({"channelIds": [channel_id]})).await?;
+    write_at(api, epoch, endpoint, json!({"channelIds": [channel_id]})).await?;
     Ok(())
 }
 
@@ -2787,7 +2863,7 @@ fn parse_speed_dial(menu: &Value) -> Option<SpeedDial> {
 
 /// Pin a Listen again item to the Speed dial, or unpin it, by the toggle its card's menu
 /// carried. Already as asked: nothing to do.
-pub async fn set_speed_dial(api: &Api, target: &Target, pinned: bool) -> anyhow::Result<()> {
+pub async fn set_speed_dial(api: &Api, epoch: u64, target: &Target, pinned: bool) -> anyhow::Result<()> {
     let key = speed_dial_key(target);
     let (toggle, token) = {
         let toggles = SPEED_DIAL.read().unwrap_or_else(|e| e.into_inner());
@@ -2797,7 +2873,7 @@ pub async fn set_speed_dial(api: &Api, target: &Target, pinned: bool) -> anyhow:
         }
         (toggle.clone(), if pinned { toggle.pin.clone() } else { toggle.unpin.clone() })
     };
-    let v = api.call_signed_in("feedback", json!({ "feedbackTokens": [token] })).await?;
+    let v = write_at(api, epoch, "feedback", json!({ "feedbackTokens": [token] })).await?;
     anyhow::ensure!(v["feedbackResponses"][0]["isProcessed"] == true, "YouTube Music didn't take the change");
     // Only the very toggle that was sent: signing out or switching channel meanwhile cleared
     // these, and another account's card of the same item may have taken its place since.
@@ -2847,8 +2923,9 @@ pub enum CollabChange {
     AllowNew(bool),
 }
 
-pub async fn collaboration(api: &Api, playlist_id: &str) -> anyhow::Result<Collaboration> {
-    let page = api.call_signed_in("browse", json!({"browseId": format!("VL{playlist_id}")})).await?;
+pub async fn collaboration(api: &Api, epoch: u64, playlist_id: &str) -> anyhow::Result<Collaboration> {
+    let session = api.account_at(epoch)?.ok_or_else(|| anyhow::anyhow!("sign in first"))?;
+    let page = api.call_with("browse", json!({"browseId": format!("VL{playlist_id}")}), Some(&session)).await?;
     let header = find_key(&page, "musicPlaylistEditHeaderRenderer").ok_or_else(|| anyhow::anyhow!("only your own playlists can be shared for collaboration"))?;
     let private = header["privacy"].as_str() == Some("PRIVATE");
     let Some(params) = header["collaborationSettingsCommand"]["showEngagementPanelEndpoint"]["globalConfiguration"]["params"].as_str() else {
@@ -2857,11 +2934,11 @@ pub async fn collaboration(api: &Api, playlist_id: &str) -> anyhow::Result<Colla
         anyhow::ensure!(private, "YouTube Music doesn't offer collaboration on this playlist");
         return Ok(Collaboration { playlist_id: playlist_id.to_owned(), private, on: false, allow_new: false, invite_link: None, collaborators: Vec::new(), turn_on: None, turn_off: None, allow: None, revoke: None });
     };
-    let panel = api.call_signed_in("get_panel", json!({"panelId": "PAplaylist_collaborate", "params": params})).await?;
+    let panel = api.call_with("get_panel", json!({"panelId": "PAplaylist_collaborate", "params": params}), Some(&session)).await?;
     parse_collaboration(playlist_id, private, &panel).ok_or_else(|| anyhow::anyhow!("couldn't read the playlist's collaboration settings"))
 }
 
-fn parse_collaboration(playlist_id: &str, private: bool, panel: &Value) -> Option<Collaboration> {
+pub(crate) fn parse_collaboration(playlist_id: &str, private: bool, panel: &Value) -> Option<Collaboration> {
     let vm = find_key(panel, "playlistCollaborationViewModel")?;
     let values = &vm["playlistCollaborationFormSchema"]["initialValues"];
     let switch = |key: &str| &vm[key]["switchListItemViewModel"];
@@ -2873,7 +2950,7 @@ fn parse_collaboration(playlist_id: &str, private: bool, panel: &Value) -> Optio
     // Each collaborator is a list item; its title is the name.
     let mut collaborators = Vec::new();
     collect_titles(&vm["playlistCollaborators"], &mut collaborators);
-    Some(Collaboration {
+    let info = Collaboration {
         playlist_id: playlist_id.to_owned(),
         private,
         on: values["isCollaborationEnabled"].as_bool().or(collaborate["switchedOnByDefault"].as_bool()).unwrap_or(false),
@@ -2884,7 +2961,12 @@ fn parse_collaboration(playlist_id: &str, private: bool, panel: &Value) -> Optio
         turn_off: edit(&collaborate["switchOffCommand"]),
         allow: edit(&allow_new["switchOnCommand"]),
         revoke: edit(&allow_new["switchOffCommand"]),
-    })
+    };
+    let edits = [&info.turn_on, &info.turn_off, &info.allow, &info.revoke];
+    if edits.into_iter().flatten().any(|e| e["playlistId"].as_str() != Some(playlist_id)) {
+        return None;
+    }
+    Some(info)
 }
 
 fn collect_titles(v: &Value, out: &mut Vec<String>) {
@@ -2903,17 +2985,17 @@ fn collect_titles(v: &Value, out: &mut Vec<String>) {
 
 /// Switch collaboration (or new collaborators) on or off with the panel's own edit.
 /// Turning it on for a private playlist first makes it unlisted, as it must be.
-pub async fn set_collaboration(api: &Api, c: &Collaboration, change: CollabChange) -> anyhow::Result<()> {
+pub async fn set_collaboration(api: &Api, c: &Collaboration, change: CollabChange, epoch: u64) -> anyhow::Result<()> {
     let id = c.playlist_id.as_str();
     let fallback = |action: Value| json!({"playlistId": id, "actions": [action]});
     let body = match change {
         CollabChange::Collaborate(true) if c.private => {
-            write(api, "browse/edit_playlist", fallback(json!({"action": "ACTION_SET_PLAYLIST_PRIVACY", "playlistPrivacy": "UNLISTED"}))).await?;
+            write_at(api, epoch, "browse/edit_playlist", fallback(json!({"action": "ACTION_SET_PLAYLIST_PRIVACY", "playlistPrivacy": "UNLISTED"}))).await?;
             // For several seconds after that, YouTube still sees it as private and
             // refuses the invite link ("Precondition check failed").
             let invite = fallback(json!({"action": "ACTION_CREATE_COLLABORATION_INVITE_LINK"}));
             for _ in 0..8 {
-                match write(api, "browse/edit_playlist", invite.clone()).await {
+                match write_at(api, epoch, "browse/edit_playlist", invite.clone()).await {
                     Err(e) if e.downcast_ref::<crate::ytmapi::ApiError>().is_some_and(|a| a.status == 400) => tokio::time::sleep(std::time::Duration::from_secs(2)).await,
                     r => return r.map(drop),
                 }
@@ -2925,7 +3007,7 @@ pub async fn set_collaboration(api: &Api, c: &Collaboration, change: CollabChang
         CollabChange::AllowNew(true) => c.allow.clone().unwrap_or_else(|| fallback(json!({"action": "ACTION_CREATE_COLLABORATION_INVITE_LINK"}))),
         CollabChange::AllowNew(false) => c.revoke.clone().unwrap_or_else(|| fallback(json!({"action": "ACTION_REVOKE_COLLABORATION_TOKENS"}))),
     };
-    write(api, "browse/edit_playlist", body).await?;
+    write_at(api, epoch, "browse/edit_playlist", body).await?;
     Ok(())
 }
 
@@ -4419,7 +4501,10 @@ mod tests {
         let t = upload_row(&row["musicResponsiveListItemRenderer"]).unwrap();
         assert_eq!(t.id, "delete_test");
         assert_eq!(upload_entity("delete_test").as_deref(), Some("t_po_CL-T5LKR7Zrq4QEQ2fetwwY"));
-        // Without one, nothing to delete it by.
+        // A later row with no Delete action must invalidate the old entity.
+        row["musicResponsiveListItemRenderer"]["menu"] = Value::Null;
+        assert_eq!(upload_row(&row["musicResponsiveListItemRenderer"]).unwrap().id, "delete_test");
+        assert_eq!(upload_entity("delete_test"), None);
         assert_eq!(upload_entity("not_uploaded"), None);
     }
 
@@ -5764,6 +5849,7 @@ mod tests {
                 "switchOnCommand": edit("ACTION_CREATE_COLLABORATION_INVITE_LINK"), "switchedOnByDefault": false}},
             "copyLinkButton": {"buttonViewModel": {"onTap": {"innertubeCommand": {"copyLinkCommand": {"id": "PLx", "shortUrl": ""}}}}},
             "playlistCollaborationFormSchema": {"initialValues": {"isAllowNewCollaboratorsEnabled": false, "isCollaborationEnabled": false}}}}}}});
+        assert!(parse_collaboration("PLother", false, &v).is_none());
         let c = parse_collaboration("PLx", false, &v).unwrap();
         assert!(!c.on && !c.allow_new);
         assert_eq!(c.invite_link, None);

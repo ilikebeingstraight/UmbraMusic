@@ -20,12 +20,21 @@ use tokio::sync::oneshot;
 /// 05a4ffc0) failed with "not a function" without it.
 const LIB: &str = include_str!("../assets/ejs/yt.solver.lib.min.js");
 const CORE: &str = include_str!("../assets/ejs/yt.solver.core.min.js");
+/// The next one, 0.9.0 (Unlicense; meriyah 7.4.2, astring 1.9.0), by way of Enormeer: the TV
+/// clients' scripts need it. A phone uses it for both.
+const NEW_LIB: &str = include_str!("../assets/ejs/0.9.0/yt.solver.lib.min.js");
+const NEW_CORE: &str = include_str!("../assets/ejs/0.9.0/yt.solver.core.js");
+/// What it needs that QuickJS doesn't have: it copies syntax tree nodes, plain data.
+const SHIM: &str = "globalThis.structuredClone ??= (x) => JSON.parse(JSON.stringify(x));";
 /// A song's resolve and the next one's prefetch solve within seconds of each other.
 const IDLE: Duration = Duration::from_secs(20);
 /// YouTube rolls out new player versions every few days.
 const PLAYER_TTL: Duration = Duration::from_secs(3600);
-/// Far longer than preparing a player or a solve takes, even on a slow machine.
-const JS_LIMIT: Duration = Duration::from_secs(60);
+/// Far longer than preparing a player or a solve takes, even on a slow machine. Nine seconds
+/// on a PC are a minute on a cheap phone.
+const JS_LIMIT: Duration = Duration::from_secs(if cfg!(target_os = "android") { 180 } else { 60 });
+/// How much of its thread's stack a script may use.
+const STACK: usize = if cfg!(target_os = "android") { 4 << 20 } else { 64 << 20 };
 
 #[derive(Clone)]
 pub struct Player {
@@ -36,12 +45,16 @@ pub struct Player {
 type Reply<T> = oneshot::Sender<anyhow::Result<T>>;
 
 enum Job {
-    Preprocess { base: String, reply: Reply<String> },
+    Preprocess { base: String, newer: bool, reply: Reply<String> },
     Solve { path: PathBuf, n: Option<String>, sig: Option<String>, reply: Reply<(Option<String>, Option<String>)> },
 }
 
 pub struct Solver {
     dir: PathBuf,
+    /// The clients' own script: each is answered with challenges for its own.
+    script: &'static str,
+    /// Prepared with ejs 0.9.0.
+    newer: bool,
     worker: Mutex<Option<Sender<Job>>>,
     player: tokio::sync::Mutex<Option<(Player, Instant)>>,
     /// When preparing a player last failed: each song would otherwise download
@@ -51,7 +64,16 @@ pub struct Solver {
 
 impl Solver {
     pub fn new(data_dir: &Path) -> Self {
-        Self { dir: data_dir.join("ejs"), worker: Mutex::new(None), player: tokio::sync::Mutex::new(None), failed: Mutex::new(None) }
+        Self::with(data_dir.join("ejs"), "player_ias.vflset/en_US/base.js", crate::platform::PHONE)
+    }
+
+    /// For the TV clients (`tv`).
+    pub fn tv(data_dir: &Path) -> Self {
+        Self::with(data_dir.join("ejs-tv"), "player_ias_tcl.vflset/en_US/base.js", true)
+    }
+
+    fn with(dir: PathBuf, script: &'static str, newer: bool) -> Self {
+        Self { dir, script, newer, worker: Mutex::new(None), player: tokio::sync::Mutex::new(None), failed: Mutex::new(None) }
     }
 
     /// The current player version, preprocessed and ready to solve with.
@@ -79,11 +101,11 @@ impl Solver {
             Some(sts) if script.exists() => sts,
             _ => {
                 let t = Instant::now();
-                let url = format!("https://www.youtube.com/s/player/{id}/player_ias.vflset/en_US/base.js");
+                let url = format!("https://www.youtube.com/s/player/{id}/{}", self.script);
                 let base = http.get(url).send().await?.error_for_status()?.text().await?;
                 let sts = signature_timestamp(&base).ok_or_else(|| anyhow::anyhow!("no signatureTimestamp in player {id}"))?;
                 let (reply, rx) = oneshot::channel();
-                self.send(Job::Preprocess { base, reply })?;
+                self.send(Job::Preprocess { base, newer: self.newer, reply })?;
                 let pre = rx.await?.map_err(|e| e.context(format!("preparing player {id}")))?;
                 // Keep only the current player: each is ~4 MB.
                 if let Ok(old) = std::fs::read_dir(&self.dir) {
@@ -141,12 +163,16 @@ impl Solver {
             }
         }
         let (tx, rx) = crossbeam_channel::unbounded();
-        std::thread::Builder::new().name("jsc".into()).spawn(move || {
+        let thread = std::thread::Builder::new().name("jsc".into());
+        // Room for what `STACK` lets a script use.
+        #[cfg(target_os = "android")]
+        let thread = thread.stack_size(8 << 20);
+        thread.spawn(move || {
             let mut loaded: Option<(PathBuf, Runtime, Context)> = None;
             loop {
                 match rx.recv_timeout(IDLE) {
-                    Ok(Job::Preprocess { base, reply }) => {
-                        let _ = reply.send(preprocess(&base));
+                    Ok(Job::Preprocess { base, newer, reply }) => {
+                        let _ = reply.send(preprocess(&base, newer));
                     }
                     Ok(Job::Solve { path, n, sig, reply }) => {
                         if loaded.as_ref().is_none_or(|(p, ..)| *p != path) {
@@ -191,14 +217,18 @@ fn watchdog(rt: &Runtime) {
 }
 
 /// Parse the player and extract its solver functions into a standalone script.
-fn preprocess(base: &str) -> anyhow::Result<String> {
+fn preprocess(base: &str, newer: bool) -> anyhow::Result<String> {
     let rt = Runtime::new()?;
-    rt.set_max_stack_size(64 << 20);
+    rt.set_max_stack_size(STACK);
     watchdog(&rt);
     let ctx = Context::full(&rt)?;
     ctx.with(|ctx| {
         let input = serde_json::json!({"type": "player", "player": base, "output_preprocessed": true, "requests": []});
-        let src = format!("{LIB}\nObject.assign(globalThis, lib);\n{CORE}\nJSON.stringify(jsc({input}))");
+        let src = if newer {
+            format!("{SHIM}\n{NEW_LIB}\nfunction require(name) {{ return lib.lib[name]; }}\n{NEW_CORE}\nJSON.stringify(jsc.default({input}))")
+        } else {
+            format!("{LIB}\nObject.assign(globalThis, lib);\n{CORE}\nJSON.stringify(jsc({input}))")
+        };
         let out: String = ctx.eval(src).map_err(|e| js_err(&ctx, e))?;
         let v: serde_json::Value = serde_json::from_str(&out)?;
         v["preprocessed_player"].as_str().map(str::to_owned).ok_or_else(|| anyhow::anyhow!("solver returned no player: {out:.200}"))
@@ -208,7 +238,7 @@ fn preprocess(base: &str) -> anyhow::Result<String> {
 fn load(path: &Path) -> anyhow::Result<(Runtime, Context)> {
     let t = std::time::Instant::now();
     let rt = Runtime::new()?;
-    rt.set_max_stack_size(64 << 20);
+    rt.set_max_stack_size(STACK);
     watchdog(&rt);
     let ctx = Context::full(&rt)?;
     let cached = path.with_extension("qbc");
@@ -229,7 +259,7 @@ fn load(path: &Path) -> anyhow::Result<(Runtime, Context)> {
 /// that defines the global `_r`.
 fn compile(pre: &str) -> anyhow::Result<Vec<u8>> {
     let rt = Runtime::new()?;
-    rt.set_max_stack_size(64 << 20);
+    rt.set_max_stack_size(STACK);
     watchdog(&rt);
     let ctx = Context::full(&rt)?;
     // QuickJS's parser wants a NUL after the source.
@@ -291,13 +321,13 @@ fn player_id(iframe: &str) -> Option<String> {
     })
 }
 
-/// `signatureTimestamp:20732` (or `sts:20732`) in the player script.
+/// `signatureTimestamp:20732` (or `sts:20732`) in the player script; `20802001` in the TVs'.
 fn signature_timestamp(base: &str) -> Option<u32> {
     ["signatureTimestamp", "sts"].iter().find_map(|key| {
         base.match_indices(key).find_map(|(i, _)| {
             let rest = base[i + key.len()..].trim_start().strip_prefix(':')?.trim_start();
             let digits: String = rest.chars().take_while(char::is_ascii_digit).collect();
-            (digits.len() == 5).then(|| digits.parse().ok()).flatten()
+            matches!(digits.len(), 5 | 8).then(|| digits.parse().ok()).flatten()
         })
     })
 }
@@ -311,6 +341,36 @@ mod tests {
         assert_eq!(player_id(r"var a='https:\/\/www.youtube.com\/s\/player\/5203c085\/www-widgetapi.vflset'").as_deref(), Some("5203c085"));
         assert_eq!(signature_timestamp("x={a:1,signatureTimestamp:20732,b:2}"), Some(20732));
         assert_eq!(signature_timestamp("sts:123,sts:20733"), Some(20733));
+        assert_eq!(signature_timestamp("{signatureTimestamp:20802001,b:2}"), Some(20802001));
+    }
+
+    /// YouTube's scripts of today, prepared and solved with as the app does. Signed out.
+    /// `cargo test -- --ignored todays_scripts --nocapture`
+    #[tokio::test]
+    #[ignore]
+    async fn todays_scripts_can_be_solved_with() {
+        let dir = std::env::temp_dir().join(format!("umbra-jsc-live-{}", std::process::id()));
+        let http = reqwest::Client::new();
+        let web = "player_ias.vflset/en_US/base.js";
+        for solver in [Solver::with(dir.join("a"), web, false), Solver::with(dir.join("b"), web, true), Solver::tv(&dir)] {
+            let t = Instant::now();
+            let player = solver.player(&http).await.unwrap();
+            let challenge = "AAJAJfQdSswRQIhAKZ1d4K1pP3gX0bT8Yf6hV5n2mQ7cR9sL4wE0uJ3kHxAiBzN8vG1tC6yF2oD5rW7qM9aP4lI0eU3jS8bX6hZ1kT_gA==";
+            let (n, sig) = solver.solve(&player, Some("ZdZIqFPQK-Ty8wId".into()), Some(challenge.into())).await.unwrap();
+            println!("{} {} sts {}: n {n:?}, signature {} long, in {:?}", solver.script, player.id, player.sts, sig.as_deref().map_or(0, str::len), t.elapsed());
+            assert!(n.is_some_and(|n| n != "ZdZIqFPQK-Ty8wId") && sig.is_some_and(|s| s != challenge));
+        }
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    /// Both versions find their libraries and run in QuickJS: they get as far as telling that
+    /// this isn't a player. (The shorthand property is one the newer one's parser copies.)
+    #[test]
+    fn the_solvers_run_in_quickjs() {
+        for newer in [false, true] {
+            let e = preprocess("var a = 1, b = {a};", newer).unwrap_err().to_string();
+            assert!(e.contains("unexpected structure"), "{newer}: {e}");
+        }
     }
 
     /// A solve that fails says which player version it was, for the log.

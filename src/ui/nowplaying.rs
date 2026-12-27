@@ -29,13 +29,7 @@ pub fn overlay(app: &mut App, ctx: &egui::Context, now: f64) {
     // A spring's overshoot isn't for this: past its place it would leave a gap at the bottom.
     let t = theme::anim_bool_timed(ctx, "np-open", app.np_open && app.current().is_some(), app.look().app.np_open_secs).min(1.0);
     if t <= 0.001 {
-        // Closed: nothing to decode for. It picks up from the music's place when opened.
-        app.drop_cover_clip(now);
-        if app.video.take().is_some() {
-            app.video_frame = None;
-            app.glow = None;
-            app.restore_art();
-        }
+        app.now_playing_closed(now);
         return;
     }
     let screen = ctx.content_rect();
@@ -365,23 +359,7 @@ fn body(app: &mut App, ui: &mut Ui, now: f64) {
         fullscreen_progress(app, ui, ui.ctx().content_rect(), look.now_playing.fullscreen_progress_px);
     }
     np_content(app, ui, content, &track, video.as_ref(), video_lyrics, no_lyrics, now);
-    // A song gets the switch too once its music video is found (or is playing). Songs, not
-    // music videos, with videos off: no switch on a song, and no music video looked up for
-    // it, unless this play already chose a side. A music video keeps its own: it's the only
-    // way from its song back to the video, and the switch's choice for this play keeps it
-    // there after Song.
-    // A song standing in for a liked video is that video's too, as a music video is.
-    let songs_only = app.play_songs && !app.show_video && track.stands_for.is_none();
-    // Looked up only where the switch could show because of it, as before.
-    let song_video_found = look.now_playing.show_video_switch
-        && !app.jam.active()
-        && !track.has_video()
-        && !songs_only
-        && app.video_choice().is_none()
-        && app.playing_as().is_none()
-        && app.song_video().is_some();
-    let switch = look.now_playing.show_video_switch
-        && super::playback::shows_video_switch(songs_only, app.video_choice(), track.has_video(), app.playing_as().is_some(), song_video_found, app.jam.active());
+    let switch = app.shows_video_switch();
     // Keep the switch in place. Only give up its space while the sliding controls cover it.
     let switch_at = switch.then(|| song_video_switch_at(app, ui, header).0);
     // Its actions (like, download, share…) are for what's heard: a song version
@@ -1827,7 +1805,7 @@ pub(super) fn wake_video_controls(ctx: &egui::Context) {
 }
 
 /// How far into `track` it's playing, a seek being dragged counted, and its length, in seconds.
-fn song_times(app: &App, track: &crate::model::Track) -> (f32, f32) {
+pub(super) fn song_times(app: &App, track: &crate::model::Track) -> (f32, f32) {
     let status = app.audio.status.clone();
     let total = status.duration().map(|d| d.as_secs_f32()).or(track.duration.map(|d| d as f32)).unwrap_or(0.0);
     (app.seek_drag.unwrap_or(status.position_smooth().as_secs_f32()).min(total.max(0.0)), total)
@@ -2034,7 +2012,7 @@ fn quality_button(app: &mut App, ui: &mut Ui, playing_at: Option<u32>) {
 }
 
 /// The video qualities to pick from, in a menu. Settings › Music videos has the same.
-fn quality_rows(app: &mut App, ui: &mut Ui) {
+pub(super) fn quality_rows(app: &mut App, ui: &mut Ui) {
     menu_caption(ui, crate::tr!("settings-video-quality"));
     for q in super::VIDEO_QUALITIES {
         if super::pages::option_row(ui, &format!("{q}p"), q == app.video_quality).clicked() {
@@ -2066,7 +2044,7 @@ pub(super) fn video_placeholder(ui: &Ui, picture: Rect, track: &crate::model::Tr
 }
 
 /// The line being sung over the bottom of the video, in a small frosted pill.
-fn video_line_pill(app: &App, ui: &Ui, picture: Rect) {
+pub(super) fn video_line_pill(app: &App, ui: &Ui, picture: Rect) {
     let Some((id, set)) = app.lyrics.as_ref() else { return };
     let Some(lyrics) = app.lyric_prefs.choose(id, set).and_then(|p| set.get(p)) else { return };
     // As the lyrics panel has it: what's audible, on the listener's timing.
@@ -2133,7 +2111,7 @@ fn overwrite(tex: &mut egui::TextureHandle, image: egui::ColorImage) {
 }
 
 /// The video's colours, eased toward the latest frame's, across all of Now playing.
-fn paint_glow(app: &mut App, ui: &mut Ui, rect: Rect, clip: Rect) {
+pub(super) fn paint_glow(app: &mut App, ui: &mut Ui, rect: Rect, clip: Rect) {
     let dim_bright = app.dim_bright;
     let Some(Glow { current, target, tex }) = &mut app.glow else { return };
     let k = (ui.input(|i| i.stable_dt) * 2.5).clamp(0.0, 1.0);
@@ -2183,7 +2161,7 @@ impl CoverClip {
 
 /// The animated cover's latest frame, and how far it has faded in. Keeps the clip in step
 /// with the song.
-fn cover_clip(app: &mut App, ctx: &egui::Context, track: &crate::model::Track, px: u32, now: f64) -> Option<(egui::TextureHandle, f32)> {
+pub(super) fn cover_clip(app: &mut App, ctx: &egui::Context, track: &crate::model::Track, px: u32, now: f64) -> Option<(egui::TextureHandle, f32)> {
     if !app.animated_covers {
         app.drop_cover_clip(now);
         return None;
@@ -2280,9 +2258,15 @@ pub(super) fn video_frame(app: &mut App, ctx: &egui::Context, track: &crate::mod
     }
     // On its way at another quality: the last picture stays up meanwhile.
     let Some(player) = app.video.as_ref()?.1.as_ref() else { return app.video_frame.clone() };
+    if super::mobile::on() {
+        let ctx = ctx.clone();
+        player.on_change(move || ctx.request_repaint());
+    }
     if player.failed() {
         return None;
     }
+    let ambient = if super::mobile::on() { super::mobile::video_surface::glow(app) } else { app.ambient_light };
+    if !ambient { app.glow = None; }
     if let Some(frame) = player.take_due() {
         // The background following the picture, a few times a second.
         if app.look().background.video_backdrop && ctx.input(|i| i.time) - app.video_art_at > 0.25 {
@@ -2297,7 +2281,7 @@ pub(super) fn video_frame(app: &mut App, ctx: &egui::Context, track: &crate::mod
                 bg.set_live(art);
             }
         }
-        if app.ambient_light {
+        if ambient {
             let colors = crate::video::glow_colors(&frame.image);
             match &mut app.glow {
                 Some(glow) => glow.target = colors,
@@ -2312,7 +2296,7 @@ pub(super) fn video_frame(app: &mut App, ctx: &egui::Context, track: &crate::mod
         // Where its own black bars are, for filling the screen: a few times a second, the
         // picture widening as brighter frames show more of it.
         let now = ctx.input(|i| i.time);
-        if app.video_fill && app.video_full && now - app.video_content_at > 0.5 {
+        if app.video_fill && (app.video_full || super::mobile::on()) && now - app.video_content_at > 0.5 {
             app.video_content_at = now;
             if let Some(seen) = crate::video::content_uv(&frame.image) {
                 app.video_content = Some(app.video_content.map_or(seen, |c| c.union(seen)));
@@ -2324,8 +2308,12 @@ pub(super) fn video_frame(app: &mut App, ctx: &egui::Context, track: &crate::mod
         }
     }
     if app.playing() {
-        super::pace::repaint_after(ctx, std::time::Duration::from_millis(16));
-    } else if app.video_frame.is_none() {
+        if super::mobile::on() {
+            super::mobile::pace::need(ctx, super::mobile::pace::Need::In(std::time::Duration::from_millis(33)), "video");
+        } else {
+            super::pace::repaint_after(ctx, std::time::Duration::from_millis(16));
+        }
+    } else if app.video_frame.is_none() && !super::mobile::on() {
         // Paused or still loading: the first frame shows when it's here, or after a seek.
         ctx.request_repaint_after(std::time::Duration::from_millis(100));
     }
@@ -2334,7 +2322,7 @@ pub(super) fn video_frame(app: &mut App, ctx: &egui::Context, track: &crate::mod
 
 // ------------------------------------------------------------------ lyrics
 
-fn lyrics_panel(app: &mut App, ui: &mut Ui, rect: Rect, now: f64, centered: bool) {
+pub(super) fn lyrics_panel(app: &mut App, ui: &mut Ui, rect: Rect, now: f64, centered: bool) {
     // Lent out for the frame rather than cloned (the drawing needs `app` mutably).
     let Some((id, set)) = app.lyrics.take() else {
         ui.add_space(rect.height() * 0.35);
@@ -2375,7 +2363,7 @@ fn lyrics_panel(app: &mut App, ui: &mut Ui, rect: Rect, now: f64, centered: bool
     }
 }
 
-fn matching_extras<'a>(
+pub(super) fn matching_extras<'a>(
     extras: Option<&'a (String, String, String, crate::translate::Extras)>,
     id: &str,
     lyrics: &Lyrics,
@@ -2384,7 +2372,7 @@ fn matching_extras<'a>(
     extras.filter(|(v, s, t, _)| v == id && s == lyrics.provider.key() && t == target).map(|(_, _, _, e)| e)
 }
 
-fn roman_for<'a>(line: &'a crate::lyrics::Line, extras: Option<&'a crate::translate::Extras>, i: usize) -> Option<karaoke::Roman<'a>> {
+pub(super) fn roman_for<'a>(line: &'a crate::lyrics::Line, extras: Option<&'a crate::translate::Extras>, i: usize) -> Option<karaoke::Roman<'a>> {
     if line.instrumental {
         return None;
     }
@@ -2473,7 +2461,7 @@ fn synced(app: &mut App, ui: &mut Ui, rect: Rect, id: &str, lyrics: &Lyrics, now
     let frame = karaoke::Frame { lyrics, key, roman, trans, roman_only: app.roman_only, t, playing, now, rect, style, accent, centered, own, fullscreen, glass_chip, quick_scroll, soft: false, copy_menu: true };
     // The view lives in `app`; the frame borrows `app` for decorations, so swap it out.
     let mut view = std::mem::take(&mut app.lyric_view);
-    let out = if karaoke::dev_off("view") { karaoke::Out { seek: None, animating: true, user_scrolling: false, active_h: 0.0, copied: None } } else { view.show(ui, frame) };
+    let out = if karaoke::dev_off("view") { karaoke::Out { seek: None, animating: true, gliding: true, user_scrolling: false, active_h: 0.0, copied: None } } else { view.show(ui, frame) };
     app.lyric_view = view;
     copied_toast(app, out.copied);
     if let Some(s) = out.seek {
@@ -2482,7 +2470,14 @@ fn synced(app: &mut App, ui: &mut Ui, rect: Rect, id: &str, lyrics: &Lyrics, now
         app.actions.push(Action::Seek(at.max(0.0) as f32));
     }
     if out.animating && !app.window_hidden {
-        if app.lyrics_full_rate {
+        if super::mobile::on() {
+            // Each picture while the lines move; while only the words fill, enough for them.
+            if out.gliding || app.lyrics_full_rate {
+                super::mobile::pace::need(ui.ctx(), super::mobile::pace::Need::Next, "lines");
+            } else {
+                super::mobile::pace::flow(ui.ctx(), "words");
+            }
+        } else if app.lyrics_full_rate {
             // As fast as the screen shows them: vsync, or `pace::frame`, sets the rate.
             app.full_rate_frame = true;
             ui.ctx().request_repaint();
@@ -2709,7 +2704,7 @@ pub(super) fn sleep_row(app: &mut App, ui: &mut Ui) {
     }
 }
 
-fn lyric_options(app: &mut App, ui: &mut Ui) {
+pub(super) fn lyric_options(app: &mut App, ui: &mut Ui) {
     if let Some((id, set)) = app.lyrics.as_ref() {
         let id = id.clone();
         let available = app.lyric_prefs.available(set);

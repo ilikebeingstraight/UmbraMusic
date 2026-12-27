@@ -129,6 +129,9 @@ impl App {
                 self.queue_pending.retain(|(p, _)| *p != target);
                 self.toast(crate::tr!("status-starting-playback"));
                 self.drop_pending_play();
+                if let Some(media) = &self.media {
+                    media.take_interruption();
+                }
                 self.play_pending = Some((target.clone(), shuffle));
                 match target {
                     Target::Playlist(id) => self.load_list(&id, false, false),
@@ -355,7 +358,10 @@ impl App {
             }
             Action::Share(target) => {
                 self.share_pending = Some(share_url(&target, self.youtube_links));
-                self.toast(crate::tr!("status-link-copied"));
+                // A phone shows its own sheet instead, and copies nothing by itself.
+                if !super::phone() {
+                    self.toast(crate::tr!("status-link-copied"));
+                }
             }
             Action::Pin(id, on) => {
                 self.pinned.retain(|p| *p != id);
@@ -380,6 +386,7 @@ impl App {
                 if self.keep_downloaded_playlists
                     && self.logged_in
                     && let Some(Target::Playlist(id)) = &target
+                    && !crate::transfer::listen::is(id) && !crate::ytm::library_artist(id)
                     && !self.wants_downloaded(id)
                 {
                     self.keep_downloaded(id, true);
@@ -533,6 +540,10 @@ impl App {
                 self.home_loading = true;
                 if let Some(h) = &mut self.home {
                     h.shelves.clear();
+                    h.continuation = None;
+                    h.loading_more = None;
+                    h.picks_loading = false;
+                    h.picks_expanded = false;
                     for c in &mut h.chips {
                         c.selected = false;
                     }
@@ -644,8 +655,11 @@ impl App {
             }
             (Link::Resolve(_) | Link::SongArtist { .. }, _) => {}
         }
+        if !matches!(link, Link::SongArtist { .. }) {
+            self.link_asks += 1;
+        }
         self.link_pending = Some(link.clone());
-        self.backend.request(Req::Link { link, to: LinkUse::Open });
+        self.backend.request(Req::Link { link, to: LinkUse::Open(self.link_asks) });
     }
 
     /// Play what `link` led to with `play`, its song starting where the link says (#597).
@@ -717,6 +731,10 @@ impl App {
     }
 
     pub(super) fn shortcuts(&mut self, ctx: &egui::Context) {
+        if super::mobile::on() {
+            super::mobile::nav::keys(self, ctx);
+            return;
+        }
         // Space or the arrows are being picked as a shortcut, not pressed.
         if self.hotkeys.capturing() {
             return;

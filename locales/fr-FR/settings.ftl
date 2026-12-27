@@ -615,9 +615,12 @@ settings-auto-mini-player = Passer au mini lecteur quand je change d’appli
 settings-auto-mini-player-desc = La grande fenêtre revient quand vous revenez à Umbra.
 
 settings-sign-in-finish-browser = Terminez la connexion dans votre navigateur.
+settings-sign-in-in-app = Se connecter dans Umbra
+settings-sign-in-in-app-hint = Vous pouvez aussi coller sp_dc sur la page dans l’appli.
 settings-sign-in-window = Utiliser une fenêtre de connexion à part
 settings-sign-in-window-desc = Utilisez-la si votre navigateur n’arrive pas à terminer la connexion.
 settings-sign-in-window-open = Ouvrir la fenêtre
+settings-sign-in = Se connecter
 settings-crossfade-linear = Régulier
 settings-crossfade-smooth = Doux
 settings-crossfade-bass-swap = Échange de basses

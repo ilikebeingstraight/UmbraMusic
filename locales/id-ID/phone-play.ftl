@@ -1,0 +1,212 @@
+phone-play-info-credits = Kredit
+phone-play-info-no-notes = Tidak ada keterangan
+phone-play-info-no-art = Sampul tidak tersedia
+phone-play-info-copied = Disalin ke papan klip
+
+phone-play-confirm-history = Riwayat mendengarkan di perangkat ini untuk semua akun akan dihapus. Tidak bisa dibatalkan.
+
+phone-play-queue-save = Simpan antrean
+phone-play-queue-options = Antrean dan acak
+phone-play-queue-continue = Lanjutkan mendengarkan
+phone-play-queue-pickup = Lanjutkan dari perangkat lain
+phone-play-queue-pickup-desc = Kalau di sini tidak ada yang diputar, Umbra mengambil lagu yang terakhir Anda putar di perangkat lain. Perlu Premium.
+phone-play-queue-resume = Lanjut memutar saat Umbra dibuka
+phone-play-queue-resume-desc = Lagu terakhir diputar dari tempat Anda berhenti.
+phone-play-queue-unplayed = Acak hanya yang belum didengar
+
+phone-play-fx-title = Efek suara
+phone-play-fx-session = Sampai Umbra ditutup
+phone-play-fx-session-why = Kecepatan, nada, dan gema kembali normal saat Umbra dibuka lagi.
+phone-play-fx-levels = Lagu pelan jadi lebih keras dan lagu keras jadi lebih pelan. Pelan dan Keras mengubah kerasnya semua suara.
+phone-play-fx-output = Kiri dan kanan
+phone-play-fx-mono = Kedua telinga mendengar semuanya. Cocok dengan satu earbud.
+phone-play-fx-mono-feed = Ini berhenti dulu selama mono aktif.
+phone-play-fx-crossfeed = Tiap telinga mendengar sedikit suara sisi lain, seperti speaker di ruangan.
+
+phone-play-rating-hold = Lama menahan
+phone-play-rating-undo = Kembalikan suka yang dihapus
+phone-play-rating-dislikes = Tidak suka
+phone-play-rating-button = Tombol tidak suka di pemutar
+phone-play-rating-button-why = Menampilkan jempol ke bawah di bawah hati.
+phone-play-rating-skip = Lewati lagu kalau saya tidak suka
+phone-play-rating-lists = Daftar lagu
+phone-play-rating-icons = Tampilkan penilaian saya di daftar
+phone-play-rating-icons-why = Menampilkan hati atau jempol ke bawah di lagu yang Anda nilai.
+phone-play-rating-hidden = Lagu tersembunyi
+phone-play-rating-none = Tidak ada lagu tersembunyi. Pilih Sembunyikan lagu di menu lagu untuk melewatinya di antrean.
+phone-play-rating-hidden-why = Umbra melewati lagu ini di antrean dan menyembunyikannya dari Beranda dan Pencarian.
+phone-play-rating-unhide = Tampilkan
+phone-play-rating-hidden-note = Lagu disembunyikan. Bisa ditampilkan lagi di Penilaian lagu.
+
+phone-play-flow-title = Antar lagu dan pemutar
+phone-play-flow-between = Antar lagu
+phone-play-flow-normal = Jeda singkat
+phone-play-flow-normal-why = Tiap lagu diputar sampai habis. Mungkin ada jeda singkat sebelum lagu berikutnya.
+phone-play-flow-gapless = Tanpa jeda
+phone-play-flow-blend = Menyatu
+phone-play-flow-linear = Satu lagu memudar rata sambil lagu berikutnya muncul.
+phone-play-flow-smooth = Lebih lembut di awal dan akhir peralihan.
+phone-play-flow-bass = Bass berganti di tengah, seperti cara DJ.
+phone-play-flow-skips = Satukan juga saat melompat
+phone-play-flow-pause-why = Musik memudar saat dijeda dan muncul perlahan saat dilanjutkan.
+phone-play-flow-silence = Lewati hening di akhir
+phone-play-flow-silence-why = Kalau lagu hening menjelang akhir, lagu berikutnya mulai. Lagu tersembunyi setelah hening panjang juga dilewati.
+phone-play-flow-display = Di pemutar
+phone-play-flow-awake = Layar tetap menyala
+phone-play-flow-awake-why = Layar tidak mati selama musik diputar dan Umbra terbuka.
+phone-play-flow-left = Tampilkan sisa waktu
+phone-play-flow-left-why = Waktu di kanan menghitung mundur. Bisa juga diketuk di pemutar untuk berganti.
+phone-play-flow-handle = Titik lebih besar di garis progres
+phone-play-flow-handle-why = Lebih mudah dipegang jari.
+
+phone-play-preview = Dengar cuplikan
+phone-play-preview-cancel = Batalkan cuplikan
+phone-play-preview-stop = Hentikan cuplikan
+phone-play-preview-failed = Cuplikan lagu ini gagal diputar.
+
+phone-play-sources-languages = Bahasa lirik
+phone-play-sources-except = Jangan terjemahkan ini
+phone-play-sources-order = Asal lirik
+phone-play-sources-order-why = Umbra memakai sumber pertama yang punya lagunya. Seret untuk mengubah urutan, atau ketuk pegangan untuk tombol panah. Matikan yang tidak Anda mau.
+phone-play-sources-move = Pindahkan { $name }
+phone-play-sources-up = Naikkan { $name }
+phone-play-sources-down = Turunkan { $name }
+phone-play-sources-this = Lagu ini
+phone-play-sources-auto = Pilih otomatis
+phone-play-sources-disabled = Sumber yang punya lirik lagu ini sedang dimatikan.
+
+phone-play-type-timing = Waktu lirik
+phone-play-type-text = Tampilan lirik
+phone-play-type-quick-why = Baris berikutnya lebih cepat pindah ke tempatnya.
+phone-play-type-rate = Lirik ekstra mulus
+phone-play-type-no-song = Putar lagu yang liriknya berwaktu untuk mengaturnya di sini.
+phone-play-type-reset = Atur ulang
+phone-play-type-song = Lagu ini
+phone-play-type-offset = Hanya lirik ini
+phone-play-type-all = Semua lagu
+phone-play-type-why = Ketuk minus kalau lirik terlambat, atau plus kalau terlalu cepat. Sekali ketuk menggeser 0,1 detik. Dua pengaturan terakhir hanya menggeser satu jenis lirik.
+
+phone-play-edit-repeat = Ulangi satu bagian
+phone-play-repeat-start = Tandai awal
+phone-play-repeat-end = Tandai akhir
+phone-play-repeat-back = Ke A
+phone-play-repeat-clear = Hapus
+phone-play-repeat-first = Pergi ke titik awalnya lalu ketuk A. Kemudian pasang B minimal dua detik setelahnya.
+phone-play-repeat-next = Pasang B minimal dua detik setelah A. A bisa diseret untuk dipindah.
+phone-play-repeat-active = Seret salah satu penanda atau ketuk − dan + untuk menggeser 0,1 detik.
+phone-play-repeat-late = Geser ke arah awal supaya ada ruang untuk pengulangan dan peralihan.
+phone-play-repeat-none = Putar lagu untuk mengulang sebagiannya.
+phone-play-repeat-short-track = Lagu ini terlalu pendek untuk diulang.
+phone-play-repeat-unknown = Pengulangan bisa dipasang setelah durasi lagu diketahui.
+phone-play-repeat-guest = Hanya host yang bisa memasang pengulangan.
+phone-play-edit-title = Alat lirik
+phone-play-edit-reset = Atur ulang
+phone-play-edit-reset-why = Lirik yang Anda simpan untuk lagu ini akan dihapus. Umbra akan mencari lirik lagi.
+phone-play-edit-replace = Lirik yang Anda simpan untuk lagu ini akan diganti.
+phone-play-edit-confirm = Pakai lirik ini?
+phone-play-edit-use = Pakai lirik
+phone-play-edit-paste = Impor
+phone-play-edit-copy = Salin
+phone-play-edit-duration = Isi menit dan detik, misalnya 3:45, atau kosongkan Durasi.
+phone-play-edit-need-title = Isi judul lagu untuk mencari.
+phone-play-edit-empty = Lirik tidak ditemukan. Coba ubah judul atau artis.
+phone-play-edit-paste-why = Tempel teks biasa atau lirik LRC berwaktu. Lihat pratinjau sebelum menyimpannya.
+phone-play-edit-paste-hint = Tempel lirik di sini
+phone-play-edit-preview = Pratinjau
+phone-play-edit-copy-why = Ketuk satu baris untuk menyalin baris itu saja.
+
+phone-play-art-title = Sampul album
+phone-play-art-why = Sebagian sampul album bisa bergerak. Untuk mencarinya, Umbra mengirim judul lagu dan artis ke Apple Music. Ini bisa memakai data seluler.
+phone-play-art-data = Sampul hanya bergerak saat musik diputar. Matikan untuk menghemat data dan baterai.
+phone-play-art-still = Untuk melihat sampul bergerak, atur Gerakan ke Normal atau Penuh.
+
+phone-play-jam-intro = Dengarkan lagu yang sama secara bersamaan. Semua di jam bisa melihat nama Anda.
+phone-play-jam-sleep = Keluar dari jam untuk memasang pengatur waktu tidur.
+
+phone-play-jamq-me = Anda
+phone-play-jamq-me-host = Host (Anda)
+phone-play-jamq-guests = Tamu
+phone-play-jamq-control = Atur pemutaran
+phone-play-jamq-add = Tambah lagu
+phone-play-jamq-add-why = Tamu bisa menaruh lagu di antrean bersama.
+phone-play-jamq-now = Putar langsung
+phone-play-jamq-now-why = Lagu yang diputar tamu langsung mulai untuk semua.
+phone-play-jamq-guest-now = Lagu yang Anda putar langsung mulai untuk semua. Host yang mengatur pemutaran.
+phone-play-jamq-limit = Maksimal { $count } lagu Anda bisa menunggu sekaligus.
+phone-play-jamq-no-limit = Lagu Anda yang menunggu boleh berapa saja.
+
+phone-play-motion-title = Gerakan
+phone-play-motion-calm = Tenang
+phone-play-motion-normal = Normal
+phone-play-motion-full = Penuh
+phone-play-motion-still-why = Tidak ada yang bergerak. Halaman langsung berganti.
+phone-play-motion-calm-why = Gerakan lembut, dan sampul album diam.
+phone-play-motion-normal-why = Gerakan singkat dengan sedikit pantulan.
+phone-play-motion-full-why = Lebih banyak pantulan di mana-mana.
+phone-play-motion-try = Ketuk untuk mencoba
+phone-play-motion-glide = Daftar terus meluncur setelah digeser.
+phone-play-motion-stretch = Daftar lentur
+phone-play-motion-stretch-why = Daftar sedikit melar di ujung lalu memantul kembali.
+phone-play-motion-haptics = Getar saat saya mengetuk
+phone-play-motion-haptics-why = Terasa getaran kecil saat Anda memilih sesuatu.
+phone-play-motion-text = Ukuran dan font teks
+phone-play-motion-library = Koleksi Anda
+phone-play-motion-library-why = Lagu, album, dan artis
+phone-play-motion-scale = Memperbesar teks di Umbra, di atas ukuran teks ponsel Anda.
+phone-play-motion-contrast = Lebih mudah dibaca
+phone-play-motion-contrast-why = Membuat teks abu-abu seperti nama artis lebih terang.
+
+phone-play-bg-title = Latar pemutar
+phone-play-bg-flat = Satu warna, bukan warna-warna sampul. Sampulnya tetap ada.
+phone-play-bg-dim = Menggelapkan sampul terang supaya judul terbaca.
+phone-play-bg-drift = Warna di belakang lagu bergerak pelan selama diputar.
+phone-play-bg-pulse = Pendar makin terang saat musik makin keras.
+phone-play-bg-bars = Menampilkan batang bergerak di atas garis progres.
+phone-play-bg-still = Dijeda karena Gerakan dimatikan atau rendah.
+
+phone-play-video-song = Ganti ke lagu
+phone-play-video-watch = Tonton video
+phone-play-video-offline = Offline
+phone-play-video-lyrics = Lirik mengikuti rekaman lagunya.
+phone-play-video-this = Lagu ini
+phone-play-video-default = Tampilkan video
+phone-play-video-default-why = Menampilkan video di pemutar, dengan suaranya sendiri. Lebih boros data seluler.
+phone-play-video-album = Lagu, bukan video
+phone-play-video-album-why = Memutar lagu biasa kalau ada. Matikan untuk mendapat video musik.
+phone-play-video-quality = Angka lebih tinggi lebih tajam. Angka lebih rendah hemat data dan baterai.
+phone-play-video-frame = Ukuran gambar
+phone-play-video-fit = Gambar utuh
+phone-play-video-fill = Penuhi ruang
+phone-play-video-fit-why = Menampilkan seluruh video.
+phone-play-video-fill-why = Memotong tepinya supaya video memenuhi pemutar.
+phone-play-video-light = Pemutar berpendar dengan warna video.
+
+phone-play-art-network = Sampul bergerak dijeda di koneksi ini.
+phone-play-art-mobile = Pakai data seluler
+phone-play-art-mobile-why = Izinkan sampul bergerak di koneksi berkuota atau tak dikenal.
+phone-play-import-format = Pilih file LRC atau TXT hingga 2 MB.
+phone-play-import-time = Ada penanda waktu di luar batas. Periksa waktu dan geserannya.
+phone-play-import-limits = Pakai teks biasa, hingga 8.192 baris dan 4 KB per baris.
+phone-play-import-untimed = Tambahkan penanda waktu di baris { $line }, atau hapus semuanya untuk teks biasa.
+phone-play-save-failed = Lirik gagal disimpan. Buka lagi editornya untuk mencoba.
+phone-play-motion-system = Animasi di ponsel Anda dimatikan. Pilihan Anda tersimpan.
+phone-play-motion-power = Gerakan dijeda selagi ponsel menghemat daya atau mendinginkan diri.
+
+phone-play-edit-discard = Buang draf
+phone-play-edit-discard-why = Buang teks yang belum disimpan ini? Lirik tersimpan Anda tetap seperti semula.
+phone-play-edit-retry = Draf Anda masih ada. Lihat pratinjaunya untuk mencoba menyimpan lagi.
+phone-play-edit-saving = Menyimpan lirik Anda…
+phone-play-edit-paste-limit = Teks ini terlalu panjang untuk diedit di sini. Impor saja file LRC atau TXT hingga 2 MB.
+phone-play-edit-copy-limit = Lirik ini terlalu panjang untuk disalin sekaligus. Ketuk baris yang lebih pendek untuk menyalin.
+
+phone-play-queue-invite = Masukkan kode atau tempel tautan undangan.
+phone-play-people = { $count ->
+   *[other] { $count } orang
+    }
+phone-play-invite = Dengarkan bareng saya di Umbra. Buka Mendengarkan bersama dan masukkan { $code }, atau tempel tautan ini. { $link }
+phone-play-selected = { $count } dipilih
+phone-play-no-credits = Tidak ada kredit untuk lagu ini.
+phone-play-reverb-amount = Gema
+phone-play-hold-like = Lindungi suka saya
+phone-play-hold-why = Hati harus ditahan untuk menghapus suka.
+phone-play-queue-copy-failed = Gagal menyalin ke papan klip.

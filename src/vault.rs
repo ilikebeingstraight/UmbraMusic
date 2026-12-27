@@ -6,7 +6,7 @@
 //! secret is split over numbered entries: `name`, `name #2`, `name #3`, …
 //! Linux without a Secret Service running, a Keychain or a Credential Manager that
 //! refuses, and other systems keep the secret in a file only this user can read, in
-//! the data folder.
+//! the data folder. So does Android, sealed with a key that never leaves its Keystore.
 
 use std::path::Path;
 
@@ -14,12 +14,16 @@ const SERVICE: &str = "umbra-music";
 
 /// Every sign-in and secret the app saves, for taking them all off with it.
 #[cfg_attr(not(windows), allow(dead_code))]
-pub const NAMES: [&str; 6] = ["google session", "spotify sp_dc", "lastfm", "listenbrainz", "proxy", "sources"];
+pub const NAMES: [&str; 7] = ["google session", "spotify sp_dc", "spotify transfer identity", "lastfm", "listenbrainz", "proxy", "sources"];
 
 /// The credential names for `name`, scoped to the data folder when it isn't the
 /// default one (`YTM_DATA_DIR` dev profiles, tests), so those never share or touch
 /// the real sign-ins.
 fn key(name: &str, data_dir: &Path) -> String {
+    // An Android app has one folder, whose path can change.
+    if cfg!(target_os = "android") {
+        return name.to_owned();
+    }
     let default = directories::ProjectDirs::from("", "", "umbra-music").map(|d| d.data_dir().to_path_buf());
     if default.as_deref() == Some(data_dir) {
         name.to_owned()
@@ -115,14 +119,50 @@ mod file {
     /// What the file holds. Its mode keeps other users out where files have one; on
     /// Windows they don't, so there it's encrypted to the signed-in Windows user, as the
     /// Credential Manager's entries are: another account or another PC can't read it.
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "android")))]
     fn seal(secret: &[u8]) -> anyhow::Result<Vec<u8>> {
         Ok(secret.to_vec())
     }
 
-    #[cfg(not(windows))]
+    #[cfg(not(any(windows, target_os = "android")))]
     fn unseal(sealed: Vec<u8>) -> anyhow::Result<Vec<u8>> {
         Ok(sealed)
+    }
+
+    /// Without the Keystore it isn't saved at all, never as it is: a sign-in then lasts
+    /// until the app ends.
+    #[cfg(target_os = "android")]
+    fn seal(secret: &[u8]) -> anyhow::Result<Vec<u8>> {
+        crate::platform::get().seal(secret).ok_or_else(|| anyhow::anyhow!("Android's Keystore refused"))
+    }
+
+    #[cfg(target_os = "android")]
+    fn unseal(sealed: Vec<u8>) -> anyhow::Result<Vec<u8>> {
+        if unsealed(&sealed) {
+            return Ok(sealed);
+        }
+        crate::platform::get().unseal(&sealed).ok_or_else(|| anyhow::anyhow!("Android's Keystore can't open it"))
+    }
+
+    /// The first builds for phones saved a sign-in as it is, which is text. A sealed one, a
+    /// random start and a 16 byte check around it, never is.
+    #[cfg(any(target_os = "android", test))]
+    pub fn unsealed(saved: &[u8]) -> bool {
+        std::str::from_utf8(saved).is_ok()
+    }
+
+    /// Seals what such a build left. If the Keystore refuses it stays, and still counts.
+    #[cfg(target_os = "android")]
+    pub fn seal_old(key: &str, dir: &Path) {
+        let Ok(saved) = std::fs::read(path(key, dir)) else { return };
+        if !unsealed(&saved) {
+            return;
+        }
+        // Only once it's sure to open again: there is no other copy.
+        let opens = seal(&saved).and_then(unseal).is_ok_and(|back| back == saved);
+        if !opens || set(key, dir, &saved).is_err() {
+            log::warn!("{key} isn't sealed yet");
+        }
     }
 
     #[cfg(windows)]
@@ -285,6 +325,14 @@ pub fn get(name: &str, data_dir: &Path) -> Option<Vec<u8>> {
     })
 }
 
+/// An update of the app keeps its sign-ins. Before anything of the app reads or saves them.
+#[cfg(target_os = "android")]
+pub fn seal_old(data_dir: &Path) {
+    for name in NAMES {
+        file::seal_old(&key(name, data_dir), data_dir);
+    }
+}
+
 pub fn set(name: &str, data_dir: &Path, secret: &[u8]) -> anyhow::Result<()> {
     backend::set(&key(name, data_dir), data_dir, secret)
 }
@@ -322,6 +370,7 @@ mod tests {
             assert_eq!(files.len(), 1, "only the secret's file is left");
             let stored = std::fs::read(&files[0]).unwrap();
             assert!(!stored.windows(7).any(|w| w == b"SAPISID"), "{len} bytes saved in plain text");
+            assert!(super::file::unsealed(&secret) && !super::file::unsealed(&stored), "a phone can tell them apart");
             assert_eq!(super::file::get("test", &dir).unwrap().unwrap(), secret, "{len} bytes");
         }
         // One that isn't this user's (copied from another PC, or damaged) doesn't load.

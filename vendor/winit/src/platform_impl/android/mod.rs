@@ -329,7 +329,10 @@ impl<T: 'static> EventLoop<T> {
             }
         }
 
-        if self.running {
+        // ytm-rs: a paused activity that still has its window (picture-in-picture, the
+        // unfocused half of split screen) is on screen, and resizes and draws.
+        let visible = self.running || self.android_app.native_window().is_some();
+        if visible {
             if resized {
                 let size = if let Some(native_window) = self.android_app.native_window().as_ref() {
                     let width = native_window.width() as _;
@@ -384,6 +387,13 @@ impl<T: 'static> EventLoop<T> {
                     MotionAction::Up | MotionAction::PointerUp => Some(event::TouchPhase::Ended),
                     MotionAction::Move => Some(event::TouchPhase::Moved),
                     MotionAction::Cancel => Some(event::TouchPhase::Cancelled),
+                    // Umbra: TalkBack turns a finger into these. Nothing here listens to
+                    // them, and called handled they'd never reach the app's own view.
+                    MotionAction::HoverEnter
+                    | MotionAction::HoverMove
+                    | MotionAction::HoverExit => {
+                        return InputStatus::Unhandled;
+                    },
                     _ => {
                         None // TODO mouse events
                     },
@@ -433,6 +443,20 @@ impl<T: 'static> EventLoop<T> {
                     {
                         input_status = InputStatus::Unhandled
                     },
+                    // Umbra: Back belongs to the activity (MainActivity.java), as the back
+                    // gesture does.
+                    Keycode::Back => input_status = InputStatus::Unhandled,
+                    // Umbra: the button on a headphone cable, and a keyboard's media keys, go on to
+                    // the player's media session (Headset.java); held, the button is the assistant's.
+                    Keycode::Headsethook
+                    | Keycode::MediaPlayPause
+                    | Keycode::MediaPlay
+                    | Keycode::MediaPause
+                    | Keycode::MediaStop
+                    | Keycode::MediaNext
+                    | Keycode::MediaPrevious
+                    | Keycode::MediaRewind
+                    | Keycode::MediaFastForward => input_status = InputStatus::Unhandled,
                     keycode => {
                         let state = match key.action() {
                             KeyAction::Down => event::ElementState::Pressed,
@@ -548,8 +572,13 @@ impl<T: 'static> EventLoop<T> {
 
         self.pending_redraw |= self.redraw_flag.get_and_reset();
 
+        // ytm-rs: the app's own events (a media button reaching eframe) are handled with no
+        // window too, in the background; only redraws need one. Ignoring them left the app
+        // deaf to the media controls once nothing kept a timer running (paused).
+        let visible = self.running || self.android_app.native_window().is_some();
         timeout =
-            if self.running && (self.pending_redraw || self.user_events_receiver.has_incoming()) {
+            if (visible && self.pending_redraw) || self.user_events_receiver.has_incoming()
+            {
                 // If we already have work to do then we don't want to block on the next poll
                 Some(Duration::ZERO)
             } else {
@@ -579,9 +608,8 @@ impl<T: 'static> EventLoop<T> {
                     // a wake up here so we can ignore the wake up if there are no events/requests.
                     // We also ignore wake ups while suspended.
                     self.pending_redraw |= self.redraw_flag.get_and_reset();
-                    if !self.running
-                        || (!self.pending_redraw && !self.user_events_receiver.has_incoming())
-                    {
+                    let visible = self.running || self.android_app.native_window().is_some();
+                    if !(visible && self.pending_redraw) && !self.user_events_receiver.has_incoming() {
                         return;
                     }
                 },
@@ -915,13 +943,10 @@ impl Window {
 
     pub fn set_ime_cursor_area(&self, _position: Position, _size: Size) {}
 
-    pub fn set_ime_allowed(&self, allowed: bool) {
-        if allowed {
-            self.app.show_soft_input(true);
-        } else {
-            self.app.hide_soft_input(true);
-        }
-    }
+    // ytm-rs: the app shows the soft keyboard itself, for a view of its own that takes the
+    // keyboard's text (NativeActivity's takes key presses only): see `text_begin` in
+    // src/platform/mod.rs and TextInput.java.
+    pub fn set_ime_allowed(&self, _allowed: bool) {}
 
     pub fn set_ime_purpose(&self, _purpose: ImePurpose) {}
 

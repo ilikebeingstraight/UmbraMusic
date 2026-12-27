@@ -79,6 +79,7 @@ pub struct Song {
     pub album: Option<(Option<String>, String)>,
     pub length_ms: Option<u64>,
     pub art: Option<String>,
+    pub explicit: bool,
 }
 
 impl Song {
@@ -90,8 +91,100 @@ impl Song {
             album: t.album.as_ref().map(|a| (a.id.clone(), a.name.clone())),
             length_ms: t.duration.map(|d| d as u64 * 1000),
             art: crate::backend::art_url(t),
+            explicit: t.explicit,
         }
     }
+
+    /// The song as the app's lists have them.
+    pub fn track(self) -> crate::model::Track {
+        use crate::model::{Link, Thumb, Track};
+        let link = |(id, name)| Link { name, id };
+        Track {
+            id: self.id,
+            title: self.title,
+            explicit: self.explicit,
+            artists: self.artists.into_iter().map(link).collect(),
+            album: self.album.map(link),
+            duration: self.length_ms.map(|ms| (ms / 1000) as u32),
+            thumbs: self.art.map(|url| Thumb { url, width: 544, height: 544 }).into_iter().collect(),
+            ..Default::default()
+        }
+    }
+}
+
+/// A song, and how many of its plays count ([`counts`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Played {
+    pub song: Song,
+    pub plays: u32,
+}
+
+/// The songs played most since `since_ms` (unix time; 0: ever), the most played first and of
+/// those the one heard longest. It reads the file on its own, beside the writer: not for the
+/// UI's thread.
+#[cfg(test)]
+pub fn most_played(dir: &Path, since_ms: u64, most: usize) -> anyhow::Result<Vec<Played>> {
+    ranking(dir, since_ms, most, false)
+}
+
+/// Exclude unclassified legacy plays before taking a limited chart.
+pub fn ranking(dir: &Path, since_ms: u64, most: usize, hide_explicit: bool) -> anyhow::Result<Vec<Played>> {
+    let path = dir.join(FILE);
+    if !path.exists() {
+        return Ok(Vec::new());
+    }
+    let db = Connection::open_with_flags(&path, rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX)?;
+    db.busy_timeout(Duration::from_secs(2))?;
+    // Just made and still empty, or a newer version's.
+    if schema(&db)? != SCHEMA {
+        return Ok(Vec::new());
+    }
+    let mut sums: std::collections::HashMap<String, (u32, i64)> = Default::default();
+    let query = "SELECT p.song_id, p.heard_ms, coalesce(p.length_ms, s.length_ms) FROM plays p JOIN songs s ON s.id = p.song_id WHERE p.started_ms >= ?1";
+    let mut plays = if hide_explicit {
+        if !has_explicit(&db)? {
+            return Ok(Vec::new());
+        }
+        db.prepare(&format!("{query} AND s.explicit = 0"))?
+    } else {
+        db.prepare(query)?
+    };
+    let mut rows = plays.query([since_ms as i64])?;
+    while let Some(r) = rows.next()? {
+        let (heard, length): (i64, Option<i64>) = (r.get(1)?, r.get(2)?);
+        if counts(heard.max(0) as u64, length.map(|l| l.max(0) as u64)) {
+            let sum = sums.entry(r.get(0)?).or_default();
+            *sum = (sum.0 + 1, sum.1 + heard);
+        }
+    }
+    let mut top: Vec<_> = sums.into_iter().collect();
+    // The id last, so that it's the same one each time.
+    top.sort_by(|(a_id, a), (b_id, b)| b.cmp(a).then_with(|| a_id.cmp(b_id)));
+    // A read-only chart may open an old history before the writer has upgraded it.
+    let mut song = db.prepare(if has_explicit(&db)? {
+        "SELECT title, album_id, album, length_ms, art, coalesce(explicit, 0) FROM songs WHERE id = ?1"
+    } else {
+        "SELECT title, album_id, album, length_ms, art, 0 FROM songs WHERE id = ?1"
+    })?;
+    let mut artists = db.prepare("SELECT artist_id, name FROM song_artists WHERE song_id = ?1 ORDER BY pos")?;
+    top.into_iter()
+        .take(most)
+        .map(|(id, (plays, _))| {
+            let by = artists.query_map([&id], |r| Ok((r.get(0)?, r.get(1)?)))?.collect::<Result<Vec<_>, _>>()?;
+            let song = song.query_row([&id], |r| {
+                Ok(Song {
+                    id: id.clone(),
+                    title: r.get(0)?,
+                    artists: by,
+                    album: r.get::<_, Option<String>>(2)?.map(|name| r.get(1).map(|id| (id, name))).transpose()?,
+                    length_ms: r.get::<_, Option<i64>>(3)?.map(|l| l.max(0) as u64),
+                    art: r.get(4)?,
+                    explicit: r.get(5)?,
+                })
+            })?;
+            Ok(Played { song, plays })
+        })
+        .collect()
 }
 
 /// Where a play came from: an album, a playlist, an artist's songs…
@@ -114,7 +207,7 @@ enum Msg {
     /// cleared).
     Drop,
     Clear,
-    Export(PathBuf),
+    Export(anyhow::Result<PathBuf>, Option<egui::Context>),
     Quit,
 }
 
@@ -257,7 +350,21 @@ impl History {
     }
 
     pub fn export(&self, path: PathBuf) {
-        let _ = self.tx.send(Msg::Export(path));
+        let _ = self.tx.send(Msg::Export(Ok(path), None));
+    }
+
+    /// Ask off the UI thread, then hand the snapshot to the same writer as on desktop.
+    pub fn choose_export(&self, ctx: egui::Context) {
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let path = crate::ui::picking(|| crate::filepick::save(crate::filepick::FileDialog::new()
+                .set_title(crate::tr!("settings-export-history"))
+                .add_filter("JSON Lines", &["jsonl"])
+                .set_file_name("listening history.jsonl")));
+            if let Some(path) = path.transpose() {
+                let _ = tx.send(Msg::Export(path, Some(ctx)));
+            }
+        });
     }
 
     /// The app closes: the play going on ends `Quit`, and the writer finishes (waited for
@@ -290,8 +397,11 @@ fn run(dir: &Path, status: &AudioStatus, rx: &Receiver<Msg>, notes: &Sender<Note
             // Nothing is kept this run; say so if asked for anything.
             while let Ok(m) = rx.recv() {
                 match m {
-                    Msg::Clear | Msg::Export(_) => {
+                    Msg::Clear | Msg::Export(..) => {
                         let _ = notes.send(Note::Failed(format!("{e:#}")));
+                        if let Msg::Export(_, ctx) = m {
+                            wake(ctx);
+                        }
                     }
                     Msg::Quit => return,
                     _ => {}
@@ -304,7 +414,9 @@ fn run(dir: &Path, status: &AudioStatus, rx: &Receiver<Msg>, notes: &Sender<Note
     let mut row: Option<Row> = None;
     let heard = |r: &Row| status.listened_us().saturating_sub(r.since) / 1000;
     loop {
-        let msg = match rx.recv_timeout(TICK) {
+        // With no play going on there's nothing to note, and no reason to wake up.
+        let next = if row.is_some() { rx.recv_timeout(TICK) } else { rx.recv().map_err(|_| crossbeam_channel::RecvTimeoutError::Disconnected) };
+        let msg = match next {
             Ok(m) => m,
             Err(crossbeam_channel::RecvTimeoutError::Timeout) => {
                 if let Some(r) = &mut row {
@@ -352,15 +464,38 @@ fn run(dir: &Path, status: &AudioStatus, rx: &Receiver<Msg>, notes: &Sender<Note
                     Err(e) => Note::Failed(format!("{e:#}")),
                 });
             }
-            Msg::Export(path) => {
+            Msg::Export(path, ctx) => {
+                let path = match path {
+                    Ok(path) => path,
+                    Err(e) => {
+                        let _ = notes.send(Note::Failed(e.to_string()));
+                        wake(ctx);
+                        continue;
+                    }
+                };
                 if let Some(r) = &mut row {
                     let heard_ms = heard(r);
                     log_err(save_progress(&db, r, heard_ms));
                 }
                 let _ = notes.send(match export(&db, &path) {
+                    #[cfg(target_os = "android")]
+                    Ok(n) => {
+                        // A cloud picker can stay open while other plays need to be recorded.
+                        let notes = notes.clone();
+                        std::thread::spawn(move || {
+                            let _ = notes.send(match crate::filepick::finish(&path) {
+                                Ok(()) => Note::Exported(n),
+                                Err(e) => Note::Failed(e.to_string()),
+                            });
+                            wake(ctx);
+                        });
+                        continue;
+                    }
+                    #[cfg(not(target_os = "android"))]
                     Ok(n) => Note::Exported(n),
                     Err(e) => Note::Failed(format!("{e:#}")),
                 });
+                wake(ctx);
             }
             Msg::Quit => {
                 if let Some(r) = row.take() {
@@ -369,6 +504,12 @@ fn run(dir: &Path, status: &AudioStatus, rx: &Receiver<Msg>, notes: &Sender<Note
                 break;
             }
         }
+    }
+}
+
+fn wake(ctx: Option<egui::Context>) {
+    if let Some(ctx) = ctx && crate::platform::get().on_screen() {
+        ctx.request_repaint();
     }
 }
 
@@ -447,7 +588,21 @@ fn schema(db: &Connection) -> rusqlite::Result<i32> {
     db.pragma_query_value(None, "user_version", |r| r.get(0))
 }
 
+fn has_explicit(db: &Connection) -> rusqlite::Result<bool> {
+    db.query_row("SELECT EXISTS(SELECT 1 FROM pragma_table_info('songs') WHERE name = 'explicit')", [], |r| r.get(0))
+}
+
 fn migrate(db: &Connection) -> anyhow::Result<()> {
+    create_if_empty(db)?;
+    // The column is optional for older clients. Keep their schema version so they
+    // can still open the history and insert songs without providing the badge.
+    if !has_explicit(db)? {
+        db.execute_batch("ALTER TABLE songs ADD COLUMN explicit INTEGER")?;
+    }
+    Ok(())
+}
+
+fn create_if_empty(db: &Connection) -> anyhow::Result<()> {
     if schema(db)? < 1 {
         db.execute_batch(
             "BEGIN;
@@ -492,14 +647,16 @@ fn length(song: &Song) -> Option<i64> {
     song.length_ms.map(|l| l as i64)
 }
 
-/// Keep the song's latest name, album and artists.
+/// Keep the song's latest name, album and artists. A source without a badge
+/// mustn't undo a known explicit flag for the same recording.
 fn upsert_song(db: &Connection, song: &Song) -> anyhow::Result<()> {
     db.execute(
-        "INSERT INTO songs (id, title, album_id, album, length_ms, art) VALUES (?1, ?2, ?3, ?4, ?5, ?6)
+        "INSERT INTO songs (id, title, album_id, album, length_ms, art, explicit) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
          ON CONFLICT(id) DO UPDATE SET title = excluded.title,
             album_id = coalesce(excluded.album_id, album_id), album = coalesce(excluded.album, album),
-            length_ms = coalesce(excluded.length_ms, length_ms), art = coalesce(excluded.art, art)",
-        params![song.id, song.title, song.album.as_ref().and_then(|a| a.0.as_deref()), song.album.as_ref().map(|a| &a.1), length(song), song.art],
+            length_ms = coalesce(excluded.length_ms, length_ms), art = coalesce(excluded.art, art),
+            explicit = max(coalesce(explicit, 0), excluded.explicit)",
+        params![song.id, song.title, song.album.as_ref().and_then(|a| a.0.as_deref()), song.album.as_ref().map(|a| &a.1), length(song), song.art, song.explicit],
     )?;
     if !song.artists.is_empty() {
         db.execute("DELETE FROM song_artists WHERE song_id = ?1", [&song.id])?;
@@ -559,7 +716,8 @@ fn clear(db: &Connection, dir: &Path) -> anyhow::Result<()> {
     let mut result = std::fs::read_dir(dir).and_then(|entries| {
         for entry in entries {
             let entry = entry?;
-            if entry.file_name().to_string_lossy().starts_with(DAMAGED) {
+            let name = entry.file_name();
+            if name.to_string_lossy().starts_with(DAMAGED) || unfinished_backup(&name.to_string_lossy()) {
                 files.push(entry.path());
             }
         }
@@ -625,8 +783,18 @@ fn export(db: &Connection, path: &Path) -> anyhow::Result<usize> {
     result
 }
 
+fn unfinished_backup(name: &str) -> bool {
+    name.strip_prefix(".history-backup-").and_then(|n| n.strip_suffix(".tmp"))
+        .is_some_and(|id| id.len() == 36 && uuid::Uuid::parse_str(id).is_ok())
+}
+
 /// A fresh copy of the history once a week, for a damaged one to be put back from.
 fn backup_if_due(db: &Connection, dir: &Path) {
+    for entry in std::fs::read_dir(dir).into_iter().flatten().flatten() {
+        if unfinished_backup(&entry.file_name().to_string_lossy()) {
+            let _ = std::fs::remove_file(entry.path());
+        }
+    }
     let backup = dir.join(BACKUP);
     let age = std::fs::metadata(&backup).and_then(|m| m.modified()).ok().and_then(|t| t.elapsed().ok());
     if age.is_some_and(|a| a < BACKUP_EVERY) {
@@ -655,7 +823,7 @@ mod tests {
     use super::*;
 
     fn song(id: &str) -> Song {
-        Song { id: id.into(), title: format!("Song {id}"), artists: vec![(Some("UC1".into()), "Artist".into())], album: None, length_ms: Some(200_000), art: None }
+        Song { id: id.into(), title: format!("Song {id}"), artists: vec![(Some("UC1".into()), "Artist".into())], album: None, length_ms: Some(200_000), art: None, explicit: false }
     }
 
     fn temp_dir() -> PathBuf {
@@ -700,6 +868,89 @@ mod tests {
         }
         let db = open(&dir).unwrap();
         assert_eq!(plays(&db), vec![("a".into(), 42_000, "crash".into())]);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn old_history_can_be_read_before_and_after_the_badge_upgrade() {
+        let dir = temp_dir();
+        {
+            let db = Connection::open(dir.join(FILE)).unwrap();
+            create_if_empty(&db).unwrap();
+            assert!(!has_explicit(&db).unwrap());
+            db.execute_batch(
+                "INSERT INTO songs (id, title, length_ms) VALUES ('old', 'Original', 200000);
+                 INSERT INTO plays (song_id, started_ms, utc_offset_min, heard_ms, ended) VALUES ('old', 1, 0, 200000, 'done');",
+            ).unwrap();
+        }
+        let before = most_played(&dir, 0, 5).unwrap();
+        assert_eq!(before.len(), 1);
+        assert_eq!(before[0].song.title, "Original");
+        assert!(!before[0].song.explicit);
+        assert!(ranking(&dir, 0, 1, true).unwrap().is_empty());
+        {
+            let db = open(&dir).unwrap();
+            assert!(has_explicit(&db).unwrap());
+            assert_eq!(schema(&db).unwrap(), 1);
+            // Old writers still omit the column.
+            db.execute("INSERT INTO songs (id, title) VALUES ('b', 'Second')", []).unwrap();
+            assert_eq!(most_played(&dir, 0, 5).unwrap(), before);
+        }
+        drop(open(&dir).unwrap());
+        assert_eq!(most_played(&dir, 0, 5).unwrap(), before);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn most_played_keeps_an_explicit_badge_even_after_a_play_without_one() {
+        let dir = temp_dir();
+        let mut db = open(&dir).unwrap();
+        let marked = crate::model::Track { explicit: true, ..song("a").track() };
+        for s in [song("a"), Song::of(&marked), song("a"), song("b")] {
+            let row = begin(&mut db, &s, None, None, 1).unwrap();
+            finish(&db, row, 200_000, End::Done).unwrap();
+        }
+        drop(db);
+        let top = most_played(&dir, 0, 5).unwrap();
+        assert_eq!(top.len(), 2);
+        assert_eq!(top[0].plays, 3);
+        assert!(top[0].song.clone().track().explicit);
+        assert!(!top[1].song.clone().track().explicit);
+        assert_eq!(ranking(&dir, 0, 1, true).unwrap()[0].song.id, top[1].song.id);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn the_weeks_most_played_song_isnt_the_one_of_all_time() {
+        let dir = temp_dir();
+        assert_eq!(most_played(&dir, 0, 5).unwrap(), vec![], "without a history there is none");
+        let mut db = open(&dir).unwrap();
+        assert_eq!(most_played(&dir, 0, 5).unwrap(), vec![]);
+        let mut play = |id: &str, at: u64, heard: u64| {
+            let row = begin(&mut db, &song(id), None, None, at).unwrap();
+            finish(&db, row, heard, End::Done).unwrap();
+        };
+        for at in 0..5 {
+            play("old", at, 200_000);
+        }
+        for at in [1000, 2000, 3000] {
+            play("new", at, 150_000);
+        }
+        play("once", 2500, 200_000);
+        // Skipped again and again isn't liked.
+        for at in 3000..3010 {
+            play("skipped", at, 20_000);
+        }
+        // Beside the writer, which still has it open.
+        let names = |since| most_played(&dir, since, 5).unwrap().into_iter().map(|p| (p.song.id, p.plays)).collect::<Vec<_>>();
+        assert_eq!(names(1000), [("new".into(), 3), ("once".into(), 1)]);
+        assert_eq!(names(0), [("old".into(), 5), ("new".into(), 3), ("once".into(), 1)]);
+        assert_eq!(names(4000), []);
+        let top = most_played(&dir, 0, 1).unwrap();
+        assert_eq!(top, [Played { song: song("old"), plays: 5 }], "with all that's kept of it");
+        let t = top[0].song.clone().track();
+        assert_eq!((t.id.as_str(), t.artist_line().as_str(), t.duration), ("old", "Artist", Some(200)));
+        drop(db);
         let _ = std::fs::remove_dir_all(&dir);
     }
 
@@ -824,7 +1075,7 @@ mod tests {
     fn clear_takes_the_backup_and_damaged_files_too() {
         let dir = temp_dir();
         let db = open(&dir).unwrap();
-        let gone = [BACKUP, "history-damaged-1.db", "history-damaged-1.db-wal", "history-damaged-1.db-shm", "history-damaged-2.db"];
+        let gone = [BACKUP, ".history-backup-27abbdda-119a-408f-937a-a1dab20c5703.tmp", "history-damaged-1.db", "history-damaged-1.db-wal", "history-damaged-1.db-shm", "history-damaged-2.db"];
         for name in gone {
             std::fs::write(dir.join(name), b"plays").unwrap();
         }

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The card (Island). Nothing in it is stretched: what there is of width goes to the names, the line and the room between the buttons. Letters in dp, for its height is set. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/card" android:layout_width="match_parent" android:layout_height="166dp" android:background="@drawable/card" android:clipToOutline="true">
+  <ImageView android:id="@+id/back" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="centerCrop"/>
+  <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="14dp" android:paddingBottom="8dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="60dp" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp">
+      <ImageView android:id="@+id/cover" android:layout_width="60dp" android:layout_height="60dp" android:scaleType="fitCenter"/>
+      <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="13dp" android:orientation="vertical">
+        <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:textStyle="bold" android:textSize="18dp" android:textColor="#FFF4F5F8" android:fontFamily="sans-serif" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/artist" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="3dp" android:textSize="13dp" android:textColor="#C7FFFFFF" android:fontFamily="sans-serif" android:includeFontPadding="false"/>
+        <TextView android:id="@+id/coming" android:layout_width="match_parent" android:layout_height="wrap_content" android:singleLine="true" android:ellipsize="end" android:layout_marginTop="4dp" android:textSize="11.5dp" android:textColor="#AAFFFFFF" android:fontFamily="sans-serif-medium" android:includeFontPadding="false"/>
+      </LinearLayout>
+      <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_gravity="top" android:layout_marginStart="10dp" android:layout_marginTop="2dp" android:text="UMBRA" android:textSize="8dp" android:letterSpacing="0.2" android:textColor="#8CFFFFFF" android:textStyle="bold" android:includeFontPadding="false" android:importantForAccessibility="no"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp">
+      <Chronometer android:id="@+id/time" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11.5dp" android:textColor="#B3FFFFFF" android:includeFontPadding="false"/>
+      <TextView android:id="@+id/elapsed" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11.5dp" android:textColor="#B3FFFFFF" android:includeFontPadding="false" android:visibility="gone"/>
+      <ProgressBar android:id="@+id/line" style="?android:attr/progressBarStyleHorizontal" android:layout_width="0dp" android:layout_height="3dp" android:layout_weight="1" android:layout_marginStart="10dp" android:layout_marginEnd="10dp" android:minHeight="3dp" android:maxHeight="3dp" android:progressDrawable="@drawable/line" android:importantForAccessibility="no"/>
+      <TextView android:id="@+id/length" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textSize="11.5dp" android:textColor="#B3FFFFFF" android:includeFontPadding="false"/>
+    </LinearLayout>
+    <LinearLayout android:layout_width="match_parent" android:layout_height="50dp" android:orientation="horizontal" android:baselineAligned="false" android:paddingStart="6dp" android:paddingEnd="6dp">
+      <ImageView android:id="@+id/like" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="center" android:background="@drawable/tap" android:src="@drawable/ic_heart" android:contentDescription="@string/like"/>
+      <ImageView android:id="@+id/previous" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="center" android:background="@drawable/tap" android:src="@drawable/ic_previous" android:contentDescription="@string/previous"/>
+      <ImageView android:id="@+id/play" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="center" android:background="@drawable/tap_play" android:src="@drawable/ic_play_disc" android:contentDescription="@string/play"/>
+      <ImageView android:id="@+id/next" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="center" android:background="@drawable/tap" android:src="@drawable/ic_next" android:contentDescription="@string/next"/>
+      <ImageView android:id="@+id/shuffle" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:scaleType="center" android:background="@drawable/tap" android:src="@drawable/ic_shuffle" android:contentDescription="@string/shuffle"/>
+    </LinearLayout>
+  </LinearLayout>
+</FrameLayout>

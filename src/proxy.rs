@@ -4,7 +4,8 @@
 //!
 //! - System: whatever Windows is set to (Settings › Network › Proxy), else the
 //!   `HTTPS_PROXY`/`ALL_PROXY`/`HTTP_PROXY` environment variables, else direct. On
-//!   Linux and macOS, just those variables.
+//!   Linux and macOS, just those variables. Android asks the system selector
+//!   for each destination, including destinations excluded from the proxy.
 //! - Off: always direct.
 //! - Custom: `http://host:port` or `socks5://host:port`, optionally `user:pass@`.
 //!
@@ -104,10 +105,27 @@ pub fn save(data_dir: &Path, s: &Setting) -> anyhow::Result<()> {
             "custom"
         }
     };
-    if !matches!(s, Setting::Custom(_)) {
+    let path = data_dir.join("proxy");
+    // A replacement credential is already committed by the vault's atomic write.
+    if mode == "custom" && std::fs::read_to_string(&path).is_ok_and(|v| v.trim() == mode) {
+        return Ok(());
+    }
+    let temp = data_dir.join(format!(".proxy-{}.tmp", uuid::Uuid::new_v4()));
+    let commit = || -> std::io::Result<()> {
+        use std::io::Write;
+        let mut file = std::fs::File::create_new(&temp)?;
+        file.write_all(mode.as_bytes())?;
+        file.sync_all()?;
+        drop(file);
+        std::fs::rename(&temp, &path)
+    };
+    if let Err(e) = commit() {
+        let _ = std::fs::remove_file(temp);
+        return Err(e.into());
+    }
+    if mode != "custom" {
         crate::vault::delete(VAULT, data_dir);
     }
-    std::fs::write(data_dir.join("proxy"), mode)?;
     Ok(())
 }
 
@@ -147,16 +165,11 @@ impl std::fmt::Display for BadAddress {
 
 impl std::error::Error for BadAddress {}
 
-/// The URL with any password hidden, for logs and the settings page.
+/// Only the endpoint is safe to show in logs and on the settings page.
 pub fn redact(u: &url::Url) -> String {
     let host = u.host_str().unwrap_or_default();
     let port = u.port_or_known_default().map(|p| format!(":{p}")).unwrap_or_default();
-    let user = match (u.username(), u.password()) {
-        ("", _) => String::new(),
-        (name, Some(_)) => format!("{}:•••@", percent(name)),
-        (name, None) => format!("{}@", percent(name)),
-    };
-    format!("{}://{user}{host}{port}", u.scheme())
+    format!("{}://{host}{port}", u.scheme())
 }
 
 /// Route a client through the active setting.
@@ -183,6 +196,16 @@ impl Shared {
 static CIRCUIT: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
 static HTTP: std::sync::RwLock<Option<Shared>> = std::sync::RwLock::new(None);
 
+#[cfg(target_os = "android")]
+static NETWORK_CHANGED: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Android's proxy broadcast. Leave the old pool alone until a request needs
+/// the new one, without blocking the main thread or waking the app.
+#[cfg(target_os = "android")]
+pub(crate) fn system_changed() {
+    NETWORK_CHANGED.store(true, std::sync::atomic::Ordering::Release);
+}
+
 /// Which exit is in use: it changes with each switch (`new_circuit`).
 pub fn circuit() -> u32 {
     CIRCUIT.load(std::sync::atomic::Ordering::Relaxed)
@@ -195,6 +218,10 @@ pub fn http() -> reqwest::Client {
 }
 
 fn shared<T>(get: impl FnOnce(&Shared) -> T) -> T {
+    #[cfg(target_os = "android")]
+    if matches!(active(), Setting::System) && NETWORK_CHANGED.swap(false, std::sync::atomic::Ordering::AcqRel) {
+        *HTTP.write().unwrap() = None;
+    }
     if let Some(s) = HTTP.read().unwrap().as_ref() {
         return get(s);
     }
@@ -274,6 +301,9 @@ fn build_for(n: u32, via: Option<url::Url>) -> reqwest::Client {
 /// Whether the proxy can be asked for another exit: a SOCKS proxy without a sign-in
 /// of its own, i.e. Tor (which isolates circuits by username).
 pub fn can_switch_exit() -> bool {
+    if cfg!(target_os = "android") && matches!(active(), Setting::System) {
+        return false;
+    }
     active().resolve().is_some_and(|p| p.scheme().starts_with("socks") && p.username().is_empty())
 }
 
@@ -308,13 +338,49 @@ pub async fn new_circuit(available: impl AsyncFn(&reqwest::Client) -> bool) -> b
 }
 
 fn apply_with(b: reqwest::ClientBuilder, s: &Setting) -> reqwest::ClientBuilder {
+    #[cfg(target_os = "android")]
+    if matches!(s, Setting::System) {
+        return apply_via(b, s, None);
+    }
     apply_via(b, s, s.resolve())
+}
+
+#[cfg(any(test, target_os = "android"))]
+fn selected_proxy(dest: &url::Url, select: impl FnOnce(&str) -> Option<String>) -> Result<Option<url::Url>, ()> {
+    let origin = dest.origin().ascii_serialization();
+    let choice = select(&origin).ok_or(())?;
+    if choice == "DIRECT" {
+        return Ok(None);
+    }
+    let proxy = url::Url::parse(&choice).map_err(|_| ())?;
+    if !matches!(proxy.scheme(), "http" | "socks5h") || proxy.host().is_none() || has_login(&proxy)
+        || proxy.port_or_known_default().unwrap_or(0) == 0 || proxy.query().is_some() || proxy.fragment().is_some()
+        || !matches!(proxy.path(), "" | "/")
+    {
+        return Err(());
+    }
+    Ok(Some(proxy))
+}
+
+#[cfg(target_os = "android")]
+fn android_proxy(dest: &url::Url) -> Result<Option<url::Url>, ()> {
+    selected_proxy(dest, crate::platform::android::system_proxy)
 }
 
 /// `apply_with`, once `s` is resolved: to `via`.
 fn apply_via(b: reqwest::ClientBuilder, s: &Setting, via: Option<url::Url>) -> reqwest::ClientBuilder {
     match (s, via) {
+        #[cfg(target_os = "android")]
+        (Setting::System, _) => b.no_proxy().proxy(reqwest::Proxy::custom(|dest| {
+            match android_proxy(dest) {
+                Ok(proxy) => proxy.map(|p| p.to_string()),
+                // reqwest treats None as permission to connect directly. An
+                // unavailable selector must fail locally instead (port 0).
+                Err(()) => Some("http://127.0.0.1:0".to_owned()),
+            }
+        })),
         // Outside Windows that's the environment, which reqwest reads by itself (NO_PROXY too).
+        #[cfg(not(target_os = "android"))]
         (Setting::System, _) if cfg!(not(windows)) => b,
         (_, Some(p)) => match reqwest::Proxy::all(p.as_str()) {
             Ok(proxy) => b.proxy(proxy),
@@ -428,7 +494,7 @@ async fn relay_one(client: &mut TcpStream) -> anyhow::Result<()> {
 /// A sign-in window's webview; there is none on Windows. WebKitGTK goes by the desktop's
 /// proxy settings, which outside GNOME and KDE are usually none: it's told whichever
 /// proxy is in effect.
-#[cfg(not(windows))]
+#[cfg(not(any(windows, target_os = "android")))]
 pub fn webview(b: wry::WebViewBuilder<'_>) -> wry::WebViewBuilder<'_> {
     #[cfg(target_os = "linux")]
     if let Some(p) = webkit_proxy() {
@@ -467,7 +533,17 @@ fn has_login(p: &url::Url) -> bool {
 /// A TCP connection to `host:port`, through the active proxy when there is one.
 /// Used for Listen together's WebSocket, which reqwest doesn't carry.
 pub async fn connect(host: &str, port: u16) -> anyhow::Result<TcpStream> {
-    let Some(p) = active().resolve().or_else(env_proxy) else {
+    #[cfg(target_os = "android")]
+    let via = if matches!(active(), Setting::System) {
+        let scheme = if port == 80 { "http" } else { "https" };
+        let dest = url::Url::parse(&format!("{scheme}://{host}:{port}"))?;
+        android_proxy(&dest).map_err(|_| anyhow::anyhow!(crate::tr!("phone-set-safe-system-proxy")))?
+    } else {
+        active().resolve()
+    };
+    #[cfg(not(target_os = "android"))]
+    let via = active().resolve().or_else(env_proxy);
+    let Some(p) = via else {
         return Ok(TcpStream::connect((host, port)).await?);
     };
     let (ph, pp) = (p.host_str().unwrap_or_default().to_owned(), p.port_or_known_default().unwrap_or(8080));
@@ -595,7 +671,12 @@ pub fn system() -> Option<url::Url> {
         };
         parse(&addr).ok()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "android")]
+    {
+        // A representative endpoint for status messages. Requests are routed individually.
+        android_proxy(&url::Url::parse("https://music.youtube.com/").ok()?).ok().flatten()
+    }
+    #[cfg(not(any(windows, target_os = "android")))]
     env_var(&["HTTPS_PROXY", "https_proxy"]).or_else(|| env_var(&["ALL_PROXY", "all_proxy"]))
 }
 
@@ -622,6 +703,11 @@ fn windows_proxy() -> Option<(bool, String)> {
 
 /// Try a setting before saving it: one request through it to YouTube Music.
 pub async fn test(s: &Setting) -> anyhow::Result<Duration> {
+    #[cfg(target_os = "android")]
+    if matches!(s, Setting::System) {
+        android_proxy(&url::Url::parse("https://music.youtube.com/")?)
+            .map_err(|_| anyhow::anyhow!(crate::tr!("phone-set-safe-system-proxy")))?;
+    }
     if let Setting::Custom(u) = s {
         parse(u)?;
     }
@@ -635,7 +721,8 @@ pub async fn test(s: &Setting) -> anyhow::Result<Duration> {
     let took = t0.elapsed();
     // Reaching YouTube isn't enough: where the proxy comes out, YouTube Music must be offered.
     if !crate::ytmapi::offered(&http).await? {
-        let tor = s.resolve().is_some_and(|p| p.scheme().starts_with("socks") && p.username().is_empty());
+        let tor = !(cfg!(target_os = "android") && matches!(s, Setting::System))
+            && s.resolve().is_some_and(|p| p.scheme().starts_with("socks") && p.username().is_empty());
         anyhow::ensure!(tor, "it connects, but YouTube Music isn't available where this proxy comes out. Try a server in another country.");
         log::info!("proxy test: this exit isn't offered YouTube Music; the app switches exits by itself");
     }
@@ -668,6 +755,22 @@ fn plain(e: reqwest::Error, proxy: Option<&url::Url>) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn system_selection_is_per_origin_and_excludes_request_secrets() {
+        let dest = url::Url::parse("https://user:pass@music.invalid/a?token=private").unwrap();
+        let select = |origin: &str| {
+            assert_eq!(origin, "https://music.invalid");
+            Some("http://wifi.invalid:3128".to_owned())
+        };
+        assert_eq!(selected_proxy(&dest, select).unwrap().unwrap().port(), Some(3128));
+        assert_eq!(selected_proxy(&dest, |_| Some("DIRECT".into())), Ok(None));
+        let local = url::Url::parse("http://printer.local:8000/").unwrap();
+        assert_eq!(selected_proxy(&local, |s| (s == "http://printer.local:8000").then(|| "DIRECT".into())), Ok(None));
+        assert!(selected_proxy(&dest, |_| None).is_err());
+        assert!(selected_proxy(&dest, |_| Some("http://wifi.invalid:0".into())).is_err());
+        assert!(selected_proxy(&dest, |_| Some("socks5h://[::1]:1080".into())).unwrap().is_some());
+    }
 
     /// A line where finding YouTube's servers takes 6 s (#777): the client waits for it
     /// rather than give up on the first contact. Time is paused, so the wait is instant.
@@ -755,7 +858,7 @@ mod tests {
         assert_eq!(why("not a url at all"), BadAddress::NotOne);
         assert_eq!(why("socks5://"), BadAddress::NoHost);
         let u = parse("http://me:secret@host:3128").unwrap();
-        assert_eq!(redact(&u), "http://me:•••@host:3128");
+        assert_eq!(redact(&u), "http://host:3128");
     }
 
     #[test]

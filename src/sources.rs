@@ -269,6 +269,11 @@ pub fn loaded() -> bool {
     CURRENT.read().unwrap_or_else(|e| e.into_inner()).is_some()
 }
 
+#[cfg(test)]
+pub(crate) fn stage_sources(list: &[UserSource]) {
+    set_current(list);
+}
+
 fn set_current(list: &[UserSource]) {
     *CURRENT.write().unwrap_or_else(|e| e.into_inner()) = Some(list.into());
     STATE.clear();
@@ -397,6 +402,14 @@ async fn place(state: &State, url: &Url) -> Class {
     found
 }
 
+fn loopback(url: &Url) -> bool {
+    match url.host() {
+        Some(url::Host::Ipv4(ip)) => ip.is_loopback(),
+        Some(url::Host::Ipv6(ip)) => ip.is_loopback(),
+        _ => false,
+    }
+}
+
 /// Whether `url` may be fetched for a source that's local (`from_local`) or on the
 /// internet: the rule for a source's own address, for the audio it points at and for
 /// every redirect on the way.
@@ -404,6 +417,7 @@ fn permitted(url: &Url, from_local: bool) -> Result<Class, Fail> {
     let class = class_of(url);
     let ok = match (url.scheme(), class) {
         (_, Class::Never) => false,
+        ("http", Class::Local) if cfg!(target_os = "android") => from_local && loopback(url),
         ("http" | "https", Class::Local) => from_local,
         ("https", Class::Public) => true,
         _ => false,
@@ -436,6 +450,7 @@ fn normalize(pasted: &str) -> Result<Url, AddError> {
     match (class_of(&u), u.scheme()) {
         (Class::Never, _) => Err(AddError::BadAddress),
         (Class::Public, "http") => Err(AddError::Insecure),
+        (_, "http") if cfg!(target_os = "android") && !loopback(&u) => Err(AddError::Insecure),
         _ => Ok(u),
     }
 }

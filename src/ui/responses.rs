@@ -26,8 +26,16 @@ impl App {
         {
             m.set_cover(&file);
         }
+        // A Pause in the same pass as a shared song's reply wins.
+        let mut opened_link = None;
         while let Ok(r) = self.ch.resp_rx.try_recv() {
-            self.on_resp(r, now);
+            if let Resp::Link { to: LinkUse::Open(ask), .. } = r {
+                if ask == self.link_asks {
+                    opened_link = Some(r);
+                }
+            } else {
+                self.on_resp(r, now);
+            }
         }
         while let Ok(ev) = self.ch.audio_rx.try_recv() {
             match ev {
@@ -85,10 +93,19 @@ impl App {
             }
         }
         while let Ok(ev) = self.ch.media_rx.try_recv() {
+            if matches!(ev, MediaControlEvent::Pause | MediaControlEvent::Stop | MediaControlEvent::Toggle) {
+                self.offline_play_pending = None;
+                super::mobile::transfer_review::stop_preview(self);
+            }
             match ev {
+                MediaControlEvent::Pause if self.jam.guest() && self.jam.local_pause.is_some() => {
+                    self.jam.local_pause = Some(super::jam::LocalPause::UntilPlay);
+                }
                 MediaControlEvent::Play | MediaControlEvent::Pause if self.jam.guest() => self.toggle(),
                 MediaControlEvent::Play if self.resume_at.is_some() => self.toggle(),
                 MediaControlEvent::Play => self.audio.send(AudioCmd::Resume),
+                // A song on its way shows as playing there.
+                MediaControlEvent::Pause | MediaControlEvent::Stop | MediaControlEvent::Toggle if self.call_off_loading() => {}
                 MediaControlEvent::Pause | MediaControlEvent::Stop => self.audio.send(AudioCmd::Pause),
                 MediaControlEvent::Toggle => self.toggle(),
                 MediaControlEvent::Next => self.next(),
@@ -132,11 +149,14 @@ impl App {
         for cmd in self.remote.drain() {
             self.on_remote(cmd);
         }
+        if let Some(reply) = opened_link {
+            self.on_resp(reply, now);
+        }
         // Playing here (not at a jam host's position): where it's left is noted.
         if self.left_from.is_none() && !self.jam.guest() && self.audio.status.started(self.generation) {
             self.left_from = self.current().map(|t| t.id.clone());
         }
-        if self.buffering && self.audio.status.started(self.generation) {
+        if self.buffering && self.audio.status.loaded(self.generation) {
             self.buffering = false;
             self.skip_streak = 0;
             self.prefetch_next();
@@ -160,7 +180,7 @@ impl App {
         let mut due = Vec::new();
         let lists = &self.lists;
         self.sorting.retain(|id, w| {
-            if w.take_due(now) {
+            if w.take_due(super::clock()) {
                 due.push(id.clone());
                 return true;
             }
@@ -256,32 +276,39 @@ impl App {
     }
 
     fn on_resp(&mut self, r: Resp, now: f64) {
+        if self.play_pending.is_some() && self.media.as_ref().is_some_and(|m| m.take_interruption()) {
+            self.play_pending = None;
+        }
         match r {
             // Parsed before Show music videos on Home changed: it would bring back what the
             // switch took away (or the other way round), and be cached under the new setting.
-            Resp::Home(page) if home_is_stale(&page, self.home_videos) => {}
-            Resp::HomeMore(page) if home_is_stale(&page, self.home_videos) => {
-                if let Some(h) = &mut self.home {
-                    h.loading_more = None;
+            Resp::Home { load, page } => {
+                if load == self.home_load && !home_is_stale(&page, self.home_videos) {
+                    self.on_home(page);
                 }
             }
-            Resp::Home(page) => self.on_home(page),
-            Resp::HomeMore(page) => {
-                if let Some(h) = &mut self.home {
+            Resp::HomeMore { load, token, page } => {
+                if load == self.home_load && !home_is_stale(&page, self.home_videos)
+                    && let Some(h) = &mut self.home
+                    && h.loading_more.is_some() && h.continuation.as_ref() == Some(&token)
+                {
                     h.shelves.extend(page.shelves);
-                    h.continuation = page.continuation;
+                    h.continuation = page.continuation.filter(|next| *next != token);
                     h.loading_more = None;
                 }
             }
             Resp::Explore(e) => {
+                self.find.invalidate();
                 self.explore = Some(e);
-                self.loading = false;
-            }
-            Resp::Mood(m) => {
-                if self.page == Page::Mood(m.params.clone()) {
+                if matches!(self.page, Page::Explore | Page::NewReleases) {
                     self.loading = false;
                 }
-                self.mood = Some(m);
+            }
+            Resp::Mood(m) => {
+                if matches!(&self.page, Page::Mood(params) if *params == m.params) {
+                    self.loading = false;
+                    self.mood = Some(m);
+                }
             }
             Resp::VideoStream { video_id, max_height, stream } => {
                 // Not one asked for before the quality changed.
@@ -294,11 +321,17 @@ impl App {
                     if none {
                         // Not the picture from before a change of quality, frozen.
                         self.video_frame = None;
+                        if super::mobile::on() { super::mobile::video_surface::unavailable(self); }
                         self.toast(crate::tr!("status-video-unavailable"));
                     }
                 }
             }
             Resp::Canvas { video_id, clip } => {
+                // A metered route may have replaced Wi-Fi during the artwork lookup.
+                if super::mobile::on() && !super::mobile::art_options::network(self) {
+                    self.drop_cover_clip(super::clock());
+                    return;
+                }
                 if let Some(c) = self.cover_clip.as_mut().filter(|c| c.id == video_id) {
                     c.player = clip.clone().map(|url| crate::video::Loop::start(url, self.backend.http(), c.px));
                     c.url = clip;
@@ -322,8 +355,12 @@ impl App {
                         self.play_list(r.tracks.clone(), 0);
                     }
                 }
-                self.search = Some(r);
-                self.loading = false;
+                if matches!(&self.page, Page::Search(q) if *q == r.query && self.scope_for(q) == Scope::Everywhere) {
+                    self.loading = false;
+                }
+                if !matches!(&self.page, Page::Search(q) if *q != r.query) {
+                    self.search = Some(r);
+                }
             }
             // Kept while its search is the page shown.
             Resp::SearchIn(r) if self.page == Page::Search(r.query.clone()) => {
@@ -355,6 +392,7 @@ impl App {
                     self.home_stale = true;
                 }
             }
+            Resp::FoundSongs { query, tracks } => super::mobile::songpick::found(self, query, tracks),
             Resp::Suggest { query, round, terms, mut hits } => {
                 if round == self.suggest_round && self.search_text.trim() == query {
                     // Explicit songs stay out while those are hidden. (Episodes come only
@@ -371,7 +409,7 @@ impl App {
                 let before = rows(&*self);
                 self.collection_in(load, c, more);
                 // A sort waiting for its order, from this load (an older one isn't kept).
-                let sorted = self.lists.get(&id).filter(|o| o.load == load).zip(self.sorting.get_mut(&id)).is_some_and(|(o, w)| w.arrived(&o.c.sorts, now));
+                let sorted = self.lists.get(&id).filter(|o| o.load == load).zip(self.sorting.get_mut(&id)).is_some_and(|(o, w)| w.arrived(&o.c.sorts, super::clock()));
                 if sorted {
                     self.sorting.remove(&id);
                 }
@@ -429,30 +467,51 @@ impl App {
                     Target::Album(id) => Some(id.as_str()),
                     _ => None,
                 }));
+                self.find.invalidate();
                 self.library = Some(l);
                 for id in edited {
                     self.sync_card_count(&id);
                 }
-                self.loading = false;
+                // The account can finish refreshing while another page is waiting.
+                if matches!(self.page, Page::Library(LibTab::Playlists | LibTab::Albums | LibTab::Artists | LibTab::Podcasts)) {
+                    self.loading = false;
+                }
             }
             Resp::History(h) => {
+                self.find.invalidate();
                 self.history = Some(h);
-                self.loading = false;
+                if self.page == Page::Library(LibTab::History) {
+                    self.loading = false;
+                }
             }
-            Resp::UploadDeleted(t) => {
-                self.set_uploads(t);
+            Resp::UploadDeleteFailed { epoch, .. } | Resp::UploadDeleted { epoch, .. } | Resp::Uploads { epoch, .. } | Resp::Uploaded { epoch, .. }
+                if epoch != self.backend.api().epoch() => {}
+            Resp::UploadDeleteFailed { error, .. } => {
+                self.mobile.uploads.settled();
+                self.toast(error);
+            }
+            Resp::UploadDeleted { entity, refreshed, .. } => {
+                self.mobile.uploads.settled();
+                // A failed refresh cannot undo a deletion that YouTube already accepted.
+                if let Some(mut rows) = refreshed.or_else(|| self.uploads.clone()) {
+                    rows.retain(|t| crate::ytm::upload_entity(&t.id).as_ref() != Some(&entity));
+                    self.set_uploads(rows);
+                }
                 self.toast(crate::tr!("status-upload-deleted"));
             }
-            Resp::Uploads(t) => {
+            Resp::Uploads { tracks: t, .. } => {
+                self.mobile.uploads.refreshed(&t);
                 self.set_uploads(t);
                 if self.page == Page::Library(LibTab::Uploads) {
                     self.loading = false;
                 }
             }
             Resp::PlaylistExported { title, path } => {
-                log::info!("exported to {}", path.display());
                 let msg = crate::tr!("status-playlist-exported", title = title.as_str());
-                match path.parent() {
+                if !crate::platform::PHONE {
+                    log::info!("exported to {}", path.display());
+                }
+                match path.parent().filter(|_| !crate::platform::PHONE) {
                     Some(dir) => self.toast_folder(msg, dir.to_owned()),
                     None => self.toast(msg),
                 }
@@ -488,8 +547,11 @@ impl App {
                 }
                 self.download_confirmations.push(DownloadConfirmation { target, title, tracks, count, kept: kept.is_some(), manual: kept.is_none() });
             }
-            Resp::Uploaded { done, failed } => {
-                self.toast(match (done, failed.len()) {
+            // Stopped before the first one was up.
+            Resp::Uploaded { done: 0, failed, .. } if failed.is_empty() => self.mobile.uploads.sent(),
+            Resp::Uploaded { done, failed, .. } => {
+                self.mobile.uploads.sent();
+                self.toast_marked(crate::platform::NoteId::Upload, match (done, failed.len()) {
                     (_, 0) => crate::tr!("status-upload-complete", count = done),
                     (0, _) => crate::tr!("status-upload-failed", details = failed.join(", ")),
                     _ => crate::tr!("status-upload-partial", count = done, details = failed.join(", ")),
@@ -524,12 +586,20 @@ impl App {
                     d.results = Some(results);
                 }
             }
+            Resp::CustomLyricsSaveFailed { video_id, edit } => {
+                if self.lyric_edits.current(&video_id, edit) {
+                    if super::mobile::on() { super::mobile::lyrics_edit::saved(self, &video_id, edit, false); }
+                    self.toast(crate::tr!("phone-play-save-failed"));
+                }
+            }
             Resp::CustomLyricsSaved { video_id, lyrics, edit } => {
                 // A reset or save made after this one stands.
                 if !self.lyric_edits.current(&video_id, edit) {
                     return;
                 }
+                if super::mobile::on() { super::mobile::lyrics_edit::saved(self, &video_id, edit, true); }
                 if self.playing_id() == Some(video_id.as_str()) {
+                    self.mobile.told.words_changed = true;
                     self.lyrics = Some((video_id, lyrics));
                     self.lyrics_custom = true;
                     self.lyrics_extras = None;
@@ -617,15 +687,22 @@ impl App {
                     }
                 }
             }
-            Resp::Radio { seed, tracks, smart: false, ask } => {
+            Resp::Radio { seed, tracks, more, smart: false, ask } => {
                 // A radio asked for since (`start_radio`) replaced this one.
                 if self.radio_pending != Some(ask) {
                     return;
                 }
                 self.radio_pending = None;
                 // Autoplay's, and it was turned off meanwhile (#648).
-                if !self.autoplay && self.radio_top_up == Some(ask) {
-                    return;
+                if self.radio_top_up == Some(ask) {
+                    if !self.autoplay {
+                        return;
+                    }
+                    // More songs joined the queue while its old last song was loading radio.
+                    if self.queue.entries.last().is_none_or(|e| e.track.id != seed) {
+                        self.top_up();
+                        return;
+                    }
                 }
                 // For a queue since replaced: the one playing now gets its own.
                 if !self.queue.entries.iter().any(|e| e.track.id == seed) {
@@ -635,6 +712,12 @@ impl App {
                 let had = self.queue.entries.len();
                 self.queue.add_radio(&seed, tracks);
                 let grew = self.queue.entries.len() > had;
+                if grew && let Some(last) = self.queue.entries.last() {
+                    self.radio_more = more.map(|token| (last.track.id.clone(), token));
+                }
+                if let Some((_, title)) = self.mobile.radio_notice.take_if(|(id, _)| *id == ask) && grew {
+                    self.toast(crate::tr!("phone-radio-on", title = title.as_str()));
+                }
                 if std::mem::take(&mut self.ended) && grew {
                     // The track ended while radio was loading: continue now.
                     self.next();
@@ -760,17 +843,20 @@ impl App {
             }
             Resp::SongRating { video_id, round, rating } => self.ratings.finish(video_id, round, rating, now),
             Resp::RatingRead { video_id, rating } => self.ratings.read_back(&video_id, rating),
-            Resp::QuickPicksMore { seed, tracks } => {
-                if let Some(h) = &mut self.home {
+            Resp::QuickPicksMore { load, seed, tracks } => {
+                if load == self.home_load && let Some(h) = &mut self.home && h.picks_loading
+                    && let Some(i) = crate::model::quick_picks(&h.shelves, self.locale.hl)
+                    && let ShelfKind::Songs { tracks: picks, .. } = &mut h.shelves[i].kind
+                    && picks.last().is_some_and(|t| t.id == seed)
+                {
                     h.picks_loading = false;
-                    if let Some(shelf) = crate::model::quick_picks(&h.shelves, self.locale.hl).map(|i| &mut h.shelves[i])
-                        && let ShelfKind::Songs { tracks: picks, .. } = &mut shelf.kind
-                        && picks.iter().any(|t| t.id == seed)
-                    {
-                        h.picks_expanded = true;
-                        let mut seen: HashSet<String> = picks.iter().map(|t| t.id.clone()).collect();
-                        picks.extend(tracks.into_iter().filter(|t| seen.insert(t.id.clone())).take(24));
-                    }
+                    let tracks = match tracks {
+                        Ok(tracks) => tracks,
+                        Err(message) => return self.toast(message),
+                    };
+                    h.picks_expanded = true;
+                    let mut seen: HashSet<String> = picks.iter().map(|t| t.id.clone()).collect();
+                    picks.extend(tracks.into_iter().filter(|t| seen.insert(t.id.clone())).take(24));
                 }
             }
             Resp::LikeProgress { taken, done, total, like } => {
@@ -801,6 +887,9 @@ impl App {
                 self.other_half_unliked(others);
             }
             Resp::PlaylistCreated { id, title, songs } => {
+                // A late creation should not pull the listener away from another page.
+                let draft = self.mobile.draft.take_if(|(_, name, _)| *name == title);
+                let open = !super::mobile::on() || (!self.mobile.menu_open && draft.is_some_and(|(_, _, from)| from == super::mobile::playlist_origin(self)));
                 // In the sidebar and Add to playlist at once: the library asked for below
                 // can come back without it.
                 let card = crate::model::Card { title, subtitle: String::new(), thumbs: Vec::new(), target: Target::Playlist(id.clone()), round: false, links: Vec::new(), album: None };
@@ -815,7 +904,9 @@ impl App {
                     0 => crate::tr!("status-playlist-created").to_owned(),
                     n => crate::tr!("status-new-playlist-tracks", count = n),
                 });
-                self.go(Page::Playlist(id));
+                if open {
+                    self.go(Page::Playlist(id));
+                }
             }
             Resp::PlaylistChanged { id, change } => self.on_playlist_changed(id, change, true),
             Resp::Subscribed { channel_id, on, ok } => {
@@ -925,6 +1016,7 @@ impl App {
                 }
             }
             Resp::Collaboration(c) => {
+                self.mobile.collaborate.received(&c);
                 if let Some(Dialog::Collaborate { id, info, busy, .. }) = &mut self.dialog
                     && *id == c.playlist_id
                 {
@@ -993,7 +1085,14 @@ impl App {
                     }
                 }
             }
-            Resp::LoggedIn(v) => self.on_logged_in(v, now),
+            Resp::LoggedIn(v) => {
+                self.mobile.retry_google_logout = false;
+                self.on_logged_in(v, now);
+            }
+            Resp::LogoutFailed => {
+                self.mobile.retry_google_logout = true;
+                self.on_logged_in(false, now);
+            }
             Resp::Error(e) => self.on_error(e, None, false),
             Resp::LoadFailed { load, failed } => match *failed {
                 Resp::Offline => self.on_offline(Some(load)),
@@ -1018,6 +1117,7 @@ impl App {
         if self.selection.page == Some(Page::Library(LibTab::Uploads)) && self.uploads.as_deref().map(ids) != Some(ids(&t)) {
             self.selection.clear();
         }
+        self.find.invalidate();
         self.uploads = Some(t);
     }
 
@@ -1063,6 +1163,7 @@ impl App {
         if chips.is_empty() {
             chips = self.home.as_ref().map(|h| h.chips.clone()).unwrap_or_default();
         }
+        self.mobile.home_layout = Default::default();
         self.home = Some(HomeState {
             chips,
             shelves: page.shelves,
@@ -1078,7 +1179,7 @@ impl App {
         }
         // Kept for the next launch, unless a mood filters it.
         if let Some(h) = self.home.as_ref().filter(|h| !self.home_mood && !h.shelves.is_empty() && !h.chips.iter().any(|c| c.selected)) {
-            let cache = super::HomeCache { logged_in: self.logged_in, hl: self.locale.hl.to_owned(), gl: self.locale.gl.to_owned(), videos: self.home_videos, chips: h.chips.clone(), shelves: h.shelves.clone() };
+            let cache = super::HomeCache { scope: self.offline_playlist_scope.clone(), logged_in: self.logged_in, hl: self.locale.hl.to_owned(), gl: self.locale.gl.to_owned(), videos: self.home_videos, chips: h.chips.clone(), shelves: h.shelves.clone() };
             super::HomeCache::store(self.backend.data_dir(), Some(cache));
         }
     }
@@ -1117,8 +1218,42 @@ impl App {
     /// not as each song lands).
     pub(super) fn read_downloads(&mut self) {
         // Counted first: a song saved meanwhile is taken on again next time, not missed.
-        self.downloads_seen = crate::downloads::saves();
-        self.downloads = Some(crate::downloads::all());
+        let read = || (crate::downloads::saves(), crate::downloads::all());
+        // On a phone beside the drawing: its storage can be slow, and what was read last
+        // stands meanwhile.
+        if crate::platform::PHONE {
+            if self.mobile.reading.is_some() {
+                return;
+            }
+            let (send, receive) = std::sync::mpsc::channel();
+            let wake = self.backend.clone();
+            let run = move || {
+                let _ = send.send(read());
+                wake.wake();
+            };
+            if std::thread::Builder::new().name("downloads".into()).spawn(run).is_ok() {
+                self.mobile.reading = Some(receive);
+                return;
+            }
+        }
+        let (seen, songs) = read();
+        (self.downloads_seen, self.downloads) = (seen, Some(songs));
+    }
+
+    /// What `read_downloads` read beside the drawing, once it's there.
+    pub(super) fn downloads_read(&mut self) {
+        let Some(read) = &self.mobile.reading else { return };
+        match read.try_recv() {
+            Err(std::sync::mpsc::TryRecvError::Empty) => return,
+            Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
+            Ok((seen, mut songs)) => {
+                // Deleted while it was read.
+                songs.retain(|t| crate::downloads::indexed(&t.id));
+                (self.downloads_seen, self.downloads) = (seen, Some(songs));
+                self.reload_downloads();
+            }
+        }
+        self.mobile.reading = None;
     }
 
     /// Library › Downloads takes on the songs saved since it was read, at the top, from
@@ -1280,10 +1415,13 @@ impl App {
             // an album like this needs it too. Stop on the song instead.
             if let Some(block) = account_block(&msg, self.logged_in) {
                 self.skip_streak = 0;
-                self.toast(match block {
+                self.toast_marked(crate::platform::NoteId::Problem, match block {
                     AccountBlock::Premium => crate::tr!("status-play-premium", title = title.as_str()),
                     AccountBlock::SignIn => crate::tr!("status-play-sign-in", title = title.as_str()),
                 });
+                if !self.jam.guest() {
+                    self.park_at_start();
+                }
                 return;
             }
             let upload = self.current().is_some_and(crate::ytm::is_upload);
@@ -1291,17 +1429,18 @@ impl App {
             if has_next && !self.jam.guest() && self.skip_streak < MAX_SKIPS {
                 // Don't stall the queue on one unplayable song.
                 self.skip_streak += 1;
-                self.toast(crate::tr!("status-skipped-track", title = title.as_str(), reason = reason));
+                self.toast_marked(crate::platform::NoteId::Problem, crate::tr!("status-skipped-track", title = title.as_str(), reason = reason));
                 self.next();
             } else {
                 self.skip_streak = 0;
                 // The last song: radio's next songs, when they come, go on from it.
                 self.ended = !has_next;
-                // A guest's song is the room's to start again (`jam::sync`).
-                if self.ended && !self.jam.guest() {
+                // The player has let go of it: Play has to start it again, not go on with it. A
+                // guest's song is the room's to start again (`jam::sync`).
+                if !self.jam.guest() {
                     self.park_at_start();
                 }
-                self.toast(crate::tr!("status-track-failed", title = title.as_str(), reason = reason));
+                self.toast_marked(crate::platform::NoteId::Problem, crate::tr!("status-track-failed", title = title.as_str(), reason = reason));
             }
         }
     }
@@ -1313,6 +1452,7 @@ impl App {
         self.undo = None;
         // So are picks of its playlists, and questions about adding to them.
         super::dialogs::forget_account(&mut self.dialog, &mut self.done_adds);
+        if super::mobile::on() { super::mobile::forget_account(self); }
         self.toast_after_unlike = None;
         self.ratings.reset();
         self.related.sync_account(self.backend.api().epoch());
@@ -1332,6 +1472,7 @@ impl App {
         self.suggest_due = Some(now);
         self.account_name = None;
         self.account_avatar = None;
+        self.find.invalidate();
         self.sidebar_cache = None;
         self.library = None;
         self.history = None;
@@ -1361,6 +1502,11 @@ impl App {
         self.queue_list = None;
         self.play_pending = None;
         self.queue_pending.clear();
+        self.radio_pending = None;
+        self.radio_more = None;
+        self.smart_seed = None;
+        self.mobile.draft = None;
+        self.mobile.radio_notice = None;
         (self.link_pending, self.link_preview) = (None, None);
         // History, Uploads and a search's Library or Uploads tab went above: asked for again
         // with a new load, so the page waits for this account's and its failure shows.
@@ -1368,6 +1514,7 @@ impl App {
         if self.page_list().is_some() || scoped || matches!(self.page, Page::Artist(_) | Page::Library(LibTab::History | LibTab::Uploads)) {
             self.refresh();
         }
+        self.mobile.home_layout = Default::default();
         self.home = None;
         self.home_loading = true;
         self.home_mood = false;
@@ -1379,7 +1526,11 @@ impl App {
             self.request_liked(false);
             self.backend.request(Req::Account);
         }
-        self.toast(if v { crate::tr!("status-signed-in") } else { crate::tr!("status-signed-out") });
+        if self.mobile.retry_google_logout {
+            self.toast(crate::tr!("backend-error", operation = crate::tr!("settings-sign-out"), error = crate::tr!("ui-try-again")));
+        } else {
+            self.toast(if v { crate::tr!("status-signed-in") } else { crate::tr!("status-signed-out") });
+        }
     }
 
     /// Whether the page is still waiting for its first data.
@@ -1390,7 +1541,10 @@ impl App {
     /// A request failed: what waited for it stops waiting, and the error shows. `load`: the
     /// load it was for (`Backend::request_load`), if a page's: a slow one for a page left
     /// meanwhile doesn't fail the page shown.
-    fn on_error(&mut self, e: String, load: Option<u64>, offline: bool) {
+    fn on_error(&mut self, mut e: String, load: Option<u64>, offline: bool) {
+        if let Some(load) = load && self.mobile.collaborate.failed(load, &mut e) {
+            return;
+        }
         if let Some(Dialog::Collaborate { info, busy, .. }) = &mut self.dialog {
             *busy = false;
             // Nothing to show if it never loaded.
@@ -1410,7 +1564,7 @@ impl App {
         if home {
             self.home_loading = false;
         }
-        if let Some(h) = &mut self.home {
+        if home && load.is_some() && let Some(h) = &mut self.home {
             h.loading_more = None;
             h.picks_loading = false;
         }
@@ -1542,6 +1696,76 @@ fn home_is_stale(page: &HomePage, home_videos: bool) -> bool {
 }
 
 #[cfg(test)]
+mod home_generation_tests {
+    use super::*;
+    use crate::model::Shelf;
+
+    fn page(name: &str, videos: bool) -> HomePage {
+        let tracks = vec![Track { id: "seed".into(), ..Default::default() }];
+        let shelf = Shelf {
+            title: name.into(), strapline: None, strap_thumb: None, own: false, speed_dial: false,
+            kind: ShelfKind::Songs { tracks, rows: 4, episodes: false },
+        };
+        HomePage { chips: vec![], shelves: vec![shelf], continuation: Some("next".into()), videos }
+    }
+
+    #[test]
+    fn a_late_mood_and_old_continuation_cannot_replace_the_new_feed() {
+        let mut tested = App::for_tests();
+        let app: &mut App = &mut tested;
+        let videos = app.home_videos;
+        app.apply(Action::HomeChip(Some("old".into())));
+        let old = app.home_load;
+        app.on_resp(Resp::Home { load: old, page: page("Old", videos) }, 0.1);
+        app.home_near_end(0.0, 0.2);
+        app.apply(Action::HomeChip(Some("slow".into())));
+        let slow = app.home_load;
+        app.apply(Action::HomeChip(Some("latest".into())));
+        let load = app.home_load;
+        app.on_resp(Resp::Home { load, page: page("Latest", videos) }, 0.3);
+        app.home_near_end(0.0, 0.4);
+        app.on_resp(Resp::Home { load: slow, page: page("Slow", videos) }, 0.5);
+        app.on_resp(Resp::HomeMore { load: old, token: "next".into(), page: page("Old extra", videos) }, 0.6);
+        app.on_resp(Resp::HomeMore { load, token: "different".into(), page: page("Wrong token", videos) }, 0.7);
+        app.on_resp(Resp::LoadFailed { load: old, failed: Box::new(Resp::Error("old".into())) }, 0.8);
+        let h = app.home.as_ref().unwrap();
+        assert_eq!(h.loading_more, Some(0.4));
+        assert_eq!(h.continuation.as_deref(), Some("next"));
+        app.on_resp(Resp::HomeMore { load, token: "next".into(), page: page("Current extra", videos) }, 0.9);
+        let h = app.home.as_ref().unwrap();
+        assert!(h.loading_more.is_none() && h.continuation.is_none());
+        assert_eq!(h.shelves.iter().map(|s| s.title.as_str()).collect::<Vec<_>>(), ["Latest", "Current extra"]);
+    }
+
+    #[test]
+    fn quick_picks_require_the_same_mood_and_seed_even_on_failure() {
+        let mut tested = App::for_tests();
+        let app: &mut App = &mut tested;
+        let videos = app.home_videos;
+        app.apply(Action::HomeChip(Some("slow".into())));
+        let slow = app.home_load;
+        app.on_resp(Resp::Home { load: slow, page: page("Quick picks", videos) }, 0.1);
+        app.more_quick_picks();
+        app.apply(Action::HomeChip(Some("latest".into())));
+        let load = app.home_load;
+        app.on_resp(Resp::Home { load, page: page("Quick picks", videos) }, 0.2);
+        app.more_quick_picks();
+        let track = |id: &str| Track { id: id.into(), ..Default::default() };
+        app.on_resp(Resp::QuickPicksMore { load: slow, seed: "seed".into(), tracks: Ok(vec![track("old")]) }, 0.3);
+        app.on_resp(Resp::QuickPicksMore { load, seed: "different".into(), tracks: Err("old".into()) }, 0.4);
+        assert!(app.home.as_ref().unwrap().picks_loading);
+        app.on_resp(Resp::QuickPicksMore { load, seed: "seed".into(), tracks: Err("retry".into()) }, 0.5);
+        assert!(!app.home.as_ref().unwrap().picks_loading);
+        app.more_quick_picks();
+        app.on_resp(Resp::QuickPicksMore { load, seed: "seed".into(), tracks: Ok(vec![track("new")]) }, 0.6);
+        let h = app.home.as_ref().unwrap();
+        assert!(h.picks_expanded && !h.picks_loading);
+        let ShelfKind::Songs { tracks, .. } = &h.shelves[0].kind else { panic!() };
+        assert_eq!(tracks.iter().map(|t| t.id.as_str()).collect::<Vec<_>>(), ["seed", "new"]);
+    }
+}
+
+#[cfg(test)]
 mod home_videos_tests {
     use super::home_is_stale;
     use crate::ytm::HomePage;
@@ -1638,6 +1862,57 @@ fn remote_move(queue: &mut super::queue::Queue, from: usize, to: usize, id: Opti
 mod tests {
     use super::super::queue::Entry;
     use super::*;
+
+    #[test]
+    fn stale_upload_refresh_cannot_repopulate_another_channel() {
+        let mut app = App::for_tests();
+        let epoch = app.backend.api().epoch();
+        app.on_resp(Resp::Uploads { epoch, tracks: vec![] }, 0.1);
+        app.on_resp(Resp::Uploads { epoch: epoch + 1, tracks: vec![Track::default()] }, 0.2);
+        app.on_resp(Resp::UploadDeleted { epoch: epoch + 1, entity: "x".into(), refreshed: Some(vec![Track::default()]) }, 0.3);
+        assert!(app.uploads.as_ref().unwrap().is_empty());
+    }
+
+    #[test]
+    fn pause_cancels_the_pending_album_before_it_can_start() {
+        let mut app = App::for_tests();
+        let target = Target::Album("MPREpending".into());
+        app.apply(Action::PlayCollection(target.clone(), false));
+        assert!(app.play_pending.is_some());
+        app.toggle();
+        app.on_resp(Resp::PlayQueue { target, title: "Delayed".into(), tracks: vec![Track { id: "later".into(), ..Default::default() }] }, 0.1);
+        assert!(app.queue.entries.is_empty() && app.play_pending.is_none());
+    }
+
+    #[test]
+    fn an_old_mood_cannot_displace_the_open_one() {
+        let mut app = App::for_tests();
+        app.go(Page::Mood("new".into()));
+        let mood = |name: &str| Resp::Mood(crate::ytm::MoodPage { params: name.into(), title: name.into(), shelves: vec![] });
+        app.on_resp(mood("new"), 0.1);
+        app.on_resp(mood("previous"), 0.2);
+        assert_eq!(app.mood.as_ref().unwrap().params, "new");
+        assert!(!app.loading);
+    }
+
+    #[test]
+    fn library_refresh_keeps_the_history_retry_alive() {
+        let mut app = App::for_tests();
+        app.logged_in = true;
+        app.go(Page::Library(LibTab::Playlists));
+        app.go(Page::Library(LibTab::History));
+        app.asked();
+        app.on_resp(Resp::Library(crate::backend::Library {
+            playlists: vec![], albums: vec![], artists: vec![], podcasts: vec![],
+            playlists_failed: false, albums_failed: false, artists_failed: false,
+        }), 0.1);
+        assert!(app.loading);
+        let load = app.page_load;
+        app.on_resp(Resp::LoadFailed { load, failed: Box::new(Resp::Offline) }, 0.2);
+        assert!(app.load_failed && app.offline && !app.loading);
+        app.on_resp(Resp::Reachable(true), 0.3);
+        assert!(app.asked().iter().any(|r| matches!(r, Req::History)));
+    }
 
     fn queue(ids: &[&str]) -> Vec<Entry> {
         ids.iter().map(|id| Entry::new(Track { id: (*id).into(), ..Default::default() }, None)).collect()

@@ -6,6 +6,13 @@ license = "GPL-3.0-only"
 repository = "https://github.com/ilikebeingstraight/UmbraMusic"
 description = "Umbra, a native YouTube Music player. A rebranded fork of Aeri (ytm-rs)"
 
+[lib]
+# The app is a library with a small program round it: Android loads the library
+# (`cargo rustc --lib --crate-type cdylib`), the PC links it into the program.
+name = "umbra_music"
+crate-type = ["rlib"]
+doctest = false
+
 [dependencies]
 anyhow = "1.0.104"
 base64 = "0.22.1"
@@ -13,7 +20,7 @@ bytes = "1.12.1"
 crossbeam-channel = "0.5.17"
 directories = "6.0.0"
 discord-rich-presence = "1.1.0"
-eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu_no_default_features", "default_fonts", "system_fonts", "links", "clipboard", "accesskit", "persistence", "wayland", "x11"] }
+eframe = { version = "0.37", default-features = false, features = ["glow", "wgpu_no_default_features", "default_fonts", "system_fonts", "links", "clipboard", "persistence"] }
 egui = { version = "0.37.0", features = ["monochrome_emoji_fonts"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["std", "sink"] }
 egui_extras = { version = "0.37.0", default-features = false, features = ["image"] }
@@ -23,7 +30,7 @@ localzone = "0.3.1"
 log = "0.4.34"
 memmap2 = "0.9.11"
 raw-window-handle = "0.6"
-reqwest = { version = "0.12", default-features = false, features = ["default-tls", "gzip", "json", "socks"] }
+reqwest = { version = "0.12", default-features = false, features = ["gzip", "json", "socks"] }
 rubato = "5.1.0"
 rodio = { version = "0.23.0", default-features = false, features = ["playback", "symphonia-aac", "symphonia-alac", "symphonia-flac", "symphonia-isomp4", "symphonia-mp3", "symphonia-pcm", "symphonia-wav"] }
 rquickjs = "0.14.0"
@@ -40,11 +47,10 @@ serde_json = "1.0.151"
 rusqlite = { version = "0.44.0", default-features = false, features = ["bundled"] }
 souvlaki = "0.8.3"
 tokio = { version = "1.53.2", features = ["rt-multi-thread", "macros", "sync", "time", "net", "io-util"] }
-rfd = "0.17.2"
 url = "2.5.8"
 # The opt-in renderer: Vulkan, Metal on macOS (renderer.rs).
 wgpu = { version = "30.0.1", default-features = false, features = ["std", "parking_lot", "wgsl", "vulkan", "metal"] }
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "native-tls"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect"] }
 mp4ameta = "0.13.0"
 # Tags of Opus downloads (Vorbis comments in Ogg), and the Ogg pages they are written in.
 lofty = "0.25.5"
@@ -67,16 +73,9 @@ fluent-templates = "0.15.1"
 sys-locale = "0.3.2"
 # The lyrics cache's files (lyrics_cache.rs); already built for zip.
 flate2 = { version = "1.1.10", default-features = false, features = ["zlib-rs"] }
-# Node.js for yt-dlp, fetched when a song first needs it (node.rs): the binary out of
-# nodejs.org's .zip (Windows) or .tar.xz (macOS, Linux).
-zip = { version = "9.8.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
-tar = { version = "0.4.46", default-features = false }
-liblzma = { version = "0.4.9", features = ["static"] }
 # AirPlay speakers (airplay.rs): finding them on the network (only with Settings ›
 # Network › Allow local network scan on).
 mdns-sd = "0.22.0"
-# Chromecast speakers' control channel is TLS (chromecast.rs); already here for reqwest.
-native-tls = "0.2"
 # AirPlay 2's transient pairing (SRP over RFC 5054's 3072-bit group) and its
 # encryption (airplay/pair.rs).
 num-bigint = "0.4.8"
@@ -91,9 +90,38 @@ realfft = "3.5"
 crc32fast = "1.5.2"
 uuid = { version = "1.27", features = ["v4"] }
 
+# Everywhere but on a phone, which has no child processes, no OpenSSL and its own dialogs.
+[target.'cfg(not(target_os = "android"))'.dependencies]
+eframe = { version = "0.37", default-features = false, features = ["accesskit", "wayland", "x11"] }
+reqwest = { version = "0.12", default-features = false, features = ["default-tls"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["native-tls"] }
+rfd = "0.17.2"
+# Node.js for yt-dlp, fetched when a song first needs it (node.rs): the binary out of
+# nodejs.org's .zip (Windows) or .tar.xz (macOS, Linux).
+zip = { version = "9.8.0", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+tar = { version = "0.4.46", default-features = false }
+liblzma = { version = "0.4.9", features = ["static"] }
+# Chromecast speakers' control channel is TLS (chromecast.rs); already here for reqwest.
+native-tls = "0.2"
 # Sing (sing/): ONNX Runtime, loaded only in Sing's worker process, from the copy Sing
 # downloads (sing/install.rs). Nothing of it is linked into the app.
 ort = { version = "=2.0.0-rc.15", default-features = false, features = ["std", "load-dynamic"] }
+
+[target.'cfg(not(any(windows, target_os = "android")))'.dependencies]
+# The sign-in window (login.rs, turnstile.rs). Never on Windows: there it is WebView2, whose
+# loader the whole app then needs to start at all.
+tao = "0.37.1"
+wry = "0.57.0"
+
+[target.'cfg(target_os = "android")'.dependencies]
+eframe = { version = "0.37", default-features = false, features = ["android-native-activity"] }
+android-activity = { version = "0.6", features = ["native-activity"] }
+jni = "0.21"
+# TLS from ring, with Mozilla's certificates built in. Never aws-lc-rs beside it: with two
+# providers rustls picks none, and the first connection panics.
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["rustls-tls-webpki-roots"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
 
 [target.'cfg(windows)'.dependencies]
 # Sing on the GPU through DirectML.
@@ -126,17 +154,9 @@ objc2 = "0.6"
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSApplication", "NSBitmapImageRep", "NSButton", "NSControl", "NSGraphics", "NSImage", "NSImageRep", "NSMenu", "NSMenuItem", "NSResponder", "NSScreen", "NSTrackingArea", "NSView", "NSWindow", "NSWorkspace"] }
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "objc2-core-foundation", "NSAppleEventDescriptor", "NSAppleEventManager", "NSGeometry", "NSObjCRuntime", "NSProcessInfo", "NSString", "NSUserDefaults"] }
 
-[target.'cfg(not(windows))'.dependencies]
-# The sign-in window (login.rs, turnstile.rs). Never on Windows: there it is WebView2, whose
-# loader the whole app then needs to start at all.
-tao = "0.37.1"
-wry = "0.57.0"
-
-[target.'cfg(not(target_os = "linux"))'.dependencies]
-# The tray icon on Windows and macOS.
-tray-icon = "0.26.1"
-
 [target.'cfg(any(windows, target_os = "macos"))'.dependencies]
+# The tray icon.
+tray-icon = "0.26.1"
 # Recognize song: recording what plays (capture.rs). The version rodio plays through, so
 # there's one cpal in the app; no older than 0.18.2, for its fixed macOS tap (cpal#1123).
 cpal = "0.18.2"
@@ -161,11 +181,21 @@ lto = "off"
 codegen-units = 16
 incremental = true
 
+# The Android library (android/build.ps1). Thin LTO: the PC's fat one takes more memory than
+# is free here. Not stripped: the addresses of a crash are looked up in this copy.
+[profile.android]
+inherits = "release"
+lto = "thin"
+codegen-units = 16
+strip = false
+debug = "line-tables-only"
+
 # Keep debug builds usable: optimize dependencies (decoders, egui) even in dev.
 [profile.dev.package."*"]
 opt-level = 2
 
 [dev-dependencies]
+winit = { version = "0.30.13", default-features = false }
 egui_system_font_provider = "0.37.0"
 # Paused time: a stalled download's 20 s pass at once in tests.
 tokio = { version = "1.53.2", features = ["test-util"] }
@@ -195,7 +225,21 @@ winresource = "0.1.31"
 # full window's size doesn't constrain where the mini player can go.
 # It also hears the X11 settings that come after it connects, and takes the cursor size
 # from them (#326): see the ytm-rs notes in vendor/winit/src/platform_impl/linux/x11/xdisplay.rs.
+# For Android, on the PC the same as before:
+# eframe runs the app's logic while Android has taken its window away, so the next song
+# starts, and gives the pictures' memory back when the window goes: see the ytm-rs and Umbra
+# notes in vendor/eframe/src/native/run.rs, glow_integration.rs and lib.rs (ytm_android).
+# android-activity keeps the app running when Android destroys its activity in the
+# background, and the next activity takes it over: see src/native_activity/glue.rs there.
+# winit's Android backend handles events and draws while paused, and leaves the keyboard to
+# the app: see vendor/winit/src/platform_impl/android/mod.rs.
+# cpal opens Android's output in power-saving mode: see vendor/cpal/src/host/aaudio/mod.rs.
+# rquickjs-sys has bindings for Android, the 64-bit Linux ones (the same C ABI).
 [patch.crates-io]
+android-activity = { path = "vendor/android-activity" }
+cpal = { path = "vendor/cpal" }
+eframe = { path = "vendor/eframe" }
+rquickjs-sys = { path = "vendor/rquickjs-sys" }
 epaint = { path = "vendor/epaint" }
 souvlaki = { path = "vendor/souvlaki" }
 winit = { path = "vendor/winit" }

@@ -435,7 +435,8 @@ impl Conn {
                     self.emit(Event::Reconnecting);
                     tokio::time::sleep(Duration::from_secs(2 * retries)).await;
                     // Leaving while reconnecting.
-                    if matches!(out.try_recv(), Ok(Out::Leave)) || out.is_closed() {
+                    // Leaving drops the sender. Peeking by receiving would eat a command.
+                    if out.is_closed() {
                         return;
                     }
                 }
@@ -506,9 +507,12 @@ impl Conn {
                     if text.as_str() == "pong" {
                         continue;
                     }
-                    let Ok(m) = serde_json::from_str::<In>(&text) else {
-                        log::warn!("jam: unreadable message {text}");
-                        continue;
+                    let m = match serde_json::from_str::<In>(&text) {
+                        Ok(m) => m,
+                        Err(e) => {
+                            log::warn!("jam: unreadable message ({} bytes, {:?})", text.len(), e.classify());
+                            continue;
+                        }
                     };
                     // What other members sent is checked before anything uses it.
                     let Some(m) = m.checked() else {

@@ -80,6 +80,9 @@ pub struct Playlist {
     pub tracks: Vec<Track>,
     /// Removed songs, podcast episodes and other items with no title or artist.
     pub skipped: usize,
+    /// Of those, the ones that may be songs which couldn't be read; `None` when Spotify
+    /// didn't send as many entries as it says there are.
+    pub unread: Option<usize>,
 }
 
 /// What to transfer.
@@ -309,6 +312,8 @@ impl Client {
 
     /// One page of the Web API, waiting as long as Spotify asks when there were too many.
     async fn web_api(&self, url: &str) -> Result<Value> {
+        // Pagination links come from a response. Keep authorization on Spotify.
+        ensure!(url.starts_with("https://api.spotify.com/v1/"), "unexpected Spotify page");
         let mut tries = 0;
         loop {
             let resp = self.http.get(url).bearer_auth(&self.access_token).send().await?;
@@ -482,7 +487,8 @@ impl Client {
                 let list = self.web_api(&format!("https://api.spotify.com/v1/playlists/{id}")).await?;
                 let name = list["name"].as_str().map(str::trim).filter(|s| !s.is_empty()).context("Spotify returned no playlist name")?.to_owned();
                 let first = if list["tracks"].is_object() { &list["tracks"] } else { &list["items"] };
-                to_playlist(name, cover(&list["images"]), &self.web_api_songs(first.clone(), on_progress).await?)
+                let total = first["total"].as_u64().unwrap_or(0) as usize;
+                counted(name, cover(&list["images"]), &self.web_api_songs(first.clone(), on_progress).await?, total)
             }
             res => res,
         }
@@ -510,7 +516,7 @@ impl Client {
             .await?;
         pages.sort_by_key(|(offset, _)| *offset);
         items.extend(pages.into_iter().flat_map(|(_, page)| page));
-        to_playlist(name, cover, &items)
+        counted(name, cover, &items, total)
     }
 }
 
@@ -628,16 +634,32 @@ fn picture(sources: &Value, least: u64) -> Option<String> {
 }
 
 fn to_playlist(name: String, art: Option<String>, items: &[Value]) -> Result<Playlist> {
+    counted(name, art, items, items.len())
+}
+
+/// `total`: how many Spotify says there are.
+fn counted(name: String, art: Option<String>, items: &[Value], total: usize) -> Result<Playlist> {
     let mut tracks = Vec::with_capacity(items.len());
-    let mut skipped = 0;
+    let (mut skipped, mut unread) = (0, 0);
     for item in items {
         match parse_track(item) {
             Some(t) => tracks.push(t),
-            None => skipped += 1,
+            None => {
+                skipped += 1;
+                unread += usize::from(!episode(item));
+            }
         }
     }
     ensure!(!tracks.is_empty(), crate::tr!("transfer-error-no-songs"));
-    Ok(Playlist { name, art, tracks, skipped })
+    Ok(Playlist { name, art, tracks, skipped, unread: (items.len() >= total).then_some(unread) })
+}
+
+/// A podcast's episode, which a playlist can hold beside its songs.
+fn episode(item: &Value) -> bool {
+    let inner = ["itemV2", "item", "track"].iter().map(|k| &item[k]).find(|v| v.is_object()).unwrap_or(item);
+    [inner, &inner["data"]].into_iter().any(|v| {
+        v["type"] == "episode" || v["__typename"].as_str().is_some_and(|t| t.starts_with("Episode")) || v["uri"].as_str().is_some_and(|u| u.starts_with("spotify:episode:"))
+    })
 }
 
 fn parse_track(item: &Value) -> Option<Track> {
@@ -683,13 +705,15 @@ fn http() -> Result<reqwest::Client> {
 /// Signs in with the listener's own browser. What comes back is kept like an `sp_dc` cookie.
 pub async fn sign_in(open: impl FnOnce(&str) -> Result<()>, wanted: impl Fn() -> bool) -> Result<Option<String>> {
     let Some(grant) = oauth::sign_in(&http()?, &SIGN_IN, open, wanted).await? else { return Ok(None) };
-    Ok(Some(format!("{APP}{}", grant.renew.context("Spotify gave nothing to stay signed in with")?)))
+    let renew = ACCESS.keep(grant).await.context("Spotify gave nothing to stay signed in with")?;
+    Ok(Some(format!("{APP}{renew}")))
 }
 
 async fn app_access(http: &reqwest::Client, renew: &str, data_dir: &Path) -> Result<String> {
-    let changed = |new: &str| {
-        // Not when it was signed out meanwhile.
-        if crate::vault::get(super::VAULT, data_dir).is_some_and(|b| b == format!("{APP}{renew}").as_bytes())
+    let changed = |used: &str, new: &str| {
+        let _one = super::SESSION.lock().unwrap();
+        // Compare with the token actually exchanged, even for an older caller.
+        if crate::vault::get(super::VAULT, data_dir).is_some_and(|b| b == format!("{APP}{used}").as_bytes())
             && let Err(e) = crate::vault::set(super::VAULT, data_dir, format!("{APP}{new}").as_bytes())
         {
             log::warn!("couldn't keep the Spotify sign-in: {e:#}");
@@ -970,10 +994,25 @@ mod tests {
             json!({"track": null}),
         ];
         let list = to_playlist("List".into(), None, &items).unwrap();
-        assert_eq!((list.tracks.len(), list.skipped), (2, 1));
+        assert_eq!((list.tracks.len(), list.skipped, list.unread), (2, 1, Some(1)));
+        let episode = json!({"itemV2": {"__typename": "EpisodeOrChapterResponseWrapper", "data": {"__typename": "Episode"}}});
+        assert_eq!(counted("List".into(), None, &[items[0].clone(), episode.clone()], 2).unwrap().unread, Some(0));
+        assert_eq!(counted("List".into(), None, &[items[0].clone(), episode], 3).unwrap().unread, None, "a page came back short");
         let (song, file) = (&list.tracks[0], &list.tracks[1]);
         assert_eq!((song.artist_line().as_str(), song.duration, song.art.as_deref()), ("One, Two", Some(62), Some("https://i/64")));
         assert!(file.local && file.artists == ["One", "Two"]);
+    }
+
+    #[tokio::test]
+    async fn a_pagination_link_cannot_send_access_outside_spotify() {
+        let client = Client {
+            http: reqwest::Client::builder().no_proxy().build().unwrap(), app: true,
+            access_token: "test".into(), client_token: String::new(), client_version: String::new(),
+            device_id: String::new(), hashes: Hashes::default(),
+        };
+        let page = json!({"total": 2, "items": [{}], "next": "https://api.spotify.com.example/v1/me/tracks"});
+        let error = client.web_api_songs(page, |now, total| assert_eq!((now, total), (1, 2))).await.unwrap_err();
+        assert_eq!(error.to_string(), "unexpected Spotify page");
     }
 
     #[test]

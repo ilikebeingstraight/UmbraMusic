@@ -1,0 +1,26 @@
+<!-- widget.xml by other names, one for each arrangement (Widget.layout): a launcher only puts the places of the buttons anew when it is given another layout. -->
+<resources>
+  <item name="widget_1" type="layout">@layout/widget</item>
+  <item name="widget_2" type="layout">@layout/widget</item>
+  <item name="widget_3" type="layout">@layout/widget</item>
+  <item name="widget_4" type="layout">@layout/widget</item>
+  <item name="widget_5" type="layout">@layout/widget</item>
+  <item name="widget_6" type="layout">@layout/widget</item>
+  <item name="widget_7" type="layout">@layout/widget</item>
+  <item name="widget_8" type="layout">@layout/widget</item>
+  <item name="widget_9" type="layout">@layout/widget</item>
+  <item name="widget_10" type="layout">@layout/widget</item>
+  <item name="widget_11" type="layout">@layout/widget</item>
+  <item name="widget_12" type="layout">@layout/widget</item>
+  <item name="widget_13" type="layout">@layout/widget</item>
+  <item name="widget_14" type="layout">@layout/widget</item>
+  <item name="widget_15" type="layout">@layout/widget</item>
+  <item name="widget_16" type="layout">@layout/widget</item>
+  <item name="widget_17" type="layout">@layout/widget</item>
+  <item name="widget_18" type="layout">@layout/widget</item>
+  <item name="widget_19" type="layout">@layout/widget</item>
+  <item name="widget_20" type="layout">@layout/widget</item>
+  <item name="widget_21" type="layout">@layout/widget</item>
+  <item name="widget_22" type="layout">@layout/widget</item>
+  <item name="widget_23" type="layout">@layout/widget</item>
+</resources>

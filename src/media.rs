@@ -9,7 +9,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::Sender;
-use souvlaki::{LoopStatus, MediaControlEvent, MediaControls, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig, SeekDirection};
+#[cfg(not(target_os = "android"))]
+use souvlaki::MediaControls;
+use souvlaki::{LoopStatus, MediaControlEvent, MediaMetadata, MediaPlayback, MediaPosition, PlatformConfig, SeekDirection};
+
+#[cfg(target_os = "android")]
+use crate::platform::android::media::MediaControls;
 
 use crate::ui::Repeat;
 
@@ -36,11 +41,12 @@ const MPRIS: bool = cfg!(all(unix, not(any(target_os = "macos", target_os = "ios
 pub struct Direct {
     audio: crate::audio::AudioHandle,
     open: Arc<AtomicBool>,
+    interrupted: Arc<AtomicBool>,
 }
 
 impl Direct {
     pub fn new(audio: crate::audio::AudioHandle) -> Self {
-        Self { audio, open: Arc::new(AtomicBool::new(false)) }
+        Self { audio, open: Arc::new(AtomicBool::new(false)), interrupted: Arc::default() }
     }
 
     /// Whether play and pause are only the player's now: something is queued and loaded,
@@ -52,6 +58,13 @@ impl Direct {
     /// Handles `ev` if it's play or pause and those are the player's: whether it did.
     fn handle(&self, ev: &MediaControlEvent) -> bool {
         use crate::audio::AudioCmd;
+        // A pending collection must not start on the speaker after a headset pause,
+        // even when the OS event never needs a round trip through the window.
+        if matches!(ev, MediaControlEvent::Pause | MediaControlEvent::Stop)
+            || (matches!(ev, MediaControlEvent::Toggle) && self.audio.status.playing.load(Ordering::Relaxed))
+        {
+            self.interrupted.store(true, Ordering::Release);
+        }
         if !self.open.load(Ordering::Relaxed) {
             return false;
         }
@@ -165,6 +178,10 @@ impl Media {
         Some(controls)
     }
 
+    pub fn take_interruption(&self) -> bool {
+        self.direct.interrupted.swap(false, Ordering::AcqRel)
+    }
+
     /// See `Direct::set_open`.
     pub fn set_direct(&self, open: bool) {
         self.direct.set_open(open);
@@ -233,7 +250,8 @@ impl Media {
         // with `Seeked`.
         #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
         let jumped = jumped(self.sent.as_ref(), loading, pos, now);
-        if let Some(pos) = due(self.sent.as_ref(), self.resend, playing, loading, pos, now) {
+        let resend = self.resend || self.sent.as_ref().is_some_and(|s| s.speed != self.speed());
+        if let Some(pos) = due(self.sent.as_ref(), resend, playing, loading, pos, now) {
             self.send(playing, pos, now);
             #[cfg(all(unix, not(any(target_os = "macos", target_os = "ios", target_os = "android"))))]
             if jumped && let Some(controls) = &mut self.controls {
@@ -242,9 +260,13 @@ impl Media {
         }
     }
 
+    fn speed(&self) -> f32 {
+        if crate::platform::PHONE { self.direct.audio.status.speed() } else { 1.0 }
+    }
+
     fn send(&mut self, playing: bool, pos: Duration, now: Instant) {
         self.resend = false;
-        self.sent = Some(Sent { playing, pos, at: now });
+        self.sent = Some(Sent { playing, pos, at: now, speed: self.speed() });
         let progress = Some(MediaPosition(pos));
         if let Some(controls) = &mut self.controls {
             let _ = controls.set_playback(if playing { MediaPlayback::Playing { progress } } else { MediaPlayback::Paused { progress } });
@@ -357,12 +379,14 @@ struct Sent {
     playing: bool,
     pos: Duration,
     at: Instant,
+    /// How fast the OS counts on: Android is told the playback speed, the others aren't.
+    speed: f32,
 }
 
 impl Sent {
     /// Where the OS has the position by `now`: it counts on while playing.
     fn shown(&self, now: Instant) -> Duration {
-        if self.playing { self.pos + now.saturating_duration_since(self.at) } else { self.pos }
+        if self.playing { self.pos + now.saturating_duration_since(self.at).mul_f32(self.speed) } else { self.pos }
     }
 }
 
@@ -478,7 +502,7 @@ mod tests {
     #[test]
     fn a_loading_song_keeps_its_start_and_new_metadata_resends() {
         let t = Instant::now();
-        let started = Sent { playing: true, pos: s(0), at: t };
+        let started = Sent { playing: true, pos: s(0), at: t, speed: 1.0 };
         // Loading, the player still has the last song's 3:00: the OS keeps the start.
         assert_eq!(due(Some(&started), false, true, true, s(180), t + s(2)), None);
         // New metadata mid-load: the start point again, not the last song's position.
@@ -499,8 +523,8 @@ mod tests {
     #[test]
     fn position_is_sent_only_when_the_os_has_it_wrong() {
         let t = Instant::now();
-        let playing = Sent { playing: true, pos: s(10), at: t };
-        let paused = Sent { playing: false, pos: s(10), at: t };
+        let playing = Sent { playing: true, pos: s(10), at: t, speed: 1.0 };
+        let paused = Sent { playing: false, pos: s(10), at: t, speed: 1.0 };
         assert!(stale(None, true, s(0), t));
         // Playing on as the OS expects, or near enough.
         assert!(!stale(Some(&playing), true, s(15), t + s(5)));
@@ -508,6 +532,10 @@ mod tests {
         // A seek, or a stall the OS kept counting through.
         assert!(stale(Some(&playing), true, s(60), t + s(5)));
         assert!(stale(Some(&playing), true, s(10), t + s(5)));
+        // Android counts on at the speed it was told.
+        let double = Sent { playing: true, pos: s(10), at: t, speed: 2.0 };
+        assert!(!stale(Some(&double), true, s(130), t + s(60)));
+        assert!(stale(Some(&double), true, s(70), t + s(60)));
         // Paused stays put until it's moved, however little.
         assert!(!stale(Some(&paused), false, s(10), t + s(60)));
         assert!(stale(Some(&paused), false, s(30), t + s(60)));
@@ -521,8 +549,8 @@ mod tests {
     #[test]
     fn only_a_jump_in_the_position_is_seeked() {
         let t = Instant::now();
-        let playing = Sent { playing: true, pos: s(10), at: t };
-        let paused = Sent { playing: false, pos: s(10), at: t };
+        let playing = Sent { playing: true, pos: s(10), at: t, speed: 1.0 };
+        let paused = Sent { playing: false, pos: s(10), at: t, speed: 1.0 };
         // The song going on, or near enough, and play or pause where it was.
         assert!(!jumped(Some(&playing), false, s(15), t + s(5)));
         assert!(!jumped(Some(&playing), false, Duration::from_millis(15_500), t + s(5)));

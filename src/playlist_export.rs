@@ -23,11 +23,10 @@ impl Format {
         };
         let name = crate::downloads::safe_name(title, 100);
         let name = if name.is_empty() { crate::tr!("transfer-playlist") } else { &name };
-        let path = crate::ui::picking(|| rfd::FileDialog::new()
+        let path = crate::ui::picking(|| crate::filepick::save(crate::filepick::FileDialog::new()
             .set_title(crate::tr!("dialog-export-playlist"))
             .add_filter(label, &[extension])
-            .set_file_name(format!("{name}.{extension}"))
-            .save_file());
+            .set_file_name(format!("{name}.{extension}"))))?;
         if let Some(path) = &path {
             // Validate the name from the picker so its overwrite confirmation stays valid.
             anyhow::ensure!(
@@ -50,7 +49,7 @@ impl Format {
             out.flush()?;
             drop(out);
             std::fs::rename(&temp, path)?;
-            Ok(())
+            crate::filepick::finish(path)
         })();
         if result.is_err() {
             let _ = std::fs::remove_file(&temp);

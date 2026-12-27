@@ -68,7 +68,7 @@ pub struct Speaker {
     /// Its Cast id: a group's or pair's is its own, not a member's.
     pub id: String,
     pub name: String,
-    addr: SocketAddr,
+    pub(crate) addr: SocketAddr,
 }
 
 static SPEAKERS: LazyLock<Mutex<HashMap<String, Speaker>>> = LazyLock::new(Default::default);
@@ -90,6 +90,8 @@ fn lock<T>(m: &Mutex<T>) -> std::sync::MutexGuard<'_, T> {
 pub fn set_allowed(on: bool) {
     ALLOWED.store(on, Ordering::Relaxed);
     if !on {
+        #[cfg(target_os = "android")]
+        phone::forget();
         stop();
     }
 }
@@ -104,11 +106,23 @@ pub fn stop() {
     BROWSING.store(false, Ordering::Relaxed);
 }
 
+/// As `airplay::rest`.
+pub fn rest() {
+    ALLOWED.store(false, Ordering::Relaxed);
+    if let Some(d) = lock(&DAEMON).take() {
+        let _ = d.shutdown();
+    }
+    BROWSING.store(false, Ordering::Relaxed);
+}
+
 /// Starts looking for speakers, once, if that's allowed.
 pub fn discover() {
     if !ALLOWED.load(Ordering::Relaxed) || BROWSING.swap(true, Ordering::Relaxed) {
         return;
     }
+    // Those `rest` kept may have gone since.
+    lock(&CHECKED).clear();
+    lock(&SPEAKERS).clear();
     let spawned = std::thread::Builder::new().name("cast-mdns".into()).spawn(|| {
         let daemon = match mdns_sd::ServiceDaemon::new() {
             Ok(d) => d,
@@ -146,6 +160,9 @@ pub fn discover() {
                     let props = &s.txt_properties;
                     let txt = |k| props.get_property_val_str(k);
                     let Some(ip) = s.get_addresses_v4().into_iter().min() else { continue };
+                    if cfg!(target_os = "android") && !(ip.is_private() || ip.is_link_local()) {
+                        continue;
+                    }
                     let Some(id) = txt("id").map(|id| id.replace('-', "").to_lowercase()) else { continue };
                     let name = txt("fn").unwrap_or("Chromecast").to_owned();
                     let sp = Speaker { id, name, addr: SocketAddr::new(IpAddr::V4(ip), s.port) };
@@ -183,7 +200,10 @@ pub fn discover() {
 /// Lists `sp` if it would play: a speaker in a stereo pair (or one that can't play audio
 /// it's sent) says the media player isn't available, and only its pair can be played on.
 fn admit(fullname: String, sp: Speaker, asked: Instant) {
-    match plays_media(sp.addr) {
+    // Phone discovery lists announcements only. Verify each receiver's
+    // identity before sending it any Cast requests.
+    let available = if cfg!(target_os = "android") { Ok(true) } else { plays_media(sp.addr) };
+    match available {
         Ok(true) => {
             let mut all = lock(&SPEAKERS);
             // Not if it went (or looking was turned off, or it was asked again) meanwhile.
@@ -242,9 +262,16 @@ pub fn describe(e: &anyhow::Error) -> String {
     }
 }
 
+#[cfg(not(target_os = "android"))]
+type Tls = native_tls::TlsStream<TcpStream>;
+#[cfg(target_os = "android")]
+pub mod phone;
+#[cfg(target_os = "android")]
+type Tls = rustls::StreamOwned<rustls::ClientConnection, TcpStream>;
+
 /// Cast's control channel to a speaker.
 struct Channel {
-    tls: native_tls::TlsStream<TcpStream>,
+    tls: Tls,
     /// Bytes read but not yet a whole message.
     pending: Vec<u8>,
     next_id: u64,
@@ -259,7 +286,11 @@ impl Channel {
         tcp.set_nodelay(true)?;
         // Cast devices present certificates of their own, signed by Google's device CA
         // rather than a web one: there's no name to check them against.
+        #[cfg(target_os = "android")]
+        let tls = phone::connect(tcp, addr)?;
+        #[cfg(not(target_os = "android"))]
         let tls = native_tls::TlsConnector::builder().danger_accept_invalid_certs(true).danger_accept_invalid_hostnames(true).build()?;
+        #[cfg(not(target_os = "android"))]
         let tls = tls.connect("cast", tcp).map_err(|e| anyhow!("TLS: {e}"))?;
         let mut ch = Self { tls, pending: Vec::new(), next_id: 0, pinged: Instant::now() };
         ch.connect(RECEIVER)?;

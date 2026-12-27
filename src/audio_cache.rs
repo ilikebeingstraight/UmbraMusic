@@ -10,7 +10,7 @@
 //!   feed), every byte there, no error, not stopped, not the windowed kind kept only in
 //!   part (over 40 MB), and with an audio file's first bytes.
 //! - Kept to the size picked, the least recently played going first: at startup, when
-//!   it's turned on or the size changes, and every `TRIM_EVERY` songs written.
+//!   it's turned on or the size changes, and before each write that needs room.
 //! - Turned off, nothing is written or read, and the songs kept stay until Clear cache
 //!   (it's one of the cache's folders) or until it's turned on at a smaller size.
 //! - A Clear cache bumps `EPOCH`: a write for a stream that began before it is dropped,
@@ -31,17 +31,15 @@ const EXT: &str = ".cache";
 /// What a file starts with, and its version.
 const TAG: &[u8; 8] = b"ytmac\x001\n";
 /// The sizes it can be kept to, in GB.
-pub const CAPS_GB: [u32; 4] = [1, 2, 5, 10];
-pub const DEFAULT_GB: u32 = 2;
-/// Trimmed again after this many songs written.
-pub const TRIM_EVERY: usize = 10;
+pub const CAPS_GB: [f32; 5] = [0.5, 1.0, 2.0, 5.0, 10.0];
+pub const DEFAULT_GB: f32 = 2.0;
 /// No header comes close.
 const MAX_HEADER: usize = 64 * 1024;
 
 /// A size picked, in bytes; one not offered is the default.
-pub fn cap_bytes(gb: u32) -> u64 {
+pub fn cap_bytes(gb: f32) -> u64 {
     let gb = if CAPS_GB.contains(&gb) { gb } else { DEFAULT_GB };
-    u64::from(gb) << 30
+    (f64::from(gb) * f64::from(1u32 << 30)) as u64
 }
 
 /// What the audio in a file is.
@@ -211,6 +209,10 @@ fn check(total: u64, bytes: &[u8]) -> Result<(), Skip> {
 /// `remove` holds it too: a download's removal and a write's last check go one at a time.
 static EPOCHS: Mutex<Option<HashMap<PathBuf, u64>>> = Mutex::new(None);
 
+/// Committed bytes, updated under the same writer lock as publication. Missing
+/// entries are measured once, so small writes needn't scan the whole directory.
+static SIZES: std::sync::LazyLock<Mutex<HashMap<PathBuf, u64>>> = std::sync::LazyLock::new(Default::default);
+
 fn epochs() -> std::sync::MutexGuard<'static, Option<HashMap<PathBuf, u64>>> {
     EPOCHS.lock().unwrap_or_else(|e| e.into_inner())
 }
@@ -222,7 +224,9 @@ pub fn epoch(data_dir: &Path) -> u64 {
 
 /// A Clear cache is starting: writes for streams begun before it are dropped.
 pub fn bump_epoch(data_dir: &Path) {
-    *epochs().get_or_insert_default().entry(data_dir.to_owned()).or_default() += 1;
+    let mut epoch = epochs();
+    *epoch.get_or_insert_default().entry(data_dir.to_owned()).or_default() += 1;
+    SIZES.lock().unwrap().remove(data_dir);
 }
 
 /// Songs being written now.
@@ -250,7 +254,7 @@ impl Drop for Writing {
 /// began. `downloaded`: whether the song is downloaded now, asked again under the same lock
 /// as `remove`, so a download landing meanwhile never leaves a kept copy beside its file.
 /// Blocking: run it off the async threads.
-pub fn store(data_dir: &Path, video_id: &str, shared: &Shared, epoch: u64, downloaded: impl Fn() -> bool) -> Result<(), Skip> {
+pub fn store_limited(data_dir: &Path, video_id: &str, shared: &Shared, epoch: u64, downloaded: impl Fn() -> bool, limit: impl Fn() -> u64) -> Result<(), Skip> {
     if downloaded() {
         return Err(Skip::Downloaded);
     }
@@ -278,10 +282,30 @@ pub fn store(data_dir: &Path, video_id: &str, shared: &Shared, epoch: u64, downl
     if downloaded() {
         return Err(Skip::Downloaded);
     }
+    let cap = limit();
+    let size = file.len() as u64;
+    let Some(room) = cap.checked_sub(size) else { return Err(Skip::Windowed) };
+    let mut sizes = SIZES.lock().unwrap();
+    let old = path.metadata().map_or(0, |m| m.len());
+    let rest = sizes.get(data_dir).map(|total| total.saturating_sub(old)).filter(|n| *n <= room)
+        .unwrap_or_else(|| crate::cache::trim_except(&dir(data_dir), EXT, room, |_, _| false, Some(&path)).1);
+    sizes.insert(data_dir.to_owned(), rest + old);
+    if rest > room {
+        return Err(Skip::Busy);
+    }
     if let Err(e) = crate::cache::write_atomic(&path, &file) {
         log::warn!("{video_id}: couldn't keep the stream on disk: {e}");
         return Err(Skip::NotAudio);
     }
+    // A lower limit may have arrived while writing the temporary file.
+    let latest = limit();
+    let total = if latest > 0 && rest + size > latest {
+        crate::cache::trim(&dir(data_dir), EXT, latest, |_, _| false).1
+    } else {
+        rest + size
+    };
+    sizes.insert(data_dir.to_owned(), total);
+    drop(sizes);
     drop(now);
     log::info!("{video_id}: kept on disk ({} bytes)", audio.len());
     Ok(())
@@ -294,20 +318,32 @@ pub fn remove(data_dir: &Path, video_id: &str) {
     if let Some(p) = path(data_dir, video_id)
         && std::fs::remove_file(&p).is_ok()
     {
+        SIZES.lock().unwrap().remove(data_dir);
         log::info!("{video_id}: downloaded; its kept copy is gone");
     }
 }
 
 /// Down to `cap` bytes, the least recently played first; leftovers of writes cut short go
 /// too. Returns how many went for room, and the bytes left.
-pub fn trim(data_dir: &Path, cap: u64) -> (usize, u64) {
-    crate::cache::trim(&dir(data_dir), EXT, cap, |_, _| false)
+pub fn trim_to(data_dir: &Path, limit: impl FnOnce() -> u64) -> (usize, u64) {
+    let _writes = epochs();
+    let cap = limit();
+    if cap == 0 {
+        return (0, 0);
+    }
+    let result = crate::cache::trim(&dir(data_dir), EXT, cap, |_, _| false);
+    SIZES.lock().unwrap().insert(data_dir.to_owned(), result.1);
+    result
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::stream::Shared;
+
+    fn store(data_dir: &Path, id: &str, shared: &Shared, epoch: u64, downloaded: impl Fn() -> bool) -> Result<(), Skip> {
+        store_limited(data_dir, id, shared, epoch, downloaded, || cap_bytes(DEFAULT_GB))
+    }
 
     /// A test's own data folder.
     fn data_dir(name: &str) -> PathBuf {
@@ -500,7 +536,7 @@ mod tests {
         std::fs::File::options().write(true).open(&spare).unwrap().set_modified(old).unwrap();
         let one = std::fs::metadata(dir(&d).join("a.cache")).unwrap().len();
         // The cap lowered to two songs' room: the oldest, "b", goes.
-        let (evicted, left) = trim(&d, one * 2);
+        let (evicted, left) = trim_to(&d, || one * 2);
         assert_eq!((evicted, left), (1, one * 2));
         assert!(!dir(&d).join("b.cache").exists());
         assert!(dir(&d).join("a.cache").exists() && dir(&d).join("c.cache").exists());
@@ -509,9 +545,28 @@ mod tests {
     }
 
     #[test]
+    fn each_publication_obeys_the_cap_and_replacement_gets_credit() {
+        let d = data_dir("limit");
+        let s = finished(mp4(10_000), Origin::Stream);
+        store(&d, "one", &s, epoch(&d), || false).unwrap();
+        let size = path(&d, "one").unwrap().metadata().unwrap().len();
+        let limit = size + 8;
+        store_limited(&d, "one", &s, epoch(&d), || false, || limit).unwrap();
+        store_limited(&d, "two", &s, epoch(&d), || false, || limit).unwrap();
+        assert!(!kept(&d, "one") && kept(&d, "two"));
+        let lowered = std::cell::Cell::new(false);
+        store_limited(&d, "tri", &s, epoch(&d), || false, || if lowered.replace(true) { limit } else { 3 * limit }).unwrap();
+        assert!(crate::cache::dir_size(&dir(&d)) <= limit);
+        std::fs::remove_dir_all(&d).unwrap();
+    }
+
+    #[test]
     fn sizes_offered() {
-        assert_eq!(cap_bytes(1), 1 << 30);
-        assert_eq!(cap_bytes(10), 10 << 30);
-        assert_eq!(cap_bytes(3), 2 << 30, "one not offered is the default");
+        assert_eq!(cap_bytes(0.5), 1 << 29);
+        assert_eq!(cap_bytes(1.0), 1 << 30);
+        assert_eq!(cap_bytes(10.0), 10 << 30);
+        assert_eq!(cap_bytes(3.0), 2 << 30, "one not offered is the default");
+        // As it's saved: a whole size as before there were halves.
+        assert_eq!((DEFAULT_GB.to_string(), CAPS_GB[0].to_string()), ("2".to_owned(), "0.5".to_owned()));
     }
 }

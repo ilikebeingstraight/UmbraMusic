@@ -1,0 +1,7 @@
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+  <background android:drawable="@drawable/badge_midnight"/>
+  <foreground>
+    <inset android:drawable="@drawable/badge_midnight" android:inset="16%"/>
+  </foreground>
+  <monochrome android:drawable="@mipmap/ic_launcher_monochrome"/>
+</adaptive-icon>

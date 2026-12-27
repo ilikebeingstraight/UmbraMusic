@@ -184,6 +184,12 @@ pub fn set_allowed(on: bool) {
     chromecast::set_allowed(on);
 }
 
+/// Looking stops while the phone is out of sight; the speakers found are kept to go back to.
+pub fn rest() {
+    airplay::rest();
+    chromecast::rest();
+}
+
 /// Starts looking for speakers, if that's allowed: they come and go in `receivers()`.
 pub fn discover() {
     airplay::discover();

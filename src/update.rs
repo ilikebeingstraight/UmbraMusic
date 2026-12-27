@@ -518,10 +518,16 @@ pub fn newer(a: &str, b: &str) -> bool {
     }
 }
 
+/// The phone reads release metadata only. It never runs the desktop installer.
+pub(crate) async fn recent_releases() -> anyhow::Result<Vec<serde_json::Value>> {
+    let http = client()?;
+    Ok(github_api(&http, &format!("{ALL_RELEASES}?per_page=100")).await?.json().await?)
+}
+
 /// The release to update to from what the feed returned: a single release, or the
 /// list of them, from which the newest stable one, or on the nightly channel the newest
 /// stable or nightly one. Other prereleases (test builds) are never picked.
-fn pick_release(feed: serde_json::Value, nightly: bool) -> Option<serde_json::Value> {
+pub(crate) fn pick_release(feed: serde_json::Value, nightly: bool) -> Option<serde_json::Value> {
     let serde_json::Value::Array(list) = feed else { return Some(feed) };
     let tag = |r: &serde_json::Value| r["tag_name"].as_str().unwrap_or_default().to_owned();
     list.into_iter()

@@ -352,7 +352,29 @@ mod os {
     }
 }
 
-#[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
+/// Android: the playback service holds the processor while music plays; a video (or any song,
+/// with Keep the screen on) keeps the screen on.
+#[cfg(target_os = "android")]
+mod os {
+    use super::Keep;
+
+    #[derive(Default)]
+    pub struct Hold {
+        screen: bool,
+    }
+
+    impl Hold {
+        pub fn set(&mut self, keep: Keep) {
+            let screen = keep == Keep::Display;
+            if screen != self.screen {
+                crate::platform::get().keep_screen_on(screen);
+                self.screen = screen;
+            }
+        }
+    }
+}
+
+#[cfg(not(any(windows, target_os = "macos", target_os = "linux", target_os = "android")))]
 mod os {
     use super::Keep;
 

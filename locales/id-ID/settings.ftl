@@ -612,9 +612,12 @@ settings-auto-mini-player = Jadi pemutar mini saat pindah aplikasi
 settings-auto-mini-player-desc = Jendela penuh kembali saat Anda balik ke Umbra.
 
 settings-sign-in-finish-browser = Selesaikan masuk di browser Anda.
+settings-sign-in-in-app = Masuk di dalam Umbra
+settings-sign-in-in-app-hint = sp_dc juga bisa ditempel di halaman dalam aplikasi.
 settings-sign-in-window = Pakai jendela masuk terpisah
 settings-sign-in-window-desc = Pakai ini kalau browser Anda tidak bisa menyelesaikan masuk.
 settings-sign-in-window-open = Buka jendela
+settings-sign-in = Masuk
 settings-crossfade-linear = Rata
 settings-crossfade-smooth = Lembut
 settings-crossfade-bass-swap = Tukar bass

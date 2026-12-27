@@ -1,0 +1,215 @@
+## Phone settings
+phone-set-audio = Sound, lyrics, effects and movement
+phone-set-look = Light or dark, colors, themes and app icon
+phone-set-home = Start page and hidden sections
+phone-set-connect = For when songs won’t play, and proxy
+phone-set-proxy-failed = Couldn’t save the proxy settings. Try again.
+phone-set-cast-connect = Connect
+phone-set-cast-confirm = Only connect if you recognize this receiver and trust the network. The receiver will be able to hear your audio.
+phone-set-cast-failed = Couldn’t verify this receiver. Check your connection and try again.
+phone-set-src-start = Enter the address of an audio source you trust.
+phone-set-sync-schedule = Check Spotify for new songs
+phone-set-backup-stream = Try another way if a song won’t play
+phone-set-proxy-info = A proxy is another computer your internet goes through. Most people don’t need one. Your browser has its own setting.
+phone-set-stop-title = Stop this transfer?
+phone-set-stop-why = This discards the remaining work, including queued playlists. Songs and playlists already added to YouTube Music stay there.
+phone-set-stop = Stop transfer
+phone-set-transfer-running = You can leave this page and return from Library.
+phone-set-filters = Explicit songs, videos, podcasts and comments
+phone-set-region = App language, song titles and country
+phone-set-surfaces = Home and lock screens
+phone-set-offline-summary = Automatic downloads, file type and folders
+phone-set-file-lyrics = This also changes the songs you already downloaded.
+phone-set-files = File type and folders
+phone-set-file-list = One folder for each album or playlist
+phone-set-file-artist = Sort albums by artist
+phone-set-export-log = This JSONL file includes song titles and listening times from every account on this phone. Save it somewhere private.
+
+phone-set-sign-out-why = Umbra forgets this phone’s { $name } sign-in. Your downloads stay, and you can sign in again.
+
+phone-set-content-restricted = Stricter filter from YouTube
+phone-set-content-restricted-why = YouTube also hides other content it finds unsuitable. Works on pages you open from now on.
+phone-set-content-search-why = Search doesn’t show music videos.
+phone-set-content-home = Videos on Home
+phone-set-content-home-why = Home also suggests music videos.
+phone-set-content-wide = Wide video pictures
+phone-set-content-wide-why = Videos on Home are shown wide. Album covers stay square.
+
+phone-set-privacy-title = Privacy
+phone-set-privacy-local = On this phone
+phone-set-privacy-why = Saves what you play and how long you listen, for your list of most played songs.
+phone-set-privacy-scope = This history includes every account on this phone. Your YouTube Music history is separate.
+phone-set-privacy-forget = This permanently deletes every play saved by Umbra on this phone, across all accounts. Your YouTube Music history stays as it is.
+phone-set-privacy-most = Most played
+phone-set-privacy-week = Last 7 days
+phone-set-privacy-ever = All time
+phone-set-privacy-empty = No plays yet
+phone-set-privacy-empty-why = Listen to half a song or four minutes, whichever comes first. Songs under 30 seconds don’t count.
+phone-set-privacy-off = History is off. Turn it on in Privacy to start counting plays.
+phone-set-privacy-error = History unavailable
+phone-set-privacy-read = Umbra couldn’t read the history on this phone.
+phone-set-privacy-free = Free up to { $size } by removing cached files. Your downloads, settings and sign-ins stay.
+phone-set-privacy-clear-cache = Umbra will remove cached files. Your downloads, settings and sign-ins stay.
+phone-set-privacy-parts = { $songs } of music · { $other } of other files
+phone-set-privacy-audio = A song you play again doesn’t have to load again. If you turn this off, songs already saved stay until you clear the cache.
+
+phone-set-doc-busy = Finish choosing the other file first.
+phone-set-doc-failed = Couldn't save the file. Check the destination and try again.
+phone-set-doc-cancelled = Export canceled.
+phone-set-doc-timeout = The file picker didn't respond. Try again.
+
+phone-set-offline-liked = Every song you like is saved on this phone. You need to be signed in.
+phone-set-offline-sync = Keep downloaded playlists up to date
+phone-set-offline-sync-why = Songs you add to a downloaded playlist later are downloaded too. You need to be signed in.
+phone-set-offline-clean = Also delete songs that leave a playlist
+phone-set-offline-clean-why = Deletes the file once none of your downloaded playlists has the song anymore.
+phone-set-offline-ask = Delete songs that leave a playlist?
+phone-set-offline-ask-why = Umbra will delete files it downloads from now on for synced playlists or Liked Music when those lists no longer include them. Songs you download yourself and files already on this phone stay.
+phone-set-offline-enable = Turn on
+phone-set-offline-check = Checking files…
+
+phone-set-folder-internal = App storage
+phone-set-folder-external = Phone storage
+phone-set-folder-card = SD card
+phone-set-folder-free = { $size } free
+phone-set-folder-refresh = Check storage
+phone-set-folder-private = Downloads stay in Umbra’s own Music folder. Android removes them if you uninstall Umbra.
+phone-set-folder-missing = Your download folder is unavailable. Reconnect its storage or choose another location.
+phone-set-folder-new = Save new downloads here. Existing songs stay where they are unless you move them.
+phone-set-folder-use = Use folder
+phone-set-folder-move = Move existing songs
+phone-set-folder-move-why = Bring downloads from other locations into this folder.
+phone-set-folder-gather = Move other downloads here
+phone-set-folder-gather-why = Bring songs from other locations into your current download folder.
+phone-set-folder-count = { $count ->
+    [one] One song is elsewhere. Umbra removes its original only after saving a copy here.
+   *[other] { $count } songs are elsewhere. Umbra removes each original only after saving a copy here.
+    }
+phone-set-folder-confirm = Move songs
+phone-set-folder-wait = Keep storage connected until the move finishes.
+phone-set-folder-failed = Couldn’t change storage. Check the connection and free space, then try again.
+phone-set-folder-partial = Moved { $moved }. Left { $left } in their original locations.
+phone-set-folder-moved = { $count ->
+    [one] Moved one song.
+   *[other] Moved { $count } songs.
+    }
+phone-set-folder-stopped = Move canceled. Your download folder hasn’t changed.
+phone-set-folder-changed = Download folder updated.
+
+phone-set-transfer-select = Choose playlists
+phone-set-transfer-none = No matching playlists
+phone-set-transfer-link = Paste a Spotify playlist link
+phone-set-transfer-estimate = Finding matches for { $count } songs takes about { $time }.
+phone-set-transfer-review = Check details
+phone-set-transfer-discard = Discard progress?
+phone-set-transfer-discard-why = You won’t be able to resume “{ $name }”. Anything already copied to YouTube Music stays there.
+phone-set-transfer-account = Songs will go to { $account } on YouTube Music.
+phone-set-transfer-private = Umbra will create private playlists for the matching songs.
+phone-set-transfer-resume = Continue copying “{ $name }” to “{ $dest }” with the original settings.
+phone-set-transfer-changed = Your Spotify sign-in changed. Check your selection and try again.
+
+phone-set-review-preview-failed = Couldn’t play a preview of this song.
+phone-set-review-last-skip = Skip this song and finish?
+phone-set-review-last = Use this match and finish?
+phone-set-review-synced = Add the reviewed matches to your synced YouTube Music playlist. Skipped songs stay out.
+phone-set-review-like = Like the matched songs on YouTube Music. Skipped songs stay out.
+phone-set-review-create = Create the private playlist “{ $name }” on YouTube Music with the matched songs. Skipped songs stay out.
+phone-set-review-finish = Finish review
+phone-set-review-no-matches = No songs matched automatically.
+phone-set-review-pick = Tap a title to use it as the match.
+phone-set-review-pick-preview = Tap a cover to preview or a title to use the match.
+phone-set-review-more = More · { $kind }
+
+phone-set-sync-empty = To link a playlist, turn on Keep in sync when you transfer it from Spotify.
+phone-set-sync-sign-in = Sign in to YouTube Music to see your synced playlists.
+phone-set-sync-busy = Wait for the current transfer or playlist check to finish.
+phone-set-sync-remove = Also remove songs
+phone-set-sync-remove-why = Removes a song here when it’s gone from the Spotify playlist.
+phone-set-sync-allow = Allow removing songs
+phone-set-sync-remove-ask = Future checks can remove songs that Umbra added to this YouTube Music playlist. This includes automatic checks.
+phone-set-sync-adopt-ask = Link this playlist to the current YouTube Music account and channel. Use the same account that owns the playlist.
+phone-set-sync-stop-ask = Stop checking this Spotify playlist and forget the link. The songs already added to YouTube Music will stay there.
+phone-set-sync-check-ask = Check Spotify and add new matches to this YouTube Music playlist. You'll be able to review uncertain matches.
+phone-set-sync-check-remove = This check can also remove songs that disappeared from Spotify.
+phone-set-sync-check-liked = Check Spotify and like new matches in YouTube Music.
+phone-set-sync-gone = This playlist is no longer linked.
+
+phone-set-src-trial = Umbra sends a test search before you decide whether to add this source.
+phone-set-src-check = Check source
+phone-set-src-remove = Remove source?
+phone-set-src-forget = Umbra will forget the address for { $name } ({ $host }). Songs already downloaded will stay on this phone.
+phone-set-src-play-only = Playback only
+phone-set-src-downloads = Only from sources that allow downloads.
+phone-set-about-copy = Copy version
+phone-set-about-check = Check GitHub for Android updates and release notes.
+phone-set-about-failed = Couldn’t check GitHub. Check your connection and try again.
+phone-set-about-current = No newer Android version found.
+phone-set-about-none = Recent releases don’t include an Android app.
+phone-set-about-available = Umbra { $version } is available for Android. Open the release on GitHub to see the download.
+phone-set-about-github = View releases on GitHub
+phone-set-backup-title = Settings backup
+phone-set-backup-scope = Use a JSON file to take your preferences between devices. It leaves out your sign-in, listening history, downloads and storage location.
+phone-set-backup-review = Choose a file to review its settings before importing.
+phone-set-backup-private = The file can include hidden song IDs and the song you chose for widget previews. Save it somewhere private.
+phone-set-backup-save = Choose where to save
+phone-set-backup-replace = { $count ->
+    [one] This file will replace one preference. Your other settings will stay as they are.
+   *[other] This file will replace { $count } preferences. Your other settings will stay as they are.
+    }
+phone-set-backup-delete = Auto-delete will remove downloaded songs when they leave the last synced playlist that saved them.
+phone-set-backup-trust = Only import files you trust. Your current session will keep its settings until you restart.
+phone-set-backup-apply = Import settings
+phone-set-backup-restart = Settings imported. Fully close Umbra and open it again. Changes to the imported settings before then won’t be saved.
+phone-set-backup-unavailable = Settings storage is unavailable. Nothing changed.
+phone-set-backup-invalid = Umbra can’t create a readable backup of these settings. No file was saved.
+phone-set-backup-failed = Couldn’t finish the backup operation. Try again.
+phone-set-output-local = This device
+phone-set-output-choose = Choose output
+phone-set-output-choose-why = Choose headphones or a speaker in Android. On older phones, this opens Bluetooth settings.
+phone-set-output-unavailable = Android couldn’t open the sound settings.
+phone-set-output-find = Find speakers
+phone-set-output-consent = Allow Umbra to look for speakers on your local network. Turning this off brings playback back to this phone.
+phone-set-speaker-connecting = Connecting…
+phone-set-speaker-connected = Connected
+phone-set-speaker-ready = Selected for playback
+phone-set-speaker-away = Unavailable
+phone-set-speaker-failed = Connection failed
+phone-set-speaker-cast-network = The speaker couldn’t reach this phone. Check that both devices are on the same Wi-Fi network.
+phone-set-speaker-help = Check that the speaker is on the same Wi-Fi network. AirPlay requires access without a PIN or password. Stereo pairs and groups appear together when the network lists them as one device.
+phone-set-browser-unavailable = Couldn't open a browser. Try again or sign in here in Umbra.
+phone-set-doc-partial = Export failed. The file at the chosen location may be incomplete. Choose a different location to try again, or cancel and check the file.
+phone-set-doc-retry = Choose another location
+phone-set-offline-changing = Saving auto-delete preferences…
+phone-set-offline-failed = Couldn’t save the change. Auto-delete is unchanged.
+phone-set-safe-system-proxy = Android couldn’t select a supported proxy. Check the proxy settings for this network.
+phone-set-safe-liked = Liked Songs can be transferred once. Sync is paused because Umbra can’t verify the Spotify account.
+phone-set-safe-link = Couldn’t save this link. Checks are paused for this session. Try again before closing Umbra.
+phone-set-safe-schedule = Couldn’t save the schedule. Automatic checks are paused for this session. Try again before closing Umbra.
+phone-set-safe-saving = Saving…
+phone-set-safe-remove = Only entries YouTube Music confirms Umbra added during sync can be removed. Earlier imports and copies you added stay in the playlist.
+phone-set-safe-existing = A saved transfer already includes this playlist. Go back to resume or discard it before starting over.
+phone-set-safe-storage = Umbra couldn’t save this step. Check your storage before continuing.
+phone-set-safe-delete = Umbra couldn’t remove the saved transfer. Check your account and storage, then try again.
+phone-set-safe-retry = Your playlist was created. Free some space, then tap Resume to save its details before adding more songs.
+phone-set-safe-uncertain = YouTube Music may already have created this playlist. Check your library before discarding this transfer and starting again.
+phone-set-safe-copy = Copy part { $current } of { $total }
+phone-set-lang-restart = Changes next time you open Umbra.
+phone-set-lang-titles = Use this language for titles and artist names when available.
+phone-set-lang-country = Sets the country for charts and recommendations.
+phone-set-backup-summary = Export or import settings
+phone-set-backup-saving = Saving settings. Keep Umbra open until this finishes.
+phone-set-backup-write-error = Couldn’t save the imported settings. Your previous settings are safe. Check available storage and try again.
+phone-set-proxy-system = System
+phone-set-proxy-none = None
+phone-set-backup-stream-why = When signed in, use the video’s audio if YouTube blocks playback. Uses more data.
+phone-set-format-aac = AAC
+phone-set-format-opus = Opus
+phone-set-format-mp3 = MP3
+phone-set-files-format = For new downloads. AAC plays on most devices. Opus can sound better at the same size. MP3 requires conversion.
+phone-set-files-mp3 = Umbra converts new downloads to MP3 for wider compatibility. The files are larger and lose some detail.
+phone-set-keep-audio = Keep played songs on this phone
+phone-set-about-origin = Based on Aeri by grapedjuice · GPL-3.0
+phone-set-about-credits = Based on Aeri by grapedjuice, with Android parts from Enormeer by Zyd93 · GPL-3.0
+phone-set-about-fonts = Inter, DM Sans, Google Sans Flex, Figtree, Instrument Sans, Plus Jakarta Sans (SIL OFL 1.1) · Lucide (ISC) · Feather (MIT)
+phone-set-speaker-volume = Speaker volume
+phone-set-speaker-phone = Play on this phone

@@ -259,11 +259,11 @@ fn script_key(name: &str) -> Option<egui::Key> {
     egui::Key::from_name(name).or_else(|| egui::Key::from_name(&format!("{}{}", first.to_uppercase(), chars.as_str())))
 }
 
-/// A `YTM_*` dev hook, read once: several are checked every frame.
+/// A `YTM_*` or `UMBRA_*` dev hook, read once: several are checked every frame.
 pub(super) fn dev_var(name: &str) -> Option<&'static str> {
     static VARS: std::sync::OnceLock<std::collections::HashMap<String, String>> = std::sync::OnceLock::new();
     VARS.get_or_init(|| {
-        std::env::vars_os().filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))).filter(|(k, _)| k.starts_with("YTM_")).collect()
+        std::env::vars_os().filter_map(|(k, v)| Some((k.into_string().ok()?, v.into_string().ok()?))).filter(|(k, _)| k.starts_with("YTM_") || k.starts_with("UMBRA_")).collect()
     })
     .get(name)
     .map(String::as_str)

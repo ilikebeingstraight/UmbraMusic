@@ -120,7 +120,7 @@ pub fn init(picked: Option<&str>) {
 
 /// The language a start with `picked` shows (see [`init`]).
 pub fn resolve(picked: Option<&str>) -> &'static str {
-    choose(picked, &sys_locale::get_locales().collect::<Vec<_>>())
+    choose(picked, &crate::platform::get().languages())
 }
 
 fn active() -> &'static Active {

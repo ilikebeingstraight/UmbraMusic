@@ -920,7 +920,7 @@ pub fn sidebar(app: &mut App, ui: &mut Ui) {
     }
     ui.add_space(14.0 - 4.0 * t);
 
-    let transferring = super::transfer::sidebar_visible(app, ui.input(|i| i.time));
+    let transferring = super::transfer::sidebar_visible(app, super::clock());
     // A downloaded update (Restart), or for a packaged copy a new one that's out (its notes).
     let (ready, available) = match app.updater.as_ref().map(|u| u.state()) {
         Some(crate::update::State::Ready { version, .. }) => (Some(version), false),
@@ -1654,10 +1654,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
             }
             icon_at(ui, x.center(), icon::X, 16.0, theme::lerp_color(theme::text_dim(), theme::text(), h));
             if resp.clicked() {
-                app.search_text.clear();
-                app.suggestions = Default::default();
-                app.suggest_sel = None;
-                app.suggest_due = Some(ui.input(|i| i.time));
+                app.search_cleared(ui.input(|i| i.time));
                 edit.request_focus();
             }
         }
@@ -1665,12 +1662,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
             edit.request_focus();
         }
         if edit.changed() {
-            app.suggest_sel = None;
-            let now = ui.input(|i| i.time);
-            app.suggest_due = Some(now + 0.22);
-            if app.search_text.trim().is_empty() {
-                app.suggestions = Default::default();
-            }
+            app.search_edited(ui.input(|i| i.time));
         }
         if edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
             let sel = app.suggest_sel.filter(|_| fresh);
@@ -1680,13 +1672,10 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
             if let Some(target) = hit {
                 app.suggestions = Default::default();
                 app.actions.push(Action::Open(target));
-            } else if let Some(link) = link::parse(&q) {
+            } else {
                 // As it was with Enter, not since.
                 let shift = ui.input(|i| i.events.iter().any(|e| matches!(e, egui::Event::Key { key: egui::Key::Enter, pressed: true, modifiers, .. } if modifiers.shift)));
-                app.actions.push(Action::OpenLink(link, shift));
-            } else if !q.is_empty() {
-                app.suggestions = Default::default();
-                app.actions.push(Action::Go(Page::Search(q)));
+                app.search_for(q, shift);
             }
         }
 
@@ -1707,7 +1696,7 @@ pub fn top_bar(app: &mut App, ui: &mut Ui) -> Rect {
 
 /// The account button: the picture, or the name's first letter, or a person when signed
 /// out, `radius` round in `r`; to the account's settings when clicked.
-fn account_button(app: &mut App, ui: &mut Ui, r: Rect, resp: egui::Response, radius: f32) {
+pub(super) fn account_button(app: &mut App, ui: &mut Ui, r: Rect, resp: egui::Response, radius: f32) {
     let resp = named(resp, crate::tr!("settings-account")).on_hover_cursor(egui::CursorIcon::PointingHand);
     let initial = app.account_name.as_deref().and_then(|n| n.chars().next()).unwrap_or('?');
     let scale = radius / 18.0;
@@ -1890,12 +1879,12 @@ pub fn suggestions(app: &mut App, ctx: &egui::Context) {
 }
 
 /// Whether the dropdown has anything to show.
-fn suggesting_any(app: &App) -> bool {
+pub(super) fn suggesting_any(app: &App) -> bool {
     !app.suggestions.1.is_empty() || !app.suggestions.2.is_empty() || link::parse(&app.search_text).is_some()
 }
 
 /// In place of suggestions, what Enter does with a link in the search box.
-fn link_row(ui: &mut Ui, app: &mut App, link: Link) {
+pub(super) fn link_row(ui: &mut Ui, app: &mut App, link: Link) {
     let hint = crate::tr!("link-queue-hint");
     let item_radius = app.look().app.search_look.item_radius;
     let resp = match app.link_preview.as_ref().filter(|(l, _)| *l == link).map(|(_, song)| song.as_ref()) {
@@ -1963,7 +1952,7 @@ fn hit_row(ui: &mut Ui, item_radius: f32, c: &Card, line: &str, lit: bool) -> eg
 /// Under the search terms, the songs, videos, artists and albums the typed words most
 /// likely mean, with their art: a song or video plays, an artist or album opens. A right-click
 /// opens the menu its card has.
-fn suggested_hits(ui: &mut Ui, app: &mut App, follow: Option<usize>) {
+pub(super) fn suggested_hits(ui: &mut Ui, app: &mut App, follow: Option<usize>) {
     let hits = app.suggestions.2.clone();
     if hits.is_empty() {
         return;
@@ -2087,7 +2076,7 @@ pub fn floating_bar(app: &mut App, ui: &mut Ui, slot: Rect, now: f64) {
 }
 
 /// What's off normal, as the tooltip lists it: "1.25×", "+2 semitones", "Reverb 40%".
-fn tempo_parts(speed: f32, transpose: i32, reverb: u8) -> impl Iterator<Item = String> {
+pub(super) fn tempo_parts(speed: f32, transpose: i32, reverb: u8) -> impl Iterator<Item = String> {
     use super::pages as p;
     [
         ((speed - 1.0).abs() > 0.001).then(|| p::times(speed)),
@@ -2177,7 +2166,7 @@ fn tempo_button(app: &mut App, ui: &mut Ui, r: Rect, size: f32, rest: f32, accen
 }
 
 /// One of the speed card's sliders: its name and value over it.
-fn tempo_slider(ui: &mut Ui, name: &str, value: &str, v: &mut f32, range: (f32, f32, f32), home: f32) {
+pub(super) fn tempo_slider(ui: &mut Ui, name: &str, value: &str, v: &mut f32, range: (f32, f32, f32), home: f32) {
     let pad = 10.0;
     ui.horizontal(|ui| {
         ui.add_space(pad);
@@ -2233,7 +2222,7 @@ pub(super) fn alt_alone(ctx: &egui::Context) -> bool {
 
 /// YouTube's "Most replayed" graph over the progress `line`, `shown` of the way up: at
 /// rest (0), nothing at all. Played up to x `played`.
-fn paint_heat(p: &egui::Painter, heat: &crate::heatmap::Heatmap, line: Rect, played: f32, shown: f32, played_c: Color32) {
+pub(super) fn paint_heat(p: &egui::Painter, heat: &crate::heatmap::Heatmap, line: Rect, played: f32, shown: f32, played_c: Color32) {
     let base = line.top();
     let t_at = |x: f32| (x - line.left()) / line.width();
     let y_at = |t: f32| base - (3.0 + (HEAT_H - 3.0) * heat.at(t)) * shown;

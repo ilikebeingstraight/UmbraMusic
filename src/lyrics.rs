@@ -365,7 +365,7 @@ pub fn from_local_file(text: &str, song_ms: i32) -> Option<Lyrics> {
     let text = text.strip_prefix('\u{feff}').unwrap_or(text);
     let has_timestamps = text.lines().any(|line| !line_stamps(line.trim()).is_empty());
     if has_timestamps {
-        let lines = parse_lrc(text, song_ms);
+        let lines = parse_lrc_with_offset(text, song_ms, true);
         let synced = Lyrics {
             lines,
             sync: Sync::Line,
@@ -1714,6 +1714,24 @@ fn line_stamps(s: &str) -> Vec<(std::ops::Range<usize>, &str)> {
     stamps(s, '[', ']')
 }
 
+/// In a timed draft an ordinary line would disappear at save. Report it before preview.
+pub(crate) fn missing_local_stamp(text: &str) -> Option<usize> {
+    let mut timed = false;
+    let mut first = None;
+    for (i, line) in text.lines().map(str::trim).enumerate() {
+        let metadata = line.strip_prefix('[').and_then(|v| v.strip_suffix(']'))
+            .and_then(|v| v.split_once(':')).is_some_and(|(key, _)| LRC_META_TAGS.contains(&key));
+        if line.is_empty() || metadata { continue; }
+        if line_stamps(line).is_empty() {
+            first.get_or_insert(i + 1);
+        } else {
+            timed = true;
+        }
+        if timed && first.is_some() { return first; }
+    }
+    None
+}
+
 /// `<mm:ss.xx>` word stamps.
 fn word_stamps(s: &str) -> Vec<(std::ops::Range<usize>, &str)> {
     stamps(s, '<', '>')
@@ -1765,6 +1783,10 @@ fn remove_ranges(s: &str, ranges: &[(std::ops::Range<usize>, &str)]) -> String {
 
 /// `parseLRC`: line LRC, enhanced (word-by-word) LRC and `[bg: …]` background vocals.
 pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
+    parse_lrc_with_offset(text, song_ms, false)
+}
+
+fn parse_lrc_with_offset(text: &str, song_ms: i32, local: bool) -> Vec<Line> {
     let mut lines: Vec<Line> = Vec::new();
     let mut meta: HashMap<String, String> = HashMap::new();
     for raw in text.split('\n') {
@@ -1865,7 +1887,9 @@ pub fn parse_lrc(text: &str, song_ms: i32) -> Vec<Line> {
     if let Some(off) = meta.get("offset") {
         // A cast that saturates and a subtraction that does: a file's offset can be any
         // number, and an absurd one mustn't overflow.
-        let off = (off.trim().parse::<f64>().unwrap_or(0.0) * 1000.0) as i32;
+        // A local LRC gives integer milliseconds. Providers and legacy fractions use seconds.
+        let unit = if local && !off.contains('.') { 1.0 } else { 1000.0 };
+        let off = (off.trim().parse::<f64>().unwrap_or(0.0) * unit) as i32;
         for a in &mut lines {
             a.start = a.start.saturating_sub(off);
             for p in &mut a.parts {
@@ -2873,6 +2897,25 @@ Two");
         assert_eq!(l[1].start, 40000);
         // Last line runs to the end of the song.
         assert_eq!(l[1].dur, 20000);
+    }
+
+    #[test]
+    fn local_import_keeps_plain_text_and_rejects_partly_timed_lyrics() {
+        assert_eq!(missing_local_stamp("One\n[Chorus]\nTwo"), None);
+        assert_eq!(missing_local_stamp("[ti:Example]\n[offset:-500]\n\n[00:02.30]One"), None);
+        assert_eq!(missing_local_stamp("One\n[00:03.45]Two"), Some(1));
+        assert_eq!(missing_local_stamp("[ar:Artist]\n[00:01.00]One\n[00:xx]Two"), Some(3));
+        assert_eq!(missing_local_stamp("[00:01.00]One\n[Chorus]"), Some(2));
+    }
+
+    #[test]
+    fn local_offsets_shift_lines_and_parts_in_milliseconds() {
+        for offset in ["+500", "+0.5"] {
+            let text = format!("[offset:{offset}]\n[00:02.00]<00:02.00>Here <00:02.50>again\n[00:04.00]Now");
+            let lyrics = from_local_file(&text, 6000).unwrap();
+            assert_eq!(lyrics.lines[0].start, 1500);
+            assert_eq!(lyrics.lines[0].parts[0].start, 1500);
+        }
     }
 
     #[test]

@@ -76,8 +76,15 @@ pub fn browser(page: &str) -> std::io::Result<()> {
     url(page)
 }
 
+/// Android: the browser, or the app that takes the link.
+#[cfg(target_os = "android")]
+pub fn url(target: impl AsRef<OsStr>) -> std::io::Result<()> {
+    crate::platform::get().open_url(&target.as_ref().to_string_lossy());
+    Ok(())
+}
+
 /// Open a link or a path with the desktop's opener.
-#[cfg(all(unix, not(target_os = "macos")))]
+#[cfg(all(unix, not(any(target_os = "macos", target_os = "android"))))]
 pub fn url(target: impl AsRef<OsStr>) -> std::io::Result<()> {
     use std::process::Stdio;
     let original = Original::from_env(|k| std::env::var_os(k));

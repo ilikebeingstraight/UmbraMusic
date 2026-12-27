@@ -45,6 +45,7 @@ settings-not-signed-in = غير مسجّل الدخول
 settings-not-signed-in-desc = سجّل الدخول للحصول على خلاصتك الرئيسية ومكتبتك وإعجاباتك.
 settings-sign-in-with-google = تسجيل الدخول باستخدام Google
 settings-sign-in-finish = أكمل تسجيل الدخول في النافذة التي فُتحت.
+settings-sign-in = تسجيل الدخول
 settings-no-channel = { $name } (بدون قناة)
 settings-another-channel = قناة أخرى
 settings-channel-not-during-transfer = غير متاح أثناء إجراء عملية نقل
@@ -634,6 +635,8 @@ settings-auto-mini-player = التصغير إلى المشغّل المصغّر 
 settings-auto-mini-player-desc = تعود النافذة الكاملة عندما ترجع إلى Umbra.
 
 settings-sign-in-finish-browser = أكمل تسجيل الدخول في متصفحك.
+settings-sign-in-in-app = الدخول داخل Umbra
+settings-sign-in-in-app-hint = يمكنك أيضًا لصق sp_dc في الصفحة داخل التطبيق.
 settings-sign-in-window = استخدام نافذة دخول منفصلة
 settings-sign-in-window-desc = استخدم هذا إذا لم يستطع متصفحك إكمال الدخول.
 settings-sign-in-window-open = فتح النافذة

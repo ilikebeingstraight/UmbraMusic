@@ -1,0 +1,4 @@
+<!-- A new line glides in. What lights up of it lies beside this, not in it: a launcher may begin with all that is in it again once it's in its place, and the words went dark. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent" android:layoutAnimation="@anim/line_comes">
+  <ImageView android:id="@+id/first" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY"/>
+</FrameLayout>

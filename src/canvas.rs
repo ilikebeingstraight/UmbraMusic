@@ -6,6 +6,7 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -352,6 +353,9 @@ fn media(playlist: &str) -> Option<(String, Vec<String>)> {
     let mut files: Vec<String> = Vec::new();
     for line in playlist.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('#')) {
         if !files.iter().any(|f| f == line) {
+            if files.len() == 128 {
+                return None;
+            }
             files.push(line.to_owned());
         }
     }
@@ -376,42 +380,113 @@ fn head_len(file: &[u8]) -> usize {
 /// The last clip loaded: an album's songs often share one, and it needn't be fetched again.
 static LAST: Mutex<Option<(String, u32, Arc<Clip>)>> = Mutex::new(None);
 
+// Short, looping artwork only. Count decompressed bytes, including both playlists,
+// the initialization segment and all media files, even for chunked responses.
+const CLIP_BYTES: usize = 32 * 1024 * 1024;
+const PLAYLIST_BYTES: usize = 256 * 1024;
+
+struct Reader<'a> {
+    http: &'a reqwest::Client,
+    stop: &'a AtomicBool,
+    remaining: usize,
+}
+
+impl Reader<'_> {
+    fn check(&self) -> anyhow::Result<()> {
+        anyhow::ensure!(!self.stop.load(Ordering::Relaxed), "cover closed");
+        Ok(())
+    }
+
+    async fn fetch(&mut self, url: url::Url, limit: usize, seconds: u64) -> anyhow::Result<Vec<u8>> {
+        self.check()?;
+        let allowed = limit.min(self.remaining);
+        anyhow::ensure!(allowed > 0, "cover exceeds byte limit");
+        let get = self.http.get(url).header("User-Agent", UA).timeout(Duration::from_secs(seconds));
+        let mut response = get.send().await.and_then(reqwest::Response::error_for_status).map_err(reqwest::Error::without_url)?;
+        anyhow::ensure!(response.content_length().is_none_or(|n| n <= allowed as u64), "cover exceeds byte limit");
+        let mut data = Vec::new();
+        while let Some(chunk) = response.chunk().await.map_err(reqwest::Error::without_url)? {
+            self.check()?;
+            anyhow::ensure!(chunk.len() <= allowed - data.len(), "cover exceeds byte limit");
+            data.extend_from_slice(&chunk);
+            self.remaining -= chunk.len();
+        }
+        Ok(data)
+    }
+
+    async fn playlist(&mut self, url: url::Url) -> anyhow::Result<String> {
+        Ok(String::from_utf8(self.fetch(url, PLAYLIST_BYTES, 20).await?)?)
+    }
+}
+
 /// Fetches the clip at `url` (an HLS playlist), in the rendition for `side` px.
-pub async fn load(http: &reqwest::Client, url: &str, side: u32) -> anyhow::Result<Arc<Clip>> {
+pub async fn load(http: &reqwest::Client, url: &str, side: u32, stop: &AtomicBool) -> anyhow::Result<Arc<Clip>> {
+    let mut reader = Reader { http, stop, remaining: CLIP_BYTES };
+    reader.check()?;
     if let Some((_, _, clip)) = LAST.lock().unwrap().as_ref().filter(|(u, s, _)| u == url && *s == side) {
         return Ok(clip.clone());
     }
     let base = url::Url::parse(url)?;
-    let text = |u: url::Url| async move { anyhow::Ok(http.get(u).header("User-Agent", UA).timeout(Duration::from_secs(20)).send().await?.error_for_status()?.text().await?) };
-    let bytes = |u: url::Url| async move { anyhow::Ok(http.get(u).header("User-Agent", UA).timeout(Duration::from_secs(30)).send().await?.error_for_status()?.bytes().await?.to_vec()) };
     let mut playlist_url = base.clone();
-    let mut playlist = text(base.clone()).await?;
+    let mut playlist = reader.playlist(base.clone()).await?;
+    reader.check()?;
     let all = variants(&playlist);
     if !all.is_empty() {
         let v = pick(&all, side).ok_or_else(|| anyhow::anyhow!("no H.264 rendition"))?;
         log::info!("animated cover: {}px rendition of {} for {side}px", v.side, all.len());
         playlist_url = base.join(&v.uri)?;
-        playlist = text(playlist_url.clone()).await?;
+        playlist = reader.playlist(playlist_url.clone()).await?;
     }
+    reader.check()?;
     let (init, files) = media(&playlist).ok_or_else(|| anyhow::anyhow!("not fragmented MP4"))?;
     let mut out = Vec::with_capacity(files.len());
     for f in &files {
-        out.push(bytes(playlist_url.join(f)?).await?);
+        out.push(reader.fetch(playlist_url.join(f)?, CLIP_BYTES, 30).await?);
     }
     // In one of those files, the init segment is at its start: only that much of it again.
+    reader.check()?;
     let init = match files.iter().position(|f| *f == init) {
-        Some(i) => out[i][..head_len(&out[i])].to_vec(),
-        None => bytes(playlist_url.join(&init)?).await?,
+        Some(i) => {
+            let len = head_len(&out[i]);
+            anyhow::ensure!(len <= reader.remaining, "cover exceeds byte limit");
+            out[i][..len].to_vec()
+        }
+        None => reader.fetch(playlist_url.join(&init)?, CLIP_BYTES, 30).await?,
     };
     log::info!("animated cover: {} file(s), {} KB", files.len(), out.iter().map(Vec::len).sum::<usize>() / 1024);
     let clip = Arc::new(Clip { init, segments: out });
-    *LAST.lock().unwrap() = Some((url.to_owned(), side, clip.clone()));
+    let mut last = LAST.lock().unwrap();
+    reader.check()?;
+    *last = Some((url.to_owned(), side, clip.clone()));
     Ok(clip)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn chunked_cover_files_share_a_single_budget() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = url::Url::parse(&format!("http://{}/media", listener.local_addr().unwrap())).unwrap();
+        let worker = tokio::spawn(async move {
+            for _ in 0..2 {
+                let (mut socket, _) = listener.accept().await.unwrap();
+                socket.read(&mut [0; 4096]).await.unwrap();
+                socket.write_all(b"HTTP/1.1 200 OK\r\nConnection: close\r\nTransfer-Encoding: chunked\r\n\r\n4\r\nabcd\r\n0\r\n\r\n").await.unwrap();
+            }
+        });
+        let http = reqwest::Client::builder().no_proxy().build().unwrap();
+        let stop = AtomicBool::new(false);
+        let mut reader = Reader { http: &http, stop: &stop, remaining: 7 };
+        assert_eq!(reader.playlist(url.clone()).await.unwrap(), "abcd");
+        assert_eq!(reader.remaining, 3);
+        assert!(reader.fetch(url.clone(), CLIP_BYTES, 5).await.unwrap_err().to_string().contains("byte limit"));
+        worker.await.unwrap();
+        stop.store(true, Ordering::Relaxed);
+        assert!(reader.fetch(url, CLIP_BYTES, 5).await.unwrap_err().to_string().contains("closed"));
+    }
 
     /// `cargo test --release -- --ignored animated_covers_live --nocapture`: asks Apple Music
     /// for well-known songs' clips and lists what each found, how long it took, and the

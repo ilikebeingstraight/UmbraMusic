@@ -217,6 +217,7 @@ impl App {
         let cards = self.library.as_mut().map(|l| &mut l.playlists).into_iter().chain(self.sidebar_cache.as_mut());
         for c in cards.flatten().filter(|c| matches!(&c.target, Target::Playlist(p) if p == id)) {
             if let Some(s) = with_count(&c.subtitle, n) {
+                self.find.invalidate();
                 c.subtitle = s;
             }
         }
@@ -500,7 +501,7 @@ impl App {
         };
         // A removal that can still be undone isn't one yet.
         let lists: Option<Vec<(String, Vec<String>)>> = if self.undo.is_none() && crate::downloads::cleanup() { kept.iter().map(settled).collect() } else { None };
-        self.backend.request(Req::KeptListed { kept, lists: lists.unwrap_or_default() });
+        self.backend.request(Req::KeptListed { kept, lists: lists.unwrap_or_default(), generation: crate::downloads::cleanup_generation() });
     }
 
     pub(super) fn cancel_kept_request(&mut self, id: &str) {

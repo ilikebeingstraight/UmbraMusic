@@ -1,0 +1,31 @@
+<resources>
+  <string name="document_failed">Couldn\u2019t open the selected files. Check their size and availability.</string>
+  <string name="app_name">Umbra Music</string>
+  <string name="channel_playing">Playing</string>
+  <string name="channel_bar">Camera bar</string>
+  <string name="spotify_login">Spotify sign-in</string>
+  <string name="login_unavailable">The sign-in page is unavailable. Check Android System WebView and try again.</string>
+  <string name="login_open">Open in browser</string>
+  <string name="spotify_return">Return to Umbra to cancel or use another sign-in method.</string>
+  <string name="channel_downloads">Downloads</string>
+  <string name="downloading">Downloading songs</string>
+  <string name="previous">Previous</string>
+  <string name="play">Play</string>
+  <string name="pause">Pause</string>
+  <string name="stop_and_close">Stop and close</string>
+  <string name="next">Next</string>
+  <string name="close">Close</string>
+  <string name="shuffle">Shuffle</string>
+  <string name="like">Like</string>
+  <string name="unlike">Remove like</string>
+  <string name="widget_horizon">Horizon</string>
+  <string name="widget_horizon_what">The song large and wide, with its cover</string>
+  <string name="widget_eclipse">Eclipse</string>
+  <string name="widget_eclipse_what">A round player with the song as its ring</string>
+  <string name="widget_cover">Square</string>
+  <string name="widget_cover_what">The song and its cover, small</string>
+  <string name="widget_strip">Strip</string>
+  <string name="widget_strip_what">A slim player</string>
+  <!-- In the settings, where a widget shows the line being sung and nothing plays. -->
+  <string name="sung_example">The words of the song, as they are sung</string>
+</resources>

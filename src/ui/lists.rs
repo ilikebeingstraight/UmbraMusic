@@ -147,6 +147,8 @@ pub struct Page {
 
 #[derive(Default)]
 pub struct Lists {
+    /// Changes to row content or order invalidate cached phone search results.
+    pub revision: u64,
     /// Most recent first.
     opened: Vec<Opened>,
     /// Numbers the loads. Never reset, so an answer from before `clear` can't pass for a new one.
@@ -167,7 +169,9 @@ impl Lists {
     }
 
     pub fn collection_mut(&mut self, id: &str) -> Option<&mut Collection> {
-        self.opened.iter_mut().find(|o| o.c.id == id).map(|o| &mut o.c)
+        let opened = self.opened.iter_mut().find(|o| o.c.id == id)?;
+        self.revision = self.revision.wrapping_add(1);
+        Some(&mut opened.c)
     }
 
     /// A load of it is under way.
@@ -265,6 +269,7 @@ impl Lists {
         if self.running.get(&c.id).is_none_or(|l| l.load != load) {
             return None;
         }
+        self.revision = self.revision.wrapping_add(1);
         let sent = c.tracks.len();
         self.edits.correct_collection(&mut c);
         if !more {
@@ -292,6 +297,7 @@ impl Lists {
             return None;
         }
         self.edits.prune();
+        self.revision = self.revision.wrapping_add(1);
         let sent = tracks.len();
         let edits = &self.edits;
         let (mut tracks, mut set_ids): (Vec<Track>, Vec<Option<String>>) = tracks.into_iter().zip(set_ids).filter(|(t, set)| edits.keeps(id, t, set.as_deref())).unzip();
@@ -431,6 +437,7 @@ impl Lists {
     pub fn added(&mut self, playlist: &str, tracks: &[Track]) {
         self.edits.add(playlist, tracks);
         if let Some(o) = self.opened.iter_mut().find(|o| o.c.id == playlist && o.complete) {
+            self.revision = self.revision.wrapping_add(1);
             self.edits.complete(&mut o.c);
         }
     }
@@ -439,6 +446,7 @@ impl Lists {
     pub fn add_failed(&mut self, playlist: &str, video_ids: &[String]) {
         let gone = self.edits.add_failed(playlist, video_ids);
         if let Some(o) = self.opened.iter_mut().find(|o| o.c.id == playlist) {
+            self.revision = self.revision.wrapping_add(1);
             // Its rows that YouTube Music didn't list (no setVideoId).
             let rows: Vec<usize> = (0..o.c.tracks.len()).filter(|&i| !o.c.set_ids.get(i).is_some_and(Option::is_some) && gone.contains(&o.c.tracks[i].id)).collect();
             o.c.remove_rows(&rows);
@@ -484,6 +492,7 @@ impl Lists {
 
     /// Another account: everything goes but the edits.
     pub fn clear(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
         self.opened.clear();
         self.running.clear();
         self.moves.clear();
@@ -641,6 +650,11 @@ impl RecentEdits {
     pub fn pending(&self, playlist: &str) -> bool {
         self.adds.get(playlist).is_some_and(|a| a.iter().any(|(_, age, _)| age.live(REMOVAL_UNANSWERED)))
             || self.removals.get(playlist).is_some_and(|r| r.age.live(REMOVAL_UNANSWERED))
+    }
+
+    /// A cached suggestion must not race a removal still reaching YouTube Music.
+    pub(super) fn recently_removed(&self, playlist: &str, video: &str) -> bool {
+        self.removals.get(playlist).is_some_and(|r| r.video_ids.contains(video) && r.age.live(REMOVAL_UNANSWERED))
     }
 
     /// Songs were liked or unliked here lately, so what Liked Music says may not show that yet.
@@ -853,6 +867,21 @@ pub(super) mod tests {
         let c = lists.collection_mut(LIBRARY_SONGS).unwrap();
         let rows = rows_of(&c.tracks, crate::ui::saved::removing_song);
         c.remove_rows(&rows);
+    }
+
+    #[test]
+    fn recent_removal_expires_even_without_a_reload() {
+        let mut edits = super::RecentEdits::default();
+        edits.remove("PL1", &[("song".into(), "entry".into())]);
+        assert!(edits.recently_removed("PL1", "song"));
+        assert!(!edits.recently_removed("PL2", "song"));
+        assert!(!edits.recently_removed("PL1", "another"));
+        edits.removals.get_mut("PL1").unwrap().age.made -= super::REMOVAL_UNANSWERED;
+        assert!(!edits.recently_removed("PL1", "song"));
+        edits.confirm_removal("PL1");
+        assert!(edits.recently_removed("PL1", "song"));
+        *edits.removals.get_mut("PL1").unwrap().age.confirmed.as_mut().unwrap() -= super::EDIT_LAG;
+        assert!(!edits.recently_removed("PL1", "song"));
     }
 
     #[test]

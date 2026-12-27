@@ -21,7 +21,7 @@ use crate::theme;
 const THUMBS_UP: char = '\u{e18a}';
 const INDENT: f32 = 44.0;
 
-struct Attachment {
+pub(super) struct Attachment {
     url: String,
     aspect: f32,
 }
@@ -50,45 +50,45 @@ enum Gif {
 }
 
 /// An attachment and when it was last on screen: one unseen for `GIF_KEEP` goes.
-struct GifSlot {
+pub(super) struct GifSlot {
     gif: Gif,
     seen: Instant,
 }
 
-struct Comment {
-    id: String,
-    author: String,
-    avatar: String,
-    published: String,
-    text: String,
-    image: Option<Attachment>,
-    likes: String,
+pub(super) struct Comment {
+    pub(super) id: String,
+    pub(super) author: String,
+    pub(super) avatar: String,
+    pub(super) published: String,
+    pub(super) text: String,
+    pub(super) image: Option<Attachment>,
+    pub(super) likes: String,
     /// The count once liked (YouTube sends both).
-    likes_liked: String,
-    replies: String,
-    creator: bool,
-    hearted: bool,
-    liked: bool,
+    pub(super) likes_liked: String,
+    pub(super) replies: String,
+    pub(super) creator: bool,
+    pub(super) hearted: bool,
+    pub(super) liked: bool,
     /// Top-level only: the token for its replies.
-    replies_token: Option<String>,
+    pub(super) replies_token: Option<String>,
     /// Signed in only: what `comment/create_comment_reply` needs to answer it.
-    reply_params: Option<String>,
+    pub(super) reply_params: Option<String>,
     /// Signed in only: the `comment/perform_comment_action` actions to like and unlike it.
-    like_action: Option<String>,
-    unlike_action: Option<String>,
+    pub(super) like_action: Option<String>,
+    pub(super) unlike_action: Option<String>,
     /// Bytes of `text` that are a leading @mention (YouTube shows it as a link, with no
     /// space after it in the text itself).
-    mention: usize,
+    pub(super) mention: usize,
 }
 
-enum Node {
+pub(super) enum Node {
     Comment(Box<Comment>, u8),
     /// "Show more": the next page of this list.
     More { token: String, label: String, depth: u8 },
 }
 
 #[derive(Default, PartialEq)]
-enum Load {
+pub(super) enum Load {
     #[default]
     Loading,
     Ready,
@@ -98,34 +98,35 @@ enum Load {
 }
 
 #[derive(Default)]
-struct State {
+pub(super) struct State {
+    pub(super) phone: PhoneDrafts,
     /// The song these are for: another one starts over.
-    video: Option<String>,
-    load: Load,
-    count: String,
+    pub(super) video: Option<String>,
+    pub(super) load: Load,
+    pub(super) count: String,
     /// Signed in only: what `comment/create_comment` needs.
-    create_params: Option<String>,
+    pub(super) create_params: Option<String>,
     /// The tokens for Top and Newest, and which is showing.
-    sort: [Option<String>; 2],
-    newest: bool,
+    pub(super) sort: [Option<String>; 2],
+    pub(super) newest: bool,
     /// The sort being fetched: its page replaces the list.
-    sorting: Option<String>,
-    root: Vec<Node>,
+    pub(super) sorting: Option<String>,
+    pub(super) root: Vec<Node>,
     /// A top-level comment's replies, by its id, once opened.
-    threads: HashMap<String, Vec<Node>>,
-    open: HashSet<String>,
-    pending: HashSet<String>,
-    failed: HashSet<String>,
-    draft: String,
-    reply_to: Option<String>,
-    reply_draft: String,
-    note: Option<String>,
+    pub(super) threads: HashMap<String, Vec<Node>>,
+    pub(super) open: HashSet<String>,
+    pub(super) pending: HashSet<String>,
+    pub(super) failed: HashSet<String>,
+    pub(super) draft: String,
+    pub(super) reply_to: Option<String>,
+    pub(super) reply_draft: String,
+    pub(super) note: Option<String>,
     /// A comment or reply is on its way to YouTube.
-    sending: bool,
+    pub(super) sending: bool,
     /// Likes clicked here, by comment id, over what YouTube sent.
-    liked: HashMap<String, bool>,
+    pub(super) liked: HashMap<String, bool>,
     /// Decoded WebP attachments (animated or still) for the current song, by URL.
-    gifs: HashMap<String, GifSlot>,
+    pub(super) gifs: HashMap<String, GifSlot>,
 }
 
 static STATE: LazyLock<Mutex<State>> = LazyLock::new(Default::default);
@@ -275,11 +276,13 @@ fn fill(st: &mut State, v: &Value) {
     st.threads.clear();
     st.open.clear();
     st.gifs.clear();
-    st.reply_to = None;
+    if !super::mobile::on() {
+        st.reply_to = None;
+    }
     st.load = Load::Ready;
 }
 
-fn fetch(st: &mut State, app: &App, token: String) {
+pub(super) fn fetch(st: &mut State, app: &App, token: String) {
     st.failed.remove(&token);
     if st.pending.insert(token.clone()) {
         app.backend.request(Req::CommentsPage { token });
@@ -527,7 +530,7 @@ fn paint_attachment(ui: &Ui, gifs: &mut HashMap<String, GifSlot>, url: &str, rec
     }
 }
 
-fn open_thread(st: &mut State, app: &App, id: &str, token: String) {
+pub(super) fn open_thread(st: &mut State, app: &App, id: &str, token: String) {
     st.open.insert(id.to_owned());
     if !st.threads.contains_key(id) {
         st.threads.insert(id.to_owned(), vec![Node::More { token: token.clone(), label: String::new(), depth: 1 }]);
@@ -535,18 +538,125 @@ fn open_thread(st: &mut State, app: &App, id: &str, token: String) {
     }
 }
 
+pub(super) fn phone_state() -> std::sync::MutexGuard<'static, State> {
+    STATE.lock().unwrap()
+}
+
+/// Drafts live only in the current account's comment state. Keys name the
+/// video and, for replies, the precise comment the listener answered.
+type DraftKey = (String, Option<String>);
+
+#[derive(Default)]
+pub(super) struct PhoneDrafts {
+    text: HashMap<DraftKey, String>,
+    sending: HashMap<String, DraftKey>,
+    uncertain: HashSet<String>,
+}
+
+impl State {
+    pub(super) fn phone_leave_reply(&mut self) {
+        if let Some(id) = self.reply_to.take() && let Some(video) = &self.video && !self.reply_draft.is_empty() {
+            self.phone.text.insert((video.clone(), Some(id)), std::mem::take(&mut self.reply_draft));
+        }
+    }
+
+    pub(super) fn phone_reply(&mut self, id: &str, prefill: String) {
+        self.phone_leave_reply();
+        self.reply_to = Some(id.to_owned());
+        self.reply_draft = self.video.as_ref().and_then(|v| self.phone.text.remove(&(v.clone(), self.reply_to.clone()))).unwrap_or(prefill);
+    }
+
+    pub(super) fn phone_video(&mut self, video: String) {
+        self.phone_leave_reply();
+        if let Some(old) = self.video.take() && !self.draft.is_empty() {
+            self.phone.text.insert((old, None), std::mem::take(&mut self.draft));
+        }
+        let mut phone = std::mem::take(&mut self.phone);
+        let draft = phone.text.remove(&(video.clone(), None)).unwrap_or_default();
+        let pending = phone.sending.iter().find(|(_, (v, _))| *v == video).map(|(tag, (_, id))| (tag.clone(), id.clone()));
+        *self = Self { video: Some(video), draft, phone, ..Default::default() };
+        if let Some((tag, id)) = pending {
+            self.pending.insert(tag);
+            self.sending = true;
+            if let Some(id) = id {
+                self.phone_reply(&id, String::new());
+            }
+        }
+    }
+
+    pub(super) fn phone_submit(&mut self, tag: &str) {
+        if let Some(video) = self.video.clone() {
+            self.phone.sending.insert(tag.to_owned(), (video, self.reply_to.clone()));
+        }
+    }
+
+    pub(super) fn phone_answer(&mut self, tag: &str, ok: bool) {
+        // A successful submission can arrive after the player moved on.
+        if let Some(key) = self.phone.sending.remove(tag) {
+            if ok {
+                self.phone.text.remove(&key);
+            } else {
+                self.phone.uncertain.insert(key.0);
+            }
+        }
+    }
+
+    pub(super) fn phone_uncertain(&self) -> bool {
+        self.video.as_ref().is_some_and(|id| self.phone.uncertain.contains(id))
+    }
+}
+
+pub(super) fn phone_image(app: &App, ui: &Ui, gifs: &mut HashMap<String, GifSlot>, img: &Attachment, at: egui::Pos2, width: f32) -> f32 {
+    let aspect = img.aspect.clamp(0.25, 4.0);
+    let w = width.min(260.0).min(180.0 * aspect);
+    let rect = Rect::from_min_size(at, vec2(w, w / aspect));
+    let mut acts = Vec::new();
+    paint_attachment(ui, gifs, &img.url, rect, &mut acts);
+    for action in acts {
+        if let Act::FetchGif(url) = action {
+            fetch_gif(app, url);
+        }
+    }
+    rect.bottom()
+}
+
+/// Whether YouTube's answer to a comment or reply shows it was taken.
+fn took(answer: &Value) -> bool {
+    answer["actionResult"]["status"] == "STATUS_SUCCEEDED"
+        || answer["actions"].as_array().into_iter().flatten().filter_map(Value::as_object).flat_map(|o| o.values()).any(|x| !x["contents"].is_null())
+}
+
 /// What came back for a `Req::Comments`, `Req::CommentsPage` or `Req::CommentAction`, by
 /// its tag (`None`: it failed).
-pub fn on_page(tag: &str, page: Option<Value>) {
+pub fn on_page(tag: &str, mut page: Option<Value>) {
     let mut guard = STATE.lock().unwrap();
     let st = &mut *guard;
+    // A reply to a phone action after a song or channel change must not clear
+    // the draft or update a thumb in another discussion.
+    let tag = if let Some(action) = tag.strip_prefix("phone:") {
+        // An answer that doesn't show the comment made says nothing of it: the draft stays.
+        if matches!(action.split_once(':'), Some((_, what)) if what == "posted" || what.starts_with("replied:")) {
+            page = page.filter(took);
+        }
+        st.phone_answer(tag, page.is_some());
+        if !st.pending.remove(tag) {
+            return;
+        }
+        let Some((_, action)) = action.split_once(':') else { return };
+        action
+    } else {
+        tag
+    };
     st.pending.remove(tag);
     if let Some(video) = tag.strip_prefix("video:") {
         if st.video.as_deref() == Some(video) {
             match page {
                 None => st.load = Load::Failed,
                 Some(v) if v["commentsOff"] == true => st.load = Load::Off,
-                Some(v) => fill(st, &v),
+                Some(v) => {
+                    st.phone.uncertain.remove(video);
+                    fill(st, &v);
+                }
             }
         }
         return;
@@ -554,7 +664,10 @@ pub fn on_page(tag: &str, page: Option<Value>) {
     if st.sorting.as_deref() == Some(tag) {
         st.sorting = None;
         match page {
-            Some(v) => fill(st, &v),
+            Some(v) => {
+                st.newest = st.sort[1].as_deref() == Some(tag);
+                fill(st, &v);
+            }
             None => st.note = Some(crate::tr!("comment-sort-failed").into()),
         }
         return;
@@ -571,6 +684,10 @@ pub fn on_page(tag: &str, page: Option<Value>) {
         st.sending = false;
         let thread = tag.strip_prefix("replied:");
         let Some(v) = page else {
+            if st.phone_uncertain() {
+                st.note = None;
+                return;
+            }
             st.note = Some(if thread.is_some() { crate::tr!("comment-reply-failed") } else { crate::tr!("comment-post-failed") }.into());
             return;
         };
@@ -708,7 +825,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                 Some(p) if app.logged_in => {
                     st.sending = true;
                     let body = json!({ "createReplyParams": p, "commentText": st.reply_draft.trim() });
-                    app.backend.request(Req::CommentAction { endpoint: "comment/create_comment_reply".into(), body, tag: format!("replied:{thread}") });
+                    app.backend.request(Req::CommentAction { epoch: app.backend.api().epoch(), endpoint: "comment/create_comment_reply".into(), body, tag: format!("replied:{thread}") });
                     st.note = Some(crate::tr!("comment-posting-reply").into());
                 }
                 _ => st.note = Some(crate::tr!("comment-replies-unavailable").into()),
@@ -718,7 +835,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                 Some(p) if app.logged_in => {
                     st.sending = true;
                     let body = json!({ "createCommentParams": p, "commentText": st.draft.trim() });
-                    app.backend.request(Req::CommentAction { endpoint: "comment/create_comment".into(), body, tag: "posted".into() });
+                    app.backend.request(Req::CommentAction { epoch: app.backend.api().epoch(), endpoint: "comment/create_comment".into(), body, tag: "posted".into() });
                     st.note = Some(crate::tr!("comment-posting").into());
                 }
                 _ => st.note = Some(crate::tr!("comment-unavailable").into()),
@@ -729,7 +846,7 @@ pub fn panel(app: &mut App, ui: &mut Ui) {
                 Some(a) => {
                     st.liked.insert(id.clone(), on);
                     let body = json!({ "actions": [a] });
-                    app.backend.request(Req::CommentAction { endpoint: "comment/perform_comment_action".into(), body, tag: format!("like:{id}:{}", u8::from(on)) });
+                    app.backend.request(Req::CommentAction { epoch: app.backend.api().epoch(), endpoint: "comment/perform_comment_action".into(), body, tag: format!("like:{id}:{}", u8::from(on)) });
                 }
                 None => st.note = Some(crate::tr!("comment-like-unavailable").into()),
             },

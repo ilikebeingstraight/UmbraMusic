@@ -341,7 +341,7 @@ fn entries(app: &App) -> Vec<Entry> {
 
 /// How a query is found in an entry, loosest first.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
-enum Fit {
+pub(super) enum Fit {
     /// Its letters in order, spread through the words: as likely the name of a song.
     Spread,
     /// One of its words mistyped.
@@ -354,7 +354,7 @@ enum Fit {
 /// `text`, mistyped in it, or has its letters in it in order, not always together. A closer
 /// fit is better, then a higher score; letters starting a word, and ones together, count
 /// for more. `None` is no match.
-fn fuzzy_score(query: &str, text: &str) -> Option<(Fit, i32)> {
+pub(super) fn fuzzy_score(query: &str, text: &str) -> Option<(Fit, i32)> {
     let text: Vec<char> = folded(text).chars().collect();
     let words: Vec<Vec<char>> = folded(query).split_whitespace().map(|w| w.chars().collect()).collect();
     words.iter().enumerate().try_fold((Fit::Close, 0), |(fit, sum), (i, word)| {

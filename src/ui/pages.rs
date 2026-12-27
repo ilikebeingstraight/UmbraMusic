@@ -79,19 +79,7 @@ pub fn page(app: &mut App, ui: &mut Ui, now: f64) {
     selection_bar(app, ui.ctx(), &page, out.inner_rect);
     // Infinite scroll on home: fetch the next shelves when nearing the bottom.
     if page == Page::Home && app.home_feed != HomeFeed::Spotify {
-        let remaining = out.content_size.y - (out.state.clamped_offset().y + out.inner_rect.height());
-        if let Some(h) = &mut app.home {
-            // A failed fetch reports nothing (it's a quiet request): allow a retry later.
-            if h.loading_more.is_some_and(|t| now - t > 20.0) {
-                h.loading_more = None;
-            }
-            if remaining < 700.0 && h.loading_more.is_none()
-                && let Some(token) = h.continuation.clone()
-            {
-                h.loading_more = Some(now);
-                app.backend.request(crate::backend::Req::HomeMore(token, app.home_videos));
-            }
-        }
+        app.home_near_end(out.content_size.y - (out.state.clamped_offset().y + out.inner_rect.height()), now);
     }
 }
 
@@ -201,18 +189,8 @@ impl Rows {
 /// request failed.
 fn placeholder(app: &mut App, ui: &mut Ui, now: f64, rows: usize, card: f32) {
     if app.load_failed {
-        // Offline: asked again quietly, less often the longer it lasts; reachable, it loads (#366).
         if app.offline {
-            let mut next = *app.online_check.get_or_insert(now + app.online_wait);
-            if now >= next {
-                app.online_wait = (app.online_wait * 2.0).min(super::ONLINE_WAIT_MOST);
-                next = now + app.online_wait;
-                app.online_check = Some(next);
-                app.backend.request(crate::backend::Req::Reachable);
-            }
-            ui.ctx().request_repaint_after(std::time::Duration::from_secs_f64((next - now).max(0.1)));
-        }
-        if app.offline {
+            app.poll_online(ui.ctx(), super::clock());
             offline(app, ui);
             return;
         }
@@ -288,7 +266,7 @@ fn play_pill(ui: &mut Ui, acts: &mut Vec<Action>, target: &Target, start: impl F
 }
 
 /// A list's Play button: all of it from the top, in the order it's sorted on `page`.
-fn play_all(find: &ListFind, page: &Page, tracks: &[Track]) -> Action {
+pub(super) fn play_all(find: &ListFind, page: &Page, tracks: &[Track]) -> Action {
     match find.sorted(page, tracks) {
         Some(order) => Action::PlayFound(order.iter().map(|&i| tracks[i].clone()).collect(), 0),
         None => Action::Play(tracks.to_vec(), 0),
@@ -516,7 +494,7 @@ const SORT_W: f32 = 175.0;
 
 /// The orders `page`'s list can be shown in, its own order first. None for an album, which
 /// keeps its track order.
-fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
+pub(super) fn sort_options(page: &Page) -> Vec<(Sort, &'static str)> {
     // Lists that come newest first can turn around. Loading YouTube Music's own sorts just to
     // look can't be used: past the first 100 songs its pages come back unsorted. (Your own
     // playlists use its menu instead, which saves the order: see `saved_sort_pill`.)
@@ -598,7 +576,7 @@ fn select_pill(ui: &mut Ui, sel: &mut Selection, page: &Page) {
 }
 
 /// The songs a page lists, and whether they're your own playlist's.
-fn selectable<'a>(app: &'a App, page: &Page) -> Option<(&'a [Track], bool)> {
+pub(super) fn selectable<'a>(app: &'a App, page: &Page) -> Option<(&'a [Track], bool)> {
     match page {
         Page::Album(id) | Page::Playlist(id) => {
             app.opened(id).map(|o| &o.c).map(|c| (c.tracks.as_slice(), app.logged_in && c.owned && !c.is_album))
@@ -829,7 +807,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
         ui.add_space(40.0);
         ui.label(RichText::new(crate::tr!("nav-empty")).color(theme::text_dim()));
     }
-    let mut more_picks = None;
+    let mut more_picks = false;
     let picks = crate::model::quick_picks(&h.shelves, app.locale.hl);
     // Each chip's feed scrolls on its own.
     let chip = h.chips.iter().find(|c| c.selected).map(|c| c.title.as_str());
@@ -859,7 +837,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
             ShelfKind::Songs { tracks, rows: n, episodes } => {
                 let more = picks == Some(i) && !h.picks_loading && !h.picks_expanded;
                 if song_grid(ui, &rows, &app.liked, &mut app.actions, &id, title, s.strapline.as_deref().or(mixed.then_some("YouTube Music")), tracks, *n, !*episodes, more, Some(&mut hide)) && more {
-                    more_picks = tracks.last().map(|t| t.id.clone());
+                    more_picks = true;
                 }
             }
         }
@@ -888,11 +866,8 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
     if let Some(t) = hide_title {
         app.hidden_home.push(t);
     }
-    if let Some(seed) = more_picks
-        && let Some(h) = &mut app.home
-    {
-        h.picks_loading = true;
-        app.backend.request(crate::backend::Req::MoreQuickPicks(seed));
+    if more_picks {
+        app.more_quick_picks();
     }
     if loading_more {
         widgets::skeleton(ui, now, 1, CARD);
@@ -900,7 +875,7 @@ fn home(app: &mut App, ui: &mut Ui, now: f64) {
 }
 
 /// A Home section's title as Home shows it.
-fn home_label(title: &str) -> &str {
+pub(super) fn home_label(title: &str) -> &str {
     match title {
         "Listen again" | "Speed dial" => tr!("nav-listen-again"),
         "Quick picks" => tr!("nav-quick-picks"),
@@ -911,7 +886,7 @@ fn home_label(title: &str) -> &str {
 
 /// Whether two section titles are one section: YouTube Music sends Listen again as Speed
 /// dial too, so hiding either hides both.
-fn same_home_section(a: &str, b: &str) -> bool {
+pub(super) fn same_home_section(a: &str, b: &str) -> bool {
     let listen_again = |t: &str| matches!(t, "Listen again" | "Speed dial");
     a == b || (listen_again(a) && listen_again(b))
 }
@@ -1444,11 +1419,11 @@ fn search(app: &mut App, ui: &mut Ui, q: &str, now: f64) {
 }
 
 /// The videos the search page shows: Show all has the rest.
-const VIDEOS_SHOWN: usize = 10;
+pub(super) const VIDEOS_SHOWN: usize = 10;
 
 /// What clicking a found song does: picking a transfer match picks it, the one playing
 /// pauses or resumes, any other starts its radio.
-fn search_play(t: &Track, pick: bool, current: &widgets::PlayingSong) -> Action {
+pub(super) fn search_play(t: &Track, pick: bool, current: &widgets::PlayingSong) -> Action {
     if pick {
         Action::TransferPick(t.clone())
     } else if current.is(&t.id) {
@@ -1592,7 +1567,7 @@ fn search_all(app: &mut App, ui: &mut Ui, q: &str, section: SearchSection, pick:
 
 /// Ask for the next page of a search's songs or videos, while there is one and none is
 /// on its way.
-fn search_more(app: &mut App, q: &str, scope: Scope, section: SearchSection) {
+pub(super) fn search_more(app: &mut App, q: &str, scope: Scope, section: SearchSection) {
     // Only YouTube Music's own results come in pages.
     if scope != Scope::Everywhere {
         return;
@@ -1626,18 +1601,13 @@ fn scope_tabs(app: &mut App, ui: &mut Ui, q: &str) {
         }
     });
     ui.add_space(6.0);
-    match picked {
-        Some(scope) if scope == shown => app.refresh(),
-        Some(scope) => {
-            app.search_scope = (q.to_owned(), scope);
-            app.page_loaded();
-        }
-        None => {}
+    if let Some(scope) = picked {
+        app.set_search_scope(scope);
     }
 }
 
 /// The results of the search tab shown, once they're in.
-fn shown_results<'a>(search: &'a Option<SearchResults>, scoped: &'a [SearchResults], q: &str, scope: Scope) -> Option<&'a SearchResults> {
+pub(super) fn shown_results<'a>(search: &'a Option<SearchResults>, scoped: &'a [SearchResults], q: &str, scope: Scope) -> Option<&'a SearchResults> {
     match scope {
         Scope::Everywhere => search.as_ref().filter(|r| r.query == q),
         _ => scoped.iter().find(|r| r.query == q && r.scope == scope),
@@ -1712,7 +1682,7 @@ fn top_result(ui: &mut Ui, c: &Card, liked: bool, pick: bool, acts: &mut Vec<Act
 /// An album's, playlist's or artist's Radio button: its own mix, as YouTube Music's
 /// Start mix plays, starting with its first song. Without one (Liked Music, uploads),
 /// the first song's radio.
-fn radio(first: &Track, mix: &Option<String>) -> Action {
+pub(super) fn radio(first: &Track, mix: &Option<String>) -> Action {
     match mix {
         Some(mix) => Action::Mix(first.clone(), mix.clone()),
         None => Action::Radio(first.clone()),
@@ -1722,7 +1692,7 @@ fn radio(first: &Track, mix: &Option<String>) -> Action {
 /// A collection's total length in its largest unit plus the next one down when
 /// that is nonzero ("1 day, 3 hr"); smaller units are dropped, so seconds go
 /// from an hour up and minutes from a day up.
-fn collection_duration(seconds: u64) -> String {
+pub(super) fn collection_duration(seconds: u64) -> String {
     let days = seconds / 86_400;
     let hours = seconds / 3_600 % 24;
     let minutes = seconds / 60 % 60;
@@ -1744,20 +1714,11 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         return;
     }
     let rows = Rows::new(app, now);
-    let downloaded = all_downloaded(app, id);
-    let run = app.download_runs.iter().find(|r| r.key == id).map(|r| (r.done, r.total, r.cancelled));
-    // A playlist can be kept downloaded, signed in; an album doesn't change, so its Download is enough.
-    let kept = app.lists.get(id).filter(|o| app.logged_in && !o.c.is_album && !crate::ytm::library_artist(id) && !listen::is(id)).map(|_| app.wants_downloaded(id));
+    let super::flow::CollectionView { auto: _, owned, own, editable, save_id, saved, kept, run, downloaded, movable, suggest, sorting, busy, resume_at, synced } = app.collection_view(id);
     let Some(o) = app.lists.get(id) else { return };
     // Sorted once all of it is here: until then it plays as it arrives.
     app.find.hold(&app.page, !o.complete);
     let (c, more) = (&o.c, app.receiving(id));
-    // A sort of it is under way. None starts while it loads (what's ticked may be stale) or a
-    // drag is still being saved (the load after the sort would wait for it).
-    let sorting = app.sorting.contains_key(id);
-    let busy = sorting || app.lists.loading(id) || app.lists.moving(id);
-    // Kept in sync with a Spotify playlist: said by its title.
-    let synced = if c.owned && !c.is_album { app.transfer.row_for_playlist(id, &app.backend.api()) } else { None };
     let acts = &mut app.actions;
     let tracks = &c.tracks;
     let is_album = c.is_album;
@@ -1782,7 +1743,6 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     }
     ui.add_space(18.0);
     // Your own playlist's cover opens Edit playlist, where its picture changes too.
-    let editable = app.logged_in && !is_album && c.owned && !matches!(id, "LM" | "SE");
     let preview = is_album && !c.thumbs.is_empty();
     ui.horizontal_top(|ui| {
         let (img, img_resp) = ui.allocate_exact_size(Vec2::splat(232.0), if editable || preview { Sense::click() } else { Sense::hover() });
@@ -1877,9 +1837,8 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                     play_pill(ui, acts, &target, || (!tracks.is_empty()).then(|| play_all(find, page, tracks)));
                     // Played partway and left for something else: on from the song it got
                     // to. Not from its first, which is Play's.
-                    if !is_album
-                        && widgets::active_state(ui, &target).is_none()
-                        && let Some(i) = app.left_lists.at(id).and_then(|at| tracks.iter().position(|t| t.id == at)).filter(|&i| i > 0)
+                    if widgets::active_state(ui, &target).is_none()
+                        && let Some(i) = resume_at
                         && pill(ui, crate::tr!("ui-resume"), Some(icon::HISTORY), false).on_hover_text(tr!("ui-resume-from", title = tracks[i].title.as_str())).clicked()
                     {
                         acts.push(Action::Play(tracks.clone(), i));
@@ -1896,18 +1855,10 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                     }
                     // Liked Music, Episodes for later and an artist's songs in the library are the
                     // account's own lists: they can't be saved, removed, edited or deleted.
-                    let auto = matches!(id, "LM" | "SE") || crate::ytm::library_artist(id) || listen::is(id);
-                    if app.logged_in && !auto {
-                        let saved = app.library.as_ref().is_some_and(|l| {
-                            let cards = if is_album { &l.albums } else { &l.playlists };
-                            cards.iter().any(|card| card.target == target)
-                        });
-                        // Saving only applies to someone else's playlist or an album.
-                        let save_id = if is_album { c.save_id.clone() } else { (!c.owned).then(|| id.to_owned()) };
-                        if let Some(save_id) = save_id
-                            && pill(ui, if saved { crate::tr!("ui-remove-library") } else { crate::tr!("ui-save-library") }, None, false).clicked() {
-                                acts.push(Action::SaveToLibrary(Target::Playlist(save_id), !saved));
-                            }
+                    if let Some(save_id) = &save_id
+                        && pill(ui, if saved { crate::tr!("ui-remove-library") } else { crate::tr!("ui-save-library") }, None, false).clicked()
+                    {
+                        acts.push(Action::SaveToLibrary(Target::Playlist(save_id.clone()), !saved));
                     }
                     if let Some((.., true)) = run {
                         // Cancelled: the songs on their way finish first.
@@ -1924,7 +1875,6 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
                         acts.push(Action::DownloadMany(Some(target.clone()), c.title.clone(), o.complete.then(|| tracks.clone())));
                     }
                     // Only your own playlists can be edited or deleted (mixes and others' playlists can't).
-                    let own = app.logged_in && !auto && !is_album && c.owned;
                     // In the sidebar (a playlist in the library), or left out of it.
                     let in_sidebar = !is_album && app.library.as_ref().is_some_and(|l| l.playlists.iter().any(|card| card.target == target));
                     let hidden = in_sidebar.then(|| app.hidden.iter().any(|h| h == id));
@@ -1987,12 +1937,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
     });
     ui.add_space(26.0);
     let number = |i: usize, t: &Track| is_album.then(|| t.track_nr.map_or(i + 1, |n| n as usize));
-    let own = app.logged_in && c.owned && !is_album;
-    // Only with all of it here and no load that would bring the old order back.
-    // And in the custom order, not one of YouTube Music's sorts.
-    let suggest = own && o.complete && !matches!(id, "LM" | "SE");
-    let movable = own && o.complete && !app.lists.loading(id) && !matches!(id, "LM" | "SE") && c.sorts.iter().all(|s| !s.on || s.manual);
-    list(ui, &rows, &app.liked, tracks, !is_album, number, ListCtx { sel: &mut app.selection, find: &app.find, drag: &mut app.row_drag, movable, page: &app.page, own, album: is_album.then_some(c) }, acts);
+    list(ui, &rows, &app.liked, tracks, !is_album, number, ListCtx { sel: &mut app.selection, find: &app.find, drag: &mut app.row_drag, movable, page: &app.page, own: owned, album: is_album.then_some(c) }, acts);
     if more {
         widgets::skeleton_rows(ui, now, 3);
     }
@@ -2004,7 +1949,7 @@ fn collection(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
 
 /// Whether every song of a fully loaded album or playlist is downloaded; worked out once
 /// per list (its songs and the downloads folder) and kept until a download changes it.
-fn all_downloaded(app: &mut App, id: &str) -> bool {
+pub(super) fn all_downloaded(app: &mut App, id: &str) -> bool {
     use std::hash::{Hash, Hasher};
     let Some(o) = app.lists.get(id).filter(|o| o.complete) else { return false };
     // Not while it downloads: its files land one by one, and the run says how far it is.
@@ -2014,7 +1959,7 @@ fn all_downloaded(app: &mut App, id: &str) -> bool {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     crate::downloads::folder().hash(&mut h);
     crate::downloads::looks().hash(&mut h);
-    o.c.tracks.iter().for_each(|t| t.id.hash(&mut h));
+    app.lists.revision.hash(&mut h);
     let seen = h.finish();
     if let Some(&(s, all)) = app.all_downloaded.get(id)
         && s == seen
@@ -2027,7 +1972,7 @@ fn all_downloaded(app: &mut App, id: &str) -> bool {
 }
 
 /// The cover of an album or playlist being downloaded, from its kept copy or its card.
-fn run_thumbs<'a>(app: &'a App, key: &str) -> &'a [crate::model::Thumb] {
+pub(super) fn run_thumbs<'a>(app: &'a App, key: &str) -> &'a [crate::model::Thumb] {
     if let Some(o) = app.opened(key) {
         return &o.c.thumbs;
     }
@@ -2232,11 +2177,8 @@ fn artist(app: &mut App, ui: &mut Ui, id: &str, now: f64) {
         };
         let (reached_end, pressed) = release_card_row(ui, &row_id, title, &shelf.cards, acts, more, button);
         let had = shelf.cards.len();
-        if (pressed || (more && reached_end)) && let Some(source) = shelf.start() {
-            if pressed {
-                ui.ctx().data_mut(|d| d.insert_temp(asked_id, had));
-            }
-            app.backend.request(crate::backend::Req::ArtistReleases { id: a.id.clone(), asked: a.asked, shelf: i, source });
+        if (pressed || (more && reached_end)) && super::flow::ask_releases(&app.backend, &a.id, a.asked, i, shelf) && pressed {
+            ui.ctx().data_mut(|d| d.insert_temp(asked_id, had));
         }
     }
     if !videos.is_empty() {
@@ -2316,13 +2258,7 @@ fn library(app: &mut App, ui: &mut Ui, tab: LibTab, now: f64) {
         let podcasts = app.show_podcasts;
         for t in LibTab::ALL.into_iter().filter(|t| podcasts || *t != LibTab::Podcasts) {
             if chip(ui, t.label(), tab == t).clicked() {
-                // Tabs swap in place (no history entry); the current one refreshes.
-                if tab == t {
-                    app.refresh();
-                } else {
-                    app.page = Page::Library(t);
-                    app.page_loaded();
-                }
+                app.set_library_tab(t);
             }
         }
     });
@@ -2641,7 +2577,7 @@ impl SettingsTab {
     ];
 
     /// The Advanced categories under their group's heading.
-    fn groups() -> [(&'static str, &'static [Self]); 4] {
+    pub(super) fn groups() -> [(&'static str, &'static [Self]); 4] {
         use SettingsTab::*;
         [
             (tr!("settings-group-listening"), &[Playback, Sound, Equalizer, Lyrics, Videos, Content]),
@@ -2704,7 +2640,7 @@ impl SettingsTab {
         }
     }
 
-    fn paint_icon(self, ui: &Ui, center: egui::Pos2, size: f32, color: Color32) {
+    pub(super) fn paint_icon(self, ui: &Ui, center: egui::Pos2, size: f32, color: Color32) {
         match self.icon() {
             TabIcon::Glyph(g) => widgets::icon_at(ui, center, g, size, color),
             TabIcon::Path(d) => super::vector::lucide(ui, d, center, size, color),
@@ -2733,13 +2669,13 @@ thread_local! {
     static FILTER: RefCell<SettingsFilter> = RefCell::default();
 }
 
-fn settings_words(query: &str) -> Vec<String> {
+pub(super) fn settings_words(query: &str) -> Vec<String> {
     super::find::fold(query).split_whitespace().map(str::to_owned).collect()
 }
 
 /// Every word is in the text or section name, ignoring case and accents. Also try
 /// the original spelling so a word half typed ("colou") still finds "colours".
-fn words_match(words: &[String], section: &str, text: &str) -> bool {
+pub(super) fn words_match(words: &[String], section: &str, text: &str) -> bool {
     words_in(words, section, text, false)
 }
 
@@ -2966,7 +2902,7 @@ fn settings_header(app: &mut App, ui: &mut Ui, rect: Rect, narrow: bool) {
 }
 
 /// What's been changed that only takes effect from the next start, as each one says it.
-fn restart_reasons(app: &App) -> Vec<&'static str> {
+pub(super) fn restart_reasons(app: &App) -> Vec<&'static str> {
     use super::mini;
     use crate::renderer::{self, Renderer};
     let dir = app.backend.data_dir();
@@ -3091,13 +3027,13 @@ fn settle_room(ctx: &egui::Context, needed: f32, fill: f32, h: f32) -> f32 {
 }
 
 /// Picking a category ends a search: it's where you were looking to go.
-fn settings_open(app: &mut App, tab: SettingsTab) {
+pub(super) fn settings_open(app: &mut App, tab: SettingsTab) {
     app.settings_tab = tab;
     app.settings_query.clear();
     app.settings_page = true;
 }
 
-fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
+pub(super) fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
     match tab {
         SettingsTab::EasySound => simple::sound(app, ui),
         SettingsTab::EasyLyrics => simple::lyrics(app, ui),
@@ -3473,14 +3409,14 @@ fn settings_playback(app: &mut App, ui: &mut Ui) {
 
 /// A change to the list of the user's own audio sources, made on one of its rows.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum SourceChange {
+pub(super) enum SourceChange {
     Switch(usize, bool),
     Swap(usize, usize),
     Remove(usize),
 }
 
 impl SourceChange {
-    fn apply(self, list: &mut Vec<crate::sources::UserSource>) {
+    pub(super) fn apply(self, list: &mut Vec<crate::sources::UserSource>) {
         match self {
             Self::Switch(i, on) => list[i].enabled = on,
             Self::Swap(a, b) => list.swap(a, b),
@@ -3490,7 +3426,7 @@ impl SourceChange {
 }
 
 /// Why an address can't be a source, in the app's language.
-fn source_error(e: crate::sources::AddError) -> &'static str {
+pub(super) fn source_error(e: crate::sources::AddError) -> &'static str {
     use crate::sources::AddError::*;
     match e {
         BadAddress => tr!("settings-source-bad-address"),
@@ -3550,7 +3486,7 @@ fn forget_gone(test: &mut super::SourceTest, list: &[crate::sources::UserSource]
 
 /// Save the user's sources as changed, and say so if they couldn't be. The playing song
 /// goes on as it is; the next one, fetched ahead by the old list, is fetched again.
-fn save_sources(app: &mut App, list: &[crate::sources::UserSource]) -> bool {
+pub(super) fn save_sources(app: &mut App, list: &[crate::sources::UserSource]) -> bool {
     match crate::sources::save(app.backend.data_dir(), list) {
         Ok(()) => {
             app.clear_staged();
@@ -3567,7 +3503,7 @@ fn save_sources(app: &mut App, list: &[crate::sources::UserSource]) -> bool {
 
 /// Whether an address that checked out is asked about before it's kept: every one is,
 /// the first and each after it, unless it's in the list already (which is said instead).
-fn asks_before_adding(list: &[crate::sources::UserSource], source: &crate::sources::UserSource) -> bool {
+pub(super) fn asks_before_adding(list: &[crate::sources::UserSource], source: &crate::sources::UserSource) -> bool {
     !list.iter().any(|s| s.url == source.url)
 }
 
@@ -4034,7 +3970,7 @@ fn settings_storage(app: &mut App, ui: &mut Ui) {
             }
         });
         divider(ui);
-        let gb = |g: u32| tr!("settings-size-gb", size = g.to_string());
+        let gb = |g: f32| if g < 1.0 { crate::cache::size_text(500 << 20) } else { tr!("settings-size-gb", size = g.to_string()) };
         let used = match app.storage.audio_size() {
             _ if clearing => tr!("settings-clearing").to_owned(),
             Some(n) => tr!("settings-audio-cache-used", used = crate::cache::size_text(n), limit = gb(app.audio_cache_gb)),
@@ -4045,7 +3981,8 @@ fn settings_storage(app: &mut App, ui: &mut Ui) {
                 let btn = dropdown_button(ui, &gb(app.audio_cache_gb), 120.0, tr!("settings-audio-cache-limit"));
                 widgets::menu_popup(&btn).show(|ui| {
                     widgets::menu_body(ui, 120.0);
-                    for g in crate::audio_cache::CAPS_GB {
+                    // The half is for a phone's storage.
+                    for g in crate::audio_cache::CAPS_GB.into_iter().filter(|g| *g >= 1.0) {
                         if option_row(ui, &gb(g), g == app.audio_cache_gb).clicked() {
                             app.audio_cache_gb = g;
                             app.apply_audio_cache();
@@ -4070,7 +4007,7 @@ fn settings_storage(app: &mut App, ui: &mut Ui) {
             }
             if pill(ui, tr!("settings-export-history"), None, false).clicked() {
                 let path = super::picking(|| {
-                    rfd::FileDialog::new().set_title(tr!("settings-export-history")).add_filter("JSON Lines", &["jsonl"]).set_file_name("listening history.jsonl").save_file()
+                    crate::filepick::FileDialog::new().set_title(tr!("settings-export-history")).add_filter("JSON Lines", &["jsonl"]).set_file_name("listening history.jsonl").save_file()
                 });
                 if let Some(path) = path {
                     app.listening.export(path);
@@ -5667,7 +5604,7 @@ pub(super) fn card_label(id: &str, saved: &str, devices: &[crate::audio::OutputD
 }
 
 /// `name`, saying it isn't connected.
-fn not_connected(name: &str) -> String {
+pub(super) fn not_connected(name: &str) -> String {
     tr!("settings-not-connected", name = if name.is_empty() { "?" } else { name })
 }
 
@@ -5918,11 +5855,11 @@ fn switch_row(ui: &mut Ui, mark: char, on: &mut bool, label: &str, hint: Option<
 }
 
 /// An equalizer preset's name (`eq::PRESETS`'), in the app's language.
-fn eq_preset_label(name: &'static str) -> &'static str {
+pub(super) fn eq_preset_label(name: &'static str) -> &'static str {
     eq_preset_message(name).unwrap_or(name)
 }
 
-fn eq_preset_message(name: &str) -> Option<&'static str> {
+pub(super) fn eq_preset_message(name: &str) -> Option<&'static str> {
     Some(match name {
         "Flat" => tr!("settings-eq-flat"),
         "Bass boost" => tr!("settings-eq-bass-boost"),
@@ -6131,7 +6068,7 @@ fn eq_bands(ui: &mut Ui, gains: &mut crate::audio::eq::Gains) -> bool {
 }
 
 /// Volume normalization's description: what the levels do, and what it does to the song playing.
-fn normalization_desc(app: &App) -> String {
+pub(super) fn normalization_desc(app: &App) -> String {
     use crate::audio::Normalize;
     let what = match app.normalize {
         Normalize::Off => return tr!("settings-normalization-off-desc").to_owned(),

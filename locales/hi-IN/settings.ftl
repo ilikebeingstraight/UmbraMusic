@@ -615,9 +615,12 @@ settings-auto-mini-player = दूसरा ऐप खोलने पर मि
 settings-auto-mini-player-desc = Umbra पर लौटने पर पूरी विंडो वापस आती है।
 
 settings-sign-in-finish-browser = अपने ब्राउज़र में साइन इन पूरा करें।
+settings-sign-in-in-app = Umbra के अंदर साइन इन करें
+settings-sign-in-in-app-hint = आप ऐप वाले पेज पर sp_dc भी चिपका सकते हैं।
 settings-sign-in-window = अलग साइन-इन विंडो इस्तेमाल करें
 settings-sign-in-window-desc = अगर आपका ब्राउज़र साइन इन पूरा न कर पाए, तो इसे इस्तेमाल करें।
 settings-sign-in-window-open = विंडो खोलें
+settings-sign-in = साइन इन
 settings-crossfade-linear = बराबर
 settings-crossfade-smooth = नरम
 settings-crossfade-bass-swap = बेस बदलाव

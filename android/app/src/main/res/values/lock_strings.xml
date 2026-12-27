@@ -1,0 +1,8 @@
+<resources>
+  <string name="lock_dismiss">%1$s %2$s. Return to the lock screen</string>
+  <string name="lock_next">Next, %1$s %2$s</string>
+  <string name="lock_seek">Playback position</string>
+  <string name="lock_repeat_off">Repeat off</string>
+  <string name="lock_repeat_all">Repeat all</string>
+  <string name="lock_repeat_one">Repeat one</string>
+</resources>

@@ -225,7 +225,7 @@ impl App {
         }
         // Wait until the window shows, so the notice isn't spent in the tray.
         if !self.window_hidden && crate::lastfm::take_revoked() && self.lastfm_user.take().is_some() {
-            self.toast(crate::tr!("settings-lastfm-signed-out"));
+            self.toast_marked(crate::platform::NoteId::Problem, crate::tr!("settings-lastfm-signed-out"));
         }
         let result = self.listenbrainz_result.lock().unwrap().take();
         if let Some(r) = result {
@@ -674,7 +674,8 @@ impl App {
                 super::comments::forget_gifs();
                 // Covered, the frame painted for it is what would show when uncovered, until
                 // that's noticed: the textures go with the next frame drawn instead.
-                if self.occluded {
+                // A phone has no window then to paint one in.
+                if self.occluded || super::mobile::on() {
                     self.trim = super::Trim::Page;
                     ctx.request_repaint();
                     return;
@@ -709,12 +710,20 @@ impl App {
     }
 
     /// Download the media controls' cover through our own client, into a file.
-    pub(super) fn fetch_media_cover(&self, video_id: String, url: String) {
+    pub(super) fn fetch_media_cover(&self, video_id: String, url: String, downloaded: bool) {
         let (slot, b) = (self.media_cover.clone(), self.backend.clone());
         let dir = self.backend.data_dir().join("media-cover");
         self.backend.spawn(async move {
+            // Android already has the local path. Read tags off the runtime's
+            // network threads, and only fetch a fallback when the picture is missing.
+            if downloaded {
+                let id = video_id.clone();
+                if tokio::task::spawn_blocking(move || crate::downloads::cover(&id).is_some()).await.unwrap_or(false) {
+                    return;
+                }
+            }
             let res = async {
-                let bytes = b.http().get(&url).send().await?.error_for_status()?.bytes().await?;
+                let (bytes, _) = crate::images::fetch(&b.http(), &url, crate::images::MAX_IMAGE_BYTES).await.map_err(|e| anyhow::anyhow!(e))?;
                 // A new name per song, so Windows doesn't show a cached older cover.
                 let _ = std::fs::remove_dir_all(&dir);
                 std::fs::create_dir_all(&dir)?;
@@ -725,7 +734,8 @@ impl App {
             .await;
             match res {
                 Ok(path) => {
-                    *slot.lock().unwrap() = Some((video_id, format!("file://{}", path.display())));
+                    let cover = if crate::platform::PHONE { path.display().to_string() } else { format!("file://{}", path.display()) };
+                    *slot.lock().unwrap() = Some((video_id, cover));
                     b.wake();
                 }
                 Err(e) => log::debug!("media cover: {e:#}"),

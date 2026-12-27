@@ -1,0 +1,215 @@
+## Phone settings
+phone-set-audio = आवाज़, बोल, इफ़ेक्ट और हलचल
+phone-set-look = लाइट या डार्क, रंग, थीम और ऐप आइकन
+phone-set-home = शुरुआती पेज और छिपे सेक्शन
+phone-set-connect = जब गाने न चलें, और प्रॉक्सी
+phone-set-proxy-failed = प्रॉक्सी सेटिंग सेव नहीं हो पाई। फिर कोशिश करें।
+phone-set-cast-connect = जोड़ें
+phone-set-cast-confirm = तभी जोड़ें जब आप इस रिसीवर को पहचानते हों और नेटवर्क पर भरोसा हो। रिसीवर आपका ऑडियो सुन सकेगा।
+phone-set-cast-failed = इस रिसीवर की जाँच नहीं हो पाई। कनेक्शन देखें और फिर कोशिश करें।
+phone-set-src-start = भरोसेमंद ऑडियो स्रोत का पता लिखें।
+phone-set-sync-schedule = Spotify पर नए गाने देखें
+phone-set-backup-stream = गाना न चले तो दूसरा तरीका आज़माएँ
+phone-set-proxy-info = प्रॉक्सी एक दूसरा कंप्यूटर है जिससे होकर आपका इंटरनेट जाता है। ज़्यादातर लोगों को इसकी ज़रूरत नहीं। आपके ब्राउज़र की अपनी सेटिंग होती है।
+phone-set-stop-title = यह ट्रांसफ़र रोकें?
+phone-set-stop-why = बाकी काम हट जाएगा, इंतज़ार वाली प्लेलिस्ट भी। YouTube Music में पहले जुड़ चुके गाने और प्लेलिस्ट वहीं रहेंगे।
+phone-set-stop = ट्रांसफ़र रोकें
+phone-set-transfer-running = आप यह पेज छोड़कर लाइब्रेरी से वापस आ सकते हैं।
+phone-set-filters = गाली वाले गाने, वीडियो, पॉडकास्ट और टिप्पणियाँ
+phone-set-region = ऐप की भाषा, गानों के नाम और देश
+phone-set-surfaces = होम और लॉक स्क्रीन
+phone-set-offline-summary = अपने-आप डाउनलोड, फ़ाइल टाइप और फ़ोल्डर
+phone-set-file-lyrics = पहले से डाउनलोड गाने भी बदल जाते हैं।
+phone-set-files = फ़ाइल टाइप और फ़ोल्डर
+phone-set-file-list = हर एल्बम या प्लेलिस्ट का अलग फ़ोल्डर
+phone-set-file-artist = एल्बम कलाकार के हिसाब से रखें
+phone-set-export-log = इस JSONL फ़ाइल में इस फ़ोन के हर खाते के गानों के नाम और सुनने का समय है। इसे किसी निजी जगह रखें।
+
+phone-set-sign-out-why = Umbra इस फ़ोन से { $name } का साइन-इन भूल जाएगा। डाउनलोड बने रहेंगे और आप फिर साइन इन कर सकते हैं।
+
+phone-set-content-restricted = YouTube का सख़्त फ़िल्टर
+phone-set-content-restricted-why = YouTube वह दूसरी सामग्री भी छिपाता है जिसे वह ठीक नहीं मानता। अब से खुलने वाले पेजों पर लागू।
+phone-set-content-search-why = खोज में म्यूज़िक वीडियो नहीं दिखते।
+phone-set-content-home = होम पर वीडियो
+phone-set-content-home-why = होम पर म्यूज़िक वीडियो भी सुझाए जाते हैं।
+phone-set-content-wide = चौड़ी वीडियो तस्वीरें
+phone-set-content-wide-why = होम पर वीडियो चौड़े दिखते हैं। एल्बम कवर चौकोर रहते हैं।
+
+phone-set-privacy-title = निजता
+phone-set-privacy-local = इस फ़ोन पर
+phone-set-privacy-why = आप क्या और कितनी देर सुनते हैं, यह सेव होता है, ताकि सबसे ज़्यादा सुने गानों की सूची बन सके।
+phone-set-privacy-scope = इस इतिहास में इस फ़ोन के सभी खाते हैं। आपका YouTube Music इतिहास अलग है।
+phone-set-privacy-forget = इस फ़ोन पर Umbra का सेव किया हर प्ले, सभी खातों का, हमेशा के लिए मिट जाएगा। आपका YouTube Music इतिहास वैसा ही रहेगा।
+phone-set-privacy-most = सबसे ज़्यादा सुने
+phone-set-privacy-week = पिछले 7 दिन
+phone-set-privacy-ever = अब तक
+phone-set-privacy-empty = अभी कुछ नहीं सुना
+phone-set-privacy-empty-why = आधा गाना या चार मिनट सुनें, जो पहले हो। 30 सेकंड से छोटे गाने नहीं गिने जाते।
+phone-set-privacy-off = इतिहास बंद है। गिनती शुरू करने के लिए इसे निजता में चालू करें।
+phone-set-privacy-error = इतिहास नहीं मिल रहा
+phone-set-privacy-read = Umbra इस फ़ोन का इतिहास नहीं पढ़ पाया।
+phone-set-privacy-free = कैश फ़ाइलें हटाकर { $size } तक जगह खाली करें। आपके डाउनलोड, सेटिंग और साइन-इन बने रहेंगे।
+phone-set-privacy-clear-cache = Umbra कैश फ़ाइलें हटाएगा। आपके डाउनलोड, सेटिंग और साइन-इन बने रहेंगे।
+phone-set-privacy-parts = { $songs } संगीत · { $other } बाकी फ़ाइलें
+phone-set-privacy-audio = दोबारा चलाए गए गाने को फिर लोड नहीं करना पड़ता। इसे बंद करने पर भी पहले से सेव गाने कैश साफ़ करने तक रहते हैं।
+
+phone-set-doc-busy = पहले दूसरी फ़ाइल चुनना पूरा करें।
+phone-set-doc-failed = फ़ाइल सेव नहीं हो पाई। जगह जाँचें और फिर कोशिश करें।
+phone-set-doc-cancelled = एक्सपोर्ट रद्द हो गया।
+phone-set-doc-timeout = फ़ाइल चुनने वाली विंडो ने जवाब नहीं दिया। फिर कोशिश करें।
+
+phone-set-offline-liked = आपका हर पसंद किया गाना इस फ़ोन पर सेव होता है। साइन इन होना ज़रूरी है।
+phone-set-offline-sync = डाउनलोड प्लेलिस्ट अपडेट रखें
+phone-set-offline-sync-why = डाउनलोड प्लेलिस्ट में बाद में जोड़े गाने भी डाउनलोड होते हैं। साइन इन होना ज़रूरी है।
+phone-set-offline-clean = प्लेलिस्ट से हटे गाने भी मिटाएँ
+phone-set-offline-clean-why = जब आपकी किसी डाउनलोड प्लेलिस्ट में गाना न रहे, तो फ़ाइल मिट जाती है।
+phone-set-offline-ask = प्लेलिस्ट से हटे गाने मिटाएँ?
+phone-set-offline-ask-why = सिंक प्लेलिस्ट या पसंद किए गानों के लिए Umbra आगे से जो फ़ाइलें डाउनलोड करेगा, वे सूची से हटने पर मिटा देगा। आपके खुद डाउनलोड किए गाने और पहले से मौजूद फ़ाइलें रहेंगी।
+phone-set-offline-enable = चालू करें
+phone-set-offline-check = फ़ाइलें जाँची जा रही हैं…
+
+phone-set-folder-internal = ऐप स्टोरेज
+phone-set-folder-external = फ़ोन स्टोरेज
+phone-set-folder-card = SD कार्ड
+phone-set-folder-free = { $size } खाली
+phone-set-folder-refresh = स्टोरेज जाँचें
+phone-set-folder-private = डाउनलोड Umbra के अपने Music फ़ोल्डर में रहते हैं। Umbra अनइंस्टॉल करने पर Android उन्हें हटा देता है।
+phone-set-folder-missing = आपका डाउनलोड फ़ोल्डर नहीं मिल रहा। उसका स्टोरेज दोबारा लगाएँ या दूसरी जगह चुनें।
+phone-set-folder-new = नए डाउनलोड यहाँ सेव करें। पुराने गाने वहीं रहेंगे, जब तक आप उन्हें न खिसकाएँ।
+phone-set-folder-use = फ़ोल्डर इस्तेमाल करें
+phone-set-folder-move = मौजूदा गाने खिसकाएँ
+phone-set-folder-move-why = दूसरी जगहों के डाउनलोड इस फ़ोल्डर में लाएँ।
+phone-set-folder-gather = बाकी डाउनलोड यहाँ लाएँ
+phone-set-folder-gather-why = दूसरी जगहों के गाने मौजूदा डाउनलोड फ़ोल्डर में लाएँ।
+phone-set-folder-count = { $count ->
+    [one] एक गाना कहीं और है। Umbra यहाँ कॉपी सेव करने के बाद ही असली फ़ाइल हटाता है।
+   *[other] { $count } गाने कहीं और हैं। Umbra यहाँ कॉपी सेव करने के बाद ही हर असली फ़ाइल हटाता है।
+    }
+phone-set-folder-confirm = गाने खिसकाएँ
+phone-set-folder-wait = काम पूरा होने तक स्टोरेज जुड़ा रखें।
+phone-set-folder-failed = स्टोरेज बदल नहीं पाया। कनेक्शन और खाली जगह जाँचें, फिर कोशिश करें।
+phone-set-folder-partial = { $moved } खिसकाए गए। { $left } अपनी पुरानी जगह पर रहे।
+phone-set-folder-moved = { $count ->
+    [one] एक गाना खिसकाया गया।
+   *[other] { $count } गाने खिसकाए गए।
+    }
+phone-set-folder-stopped = खिसकाना रद्द हुआ। डाउनलोड फ़ोल्डर नहीं बदला।
+phone-set-folder-changed = डाउनलोड फ़ोल्डर बदल गया।
+
+phone-set-transfer-select = प्लेलिस्ट चुनें
+phone-set-transfer-none = कोई मिलती प्लेलिस्ट नहीं
+phone-set-transfer-link = Spotify प्लेलिस्ट का लिंक चिपकाएँ
+phone-set-transfer-estimate = { $count } गानों के मिलान ढूँढने में करीब { $time } लगेंगे।
+phone-set-transfer-review = जानकारी देखें
+phone-set-transfer-discard = अब तक का काम हटाएँ?
+phone-set-transfer-discard-why = आप “{ $name }” को दोबारा शुरू नहीं कर पाएँगे। YouTube Music में कॉपी हो चुका सब वहीं रहेगा।
+phone-set-transfer-account = गाने YouTube Music पर { $account } में जाएँगे।
+phone-set-transfer-private = Umbra मिलते गानों के लिए निजी प्लेलिस्ट बनाएगा।
+phone-set-transfer-resume = “{ $name }” को “{ $dest }” में पुरानी सेटिंग के साथ कॉपी करना जारी रखें।
+phone-set-transfer-changed = आपका Spotify साइन-इन बदल गया है। अपना चुनाव जाँचें और फिर कोशिश करें।
+
+phone-set-review-preview-failed = इस गाने की झलक नहीं चल पाई।
+phone-set-review-last-skip = यह गाना छोड़कर पूरा करें?
+phone-set-review-last = यह मिलान लेकर पूरा करें?
+phone-set-review-synced = जाँचे गए मिलान आपकी सिंक YouTube Music प्लेलिस्ट में जोड़ें। छोड़े गाने नहीं जुड़ेंगे।
+phone-set-review-like = मिलते गानों को YouTube Music पर लाइक करें। छोड़े गाने शामिल नहीं होंगे।
+phone-set-review-create = मिलते गानों के साथ YouTube Music पर निजी प्लेलिस्ट “{ $name }” बनाएँ। छोड़े गाने नहीं जुड़ेंगे।
+phone-set-review-finish = जाँच पूरी करें
+phone-set-review-no-matches = कोई गाना अपने-आप नहीं मिला।
+phone-set-review-pick = मिलान के लिए किसी नाम पर टैप करें।
+phone-set-review-pick-preview = झलक के लिए कवर पर, और मिलान के लिए नाम पर टैप करें।
+phone-set-review-more = और · { $kind }
+
+phone-set-sync-empty = प्लेलिस्ट जोड़ने के लिए, Spotify से ट्रांसफ़र करते समय सिंक रखें चालू करें।
+phone-set-sync-sign-in = सिंक प्लेलिस्ट देखने के लिए YouTube Music में साइन इन करें।
+phone-set-sync-busy = मौजूदा ट्रांसफ़र या प्लेलिस्ट जाँच पूरी होने दें।
+phone-set-sync-remove = गाने भी हटाएँ
+phone-set-sync-remove-why = Spotify प्लेलिस्ट से हटा गाना यहाँ से भी हट जाता है।
+phone-set-sync-allow = गाने हटाने दें
+phone-set-sync-remove-ask = आगे की जाँच इस YouTube Music प्लेलिस्ट से Umbra के जोड़े गाने हटा सकती है। अपने-आप होने वाली जाँच भी।
+phone-set-sync-adopt-ask = इस प्लेलिस्ट को मौजूदा YouTube Music खाते और चैनल से जोड़ें। वही खाता इस्तेमाल करें जिसकी यह प्लेलिस्ट है।
+phone-set-sync-stop-ask = इस Spotify प्लेलिस्ट की जाँच बंद करें और जोड़ भूल जाएँ। YouTube Music में जुड़ चुके गाने वहीं रहेंगे।
+phone-set-sync-check-ask = Spotify जाँचें और नए मिलान इस YouTube Music प्लेलिस्ट में जोड़ें। पक्के न लगने वाले मिलान आप खुद देख सकेंगे।
+phone-set-sync-check-remove = यह जाँच Spotify से हटे गाने भी हटा सकती है।
+phone-set-sync-check-liked = Spotify जाँचें और नए मिलान YouTube Music में लाइक करें।
+phone-set-sync-gone = यह प्लेलिस्ट अब जुड़ी नहीं है।
+
+phone-set-src-trial = यह स्रोत जोड़ने का फ़ैसला करने से पहले Umbra एक टेस्ट खोज भेजता है।
+phone-set-src-check = स्रोत जाँचें
+phone-set-src-remove = स्रोत हटाएँ?
+phone-set-src-forget = Umbra { $name } ({ $host }) का पता भूल जाएगा। डाउनलोड हो चुके गाने इस फ़ोन पर रहेंगे।
+phone-set-src-play-only = सिर्फ़ बजाना
+phone-set-src-downloads = सिर्फ़ उन स्रोतों से जो डाउनलोड की अनुमति देते हैं।
+phone-set-about-copy = वर्ज़न कॉपी करें
+phone-set-about-check = Android अपडेट और रिलीज़ नोट के लिए GitHub देखें।
+phone-set-about-failed = GitHub नहीं देख पाए। कनेक्शन जाँचें और फिर कोशिश करें।
+phone-set-about-current = कोई नया Android वर्ज़न नहीं मिला।
+phone-set-about-none = हाल की रिलीज़ में Android ऐप नहीं है।
+phone-set-about-available = Android के लिए Umbra { $version } आ गया है। डाउनलोड देखने के लिए GitHub पर रिलीज़ खोलें।
+phone-set-about-github = GitHub पर रिलीज़ देखें
+phone-set-backup-title = सेटिंग बैकअप
+phone-set-backup-scope = अपनी पसंद दूसरे डिवाइस पर ले जाने के लिए JSON फ़ाइल इस्तेमाल करें। इसमें साइन-इन, सुनने का इतिहास, डाउनलोड और स्टोरेज की जगह नहीं होती।
+phone-set-backup-review = इंपोर्ट से पहले सेटिंग देखने के लिए फ़ाइल चुनें।
+phone-set-backup-private = फ़ाइल में छिपे गानों की ID और विजेट झलक के लिए चुना गाना हो सकता है। इसे निजी जगह रखें।
+phone-set-backup-save = सेव करने की जगह चुनें
+phone-set-backup-replace = { $count ->
+    [one] यह फ़ाइल एक पसंद बदलेगी। बाकी सेटिंग वैसी ही रहेंगी।
+   *[other] यह फ़ाइल { $count } पसंद बदलेगी। बाकी सेटिंग वैसी ही रहेंगी।
+    }
+phone-set-backup-delete = अपने-आप मिटाना चालू होगा: डाउनलोड गाने तब हटेंगे जब वे उन्हें सेव करने वाली आख़िरी सिंक प्लेलिस्ट से निकलें।
+phone-set-backup-trust = सिर्फ़ भरोसेमंद फ़ाइलें इंपोर्ट करें। दोबारा शुरू करने तक मौजूदा सेटिंग ही चलेंगी।
+phone-set-backup-apply = सेटिंग इंपोर्ट करें
+phone-set-backup-restart = सेटिंग इंपोर्ट हो गईं। Umbra पूरी तरह बंद करके फिर खोलें। तब तक इन सेटिंग में किए बदलाव सेव नहीं होंगे।
+phone-set-backup-unavailable = सेटिंग स्टोरेज नहीं मिल रहा। कुछ नहीं बदला।
+phone-set-backup-invalid = Umbra इन सेटिंग का पढ़ने लायक बैकअप नहीं बना सकता। कोई फ़ाइल सेव नहीं हुई।
+phone-set-backup-failed = बैकअप का काम पूरा नहीं हो पाया। फिर कोशिश करें।
+phone-set-output-local = यह डिवाइस
+phone-set-output-choose = आवाज़ कहाँ बजे
+phone-set-output-choose-why = Android में हेडफ़ोन या स्पीकर चुनें। पुराने फ़ोन पर इससे Bluetooth सेटिंग खुलती है।
+phone-set-output-unavailable = Android आवाज़ की सेटिंग नहीं खोल पाया।
+phone-set-output-find = स्पीकर ढूँढें
+phone-set-output-consent = Umbra को आपके लोकल नेटवर्क पर स्पीकर ढूँढने दें। इसे बंद करने पर संगीत इसी फ़ोन पर लौट आता है।
+phone-set-speaker-connecting = जुड़ रहा है…
+phone-set-speaker-connected = जुड़ गया
+phone-set-speaker-ready = बजाने के लिए चुना गया
+phone-set-speaker-away = उपलब्ध नहीं
+phone-set-speaker-failed = जुड़ नहीं पाया
+phone-set-speaker-cast-network = स्पीकर इस फ़ोन तक नहीं पहुँच पाया। देखें कि दोनों एक ही Wi-Fi पर हों।
+phone-set-speaker-help = देखें कि स्पीकर उसी Wi-Fi पर हो। AirPlay के लिए बिना PIN या पासवर्ड की पहुँच चाहिए। स्टीरियो जोड़े और ग्रुप तब साथ दिखते हैं जब नेटवर्क उन्हें एक डिवाइस बताए।
+phone-set-browser-unavailable = ब्राउज़र नहीं खुल पाया। फिर कोशिश करें या यहीं Umbra में साइन इन करें।
+phone-set-doc-partial = एक्सपोर्ट नहीं हो पाया। चुनी जगह पर फ़ाइल अधूरी हो सकती है। दूसरी जगह चुनकर फिर कोशिश करें, या रद्द करके फ़ाइल जाँचें।
+phone-set-doc-retry = दूसरी जगह चुनें
+phone-set-offline-changing = अपने-आप मिटाने की पसंद सेव हो रही है…
+phone-set-offline-failed = बदलाव सेव नहीं हो पाया। अपने-आप मिटाना पहले जैसा है।
+phone-set-safe-system-proxy = Android कोई चलने वाला प्रॉक्सी नहीं चुन पाया। इस नेटवर्क की प्रॉक्सी सेटिंग जाँचें।
+phone-set-safe-liked = पसंद किए गाने एक बार ट्रांसफ़र हो सकते हैं। सिंक रुका है क्योंकि Umbra Spotify खाते की जाँच नहीं कर पा रहा।
+phone-set-safe-link = यह लिंक सेव नहीं हो पाया। इस बार के लिए जाँच रुकी है। Umbra बंद करने से पहले फिर कोशिश करें।
+phone-set-safe-schedule = समय-सारणी सेव नहीं हो पाई। इस बार के लिए अपने-आप जाँच रुकी है। Umbra बंद करने से पहले फिर कोशिश करें।
+phone-set-safe-saving = सेव हो रहा है…
+phone-set-safe-remove = सिर्फ़ वही गाने हटाए जा सकते हैं जिनके बारे में YouTube Music पुष्टि करे कि Umbra ने सिंक में जोड़े थे। पहले के इंपोर्ट और आपकी जोड़ी कॉपी प्लेलिस्ट में रहेंगी।
+phone-set-safe-existing = सेव किए एक ट्रांसफ़र में यह प्लेलिस्ट पहले से है। नए सिरे से शुरू करने से पहले वापस जाकर उसे जारी रखें या हटाएँ।
+phone-set-safe-storage = Umbra यह कदम सेव नहीं कर पाया। आगे बढ़ने से पहले स्टोरेज जाँचें।
+phone-set-safe-delete = Umbra सेव किया ट्रांसफ़र नहीं हटा पाया। खाता और स्टोरेज जाँचें, फिर कोशिश करें।
+phone-set-safe-retry = आपकी प्लेलिस्ट बन गई। कुछ जगह खाली करें, फिर और गाने जोड़ने से पहले जानकारी सेव करने के लिए फिर शुरू करें पर टैप करें।
+phone-set-safe-uncertain = हो सकता है YouTube Music ने यह प्लेलिस्ट पहले ही बना दी हो। यह ट्रांसफ़र हटाकर दोबारा शुरू करने से पहले अपनी लाइब्रेरी देखें।
+phone-set-safe-copy = हिस्सा { $current }/{ $total } कॉपी करें
+phone-set-lang-restart = अगली बार Umbra खोलने पर बदलेगा।
+phone-set-lang-titles = हो सके तो गानों और कलाकारों के नाम इसी भाषा में दिखाएँ।
+phone-set-lang-country = चार्ट और सुझावों के लिए देश तय करता है।
+phone-set-backup-summary = सेटिंग एक्सपोर्ट या इंपोर्ट करें
+phone-set-backup-saving = सेटिंग सेव हो रही हैं। पूरा होने तक Umbra खुला रखें।
+phone-set-backup-write-error = इंपोर्ट की सेटिंग सेव नहीं हो पाईं। आपकी पुरानी सेटिंग सुरक्षित हैं। स्टोरेज जाँचें और फिर कोशिश करें।
+phone-set-proxy-system = सिस्टम
+phone-set-proxy-none = कोई नहीं
+phone-set-backup-stream-why = साइन इन होने पर, YouTube रोके तो वीडियो की आवाज़ इस्तेमाल करें। ज़्यादा डेटा लगता है।
+phone-set-format-aac = AAC
+phone-set-format-opus = Opus
+phone-set-format-mp3 = MP3
+phone-set-files-format = नए डाउनलोड के लिए। AAC ज़्यादातर डिवाइस पर चलता है। Opus उसी साइज़ में बेहतर सुनाई दे सकता है। MP3 के लिए बदलना पड़ता है।
+phone-set-files-mp3 = Umbra नए डाउनलोड को MP3 में बदलता है ताकि हर जगह चलें। फ़ाइलें बड़ी होती हैं और थोड़ी बारीकी खो जाती है।
+phone-set-keep-audio = सुने गाने इस फ़ोन पर रखें
+phone-set-about-origin = grapedjuice के Aeri पर आधारित · GPL-3.0
+phone-set-about-credits = grapedjuice के Aeri पर आधारित, Zyd93 के Enormeer के Android हिस्सों के साथ · GPL-3.0
+phone-set-about-fonts = Inter, DM Sans, Google Sans Flex, Figtree, Instrument Sans, Plus Jakarta Sans (SIL OFL 1.1) · Lucide (ISC) · Feather (MIT)
+phone-set-speaker-volume = स्पीकर वॉल्यूम
+phone-set-speaker-phone = इस फ़ोन पर बजाएँ

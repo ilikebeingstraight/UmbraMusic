@@ -1,0 +1,55 @@
+plugins { id 'com.android.application' }
+
+// 600 was the last code derived from Cargo's version. Reserve each new release once, even
+// when two candidates have the same version name or start building at the same time.
+def codes = rootProject.file('out/version-codes')
+def uploaded = findProperty('umbraLastCode')?.toLong()
+def highest = {
+    def local = codes.list()?.findAll { it.isLong() }?.collect { it.toLong() }?.max()
+    [600L, local ?: 0L, uploaded ?: 0L].max()
+}
+def requested = findProperty('umbraCode')
+def code = requested == null ? highest() + 1 : requested.toLong()
+if (code < 1 || code > 2100000000L || (uploaded != null && uploaded < 0)) {
+    throw new GradleException('Invalid Android version code')
+}
+def appVersion = findProperty('umbraVersion') ?: (rootProject.file('../Cargo.toml').text =~ /(?m)^version = "([^"]+)"/)[0][1]
+
+android {
+    namespace 'music.umbra.app'
+    compileSdk 35
+    buildToolsVersion '35.0.0'
+    defaultConfig { applicationId 'music.umbra.app'; minSdk 26; targetSdk 35; versionCode code.intValue(); versionName appVersion }
+    signingConfigs { debug { storeFile file(System.getenv('UMBRA_KEYSTORE') ?: "${System.getProperty('user.home')}/.android/debug.keystore"); storePassword 'android'; keyAlias 'androiddebugkey'; keyPassword 'android' } }
+    buildTypes {
+        debug { applicationIdSuffix '.dev' }
+        release { minifyEnabled false; debuggable false; signingConfig signingConfigs.debug }
+    }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    packaging { jniLibs { useLegacyPackaging false; keepDebugSymbols += '**/*.so' } }
+    lint { checkReleaseBuilds false; abortOnError false }
+}
+
+def nativeLibrary = file('src/main/jniLibs/arm64-v8a/libumbra_music.so')
+def checkNative = tasks.register('checkUmbraLibrary') {
+    doLast {
+        if (!nativeLibrary.isFile() || !nativeLibrary.length()) {
+            throw new GradleException('Missing ARM64 libumbra_music.so. Stage it with android/build.ps1 first.')
+        }
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn checkNative }
+tasks.matching { it.name == 'preReleaseBuild' }.configureEach {
+    dependsOn checkNative
+    doLast {
+        codes.mkdirs()
+        if (code <= highest() || !new File(codes, code.toString()).createNewFile()) {
+            throw new GradleException("Use an umbraCode above ${highest()}")
+        }
+    }
+}
+tasks.matching { it.name == 'packageReleaseBundle' || it.name == 'bundleRelease' }.configureEach {
+    doFirst {
+        if (uploaded == null) throw new GradleException('Pass -PumbraLastCode with the highest uploaded code, or 0 for the first upload.')
+    }
+}

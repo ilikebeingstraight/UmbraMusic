@@ -1,0 +1,2 @@
+<!-- As large as the sign that is pressed, however large the place that takes the finger. -->
+<ripple xmlns:android="http://schemas.android.com/apk/res/android" android:color="#33FFFFFF" android:radius="20dp"/>

@@ -1,0 +1,11 @@
+<resources>
+  <!-- The window is the first frame's own black, so nothing flashes before it. -->
+  <style name="Umbra" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/canvas</item>
+    <item name="android:colorPrimaryDark">@color/canvas</item>
+    <item name="android:statusBarColor">@android:color/transparent</item>
+    <item name="android:navigationBarColor">@android:color/transparent</item>
+    <item name="android:windowLightStatusBar">false</item>
+  </style>
+  <style name="Umbra.Page"/>
+</resources>

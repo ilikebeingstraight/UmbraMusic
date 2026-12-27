@@ -7,8 +7,8 @@
 
 use std::cell::{Cell, RefCell};
 use std::collections::{BinaryHeap, VecDeque};
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Duration;
 
 use openh264::OpenH264API;
@@ -537,8 +537,22 @@ struct Shared {
     /// Told when the UI takes frames (it looks every frame it draws), and when it stops:
     /// the decoding thread waits on it instead of looking every few milliseconds.
     taken: Condvar,
+    /// One waiter during the initial cover download. A stop before the wait is
+    /// remembered too, unlike a wake sent only to existing waiters.
+    cancelled: tokio::sync::Notify,
+    /// Only a visible phone player registers. Desktop and cover clips keep their own clocks.
+    mobile: OnceLock<Watch>,
     stop: AtomicBool,
     failed: AtomicBool,
+}
+
+struct Watch {
+    wake: Box<dyn Fn() + Send + Sync>,
+    generation: AtomicU64,
+    /// The requested paused clock in milliseconds plus one, until the audio engine
+    /// publishes it or resumes. Zero follows the audio clock normally.
+    target: AtomicU64,
+    pending: AtomicBool,
 }
 
 /// Without a word from the UI, a paused video's thread looks this often whether the clock
@@ -548,6 +562,62 @@ const LOOK_EVERY: Duration = Duration::from_millis(250);
 const LOOP_LOOK_EVERY: Duration = Duration::from_secs(1);
 
 impl Shared {
+    fn generation(&self) -> u64 {
+        self.mobile.get().map_or(0, |w| w.generation.load(Ordering::Acquire))
+    }
+
+    fn clock(&self, status: &AudioStatus) -> f64 {
+        if let Some(w) = self.mobile.get()
+            && let Some(ms) = w.target.load(Ordering::Acquire).checked_sub(1)
+            && !status.playing.load(Ordering::Relaxed)
+        {
+            return ms as f64 / 1000.0;
+        }
+        status.position_smooth().as_secs_f64()
+    }
+
+    fn wake(&self) {
+        if let Some(w) = self.mobile.get() && !self.stop.load(Ordering::Relaxed) {
+            (w.wake)();
+        }
+    }
+
+    /// Check the generation under the same lock as seeked(), so even a seek
+    /// between checking the playhead and going to sleep can't be missed.
+    fn wait_video(&self, status: &AudioStatus, generation: u64, full: bool) {
+        let frames = self.frames.lock().unwrap();
+        if self.stop.load(Ordering::Relaxed) || generation != self.generation() || (full && frames.len() < READY) {
+            return;
+        }
+        if self.mobile.get().is_some() && !status.playing.load(Ordering::Relaxed) {
+            drop(self.taken.wait(frames).unwrap());
+        } else {
+            drop(self.taken.wait_timeout(frames, LOOK_EVERY).unwrap());
+        }
+    }
+
+    /// First picture after attaching or seeking. Call out only after releasing
+    /// the queue, since painting the next frame takes the same lock.
+    fn push_video(&self, generation: u64, frame: Frame) {
+        let mut frames = self.frames.lock().unwrap();
+        if self.stop.load(Ordering::Relaxed) || generation != self.generation() {
+            return;
+        }
+        let notify = frames.is_empty() && self.mobile.get().is_some_and(|w| w.pending.load(Ordering::Relaxed));
+        frames.push_back(frame);
+        drop(frames);
+        if notify && generation == self.generation() {
+            self.wake();
+        }
+    }
+
+    fn started(&self, name: &str, worker: std::io::Result<std::thread::JoinHandle<()>>) {
+        if let Err(e) = worker {
+            log::warn!("{name}: could not start decoder thread: {e}");
+            self.failed.store(true, Ordering::Relaxed);
+        }
+    }
+
     /// Waits while `wait` holds for the frames, until the UI takes one, it stops, or
     /// `most` passes. Once only: the caller looks again (the clock may have jumped).
     fn nap(&self, wait: impl FnOnce(&VecDeque<Frame>) -> bool, most: Duration) {
@@ -566,6 +636,7 @@ impl Shared {
 
     fn stop(&self) {
         self.stop.store(true, Ordering::Relaxed);
+        self.cancelled.notify_one();
         // Taken and let go, so a thread between looking at `stop` and waiting has waited.
         drop(self.frames.lock().unwrap());
         self.taken.notify_all();
@@ -589,7 +660,7 @@ impl Player {
         let height = stream.height;
         let shared = Arc::new(Shared::default());
         let (s, clock) = (shared.clone(), status.clone());
-        std::thread::Builder::new()
+        let worker = std::thread::Builder::new()
             .name("video".into())
             .spawn(move || {
                 // Stopped while asking for a fresh URL isn't a failure.
@@ -598,9 +669,10 @@ impl Player {
                 {
                     log::warn!("video: {e:#}");
                     s.failed.store(true, Ordering::Relaxed);
+                    s.wake();
                 }
-            })
-            .expect("a thread for the video");
+            });
+        shared.started("video", worker);
         Self { shared, status, height }
     }
 
@@ -609,16 +681,57 @@ impl Player {
         self.height
     }
 
+    /// The phone registers once, before taking its first frame. The callback
+    /// belongs to this decoder alone and goes quiet when it is dropped.
+    pub fn on_change(&self, wake: impl Fn() + Send + Sync + 'static) {
+        self.shared.mobile.get_or_init(|| Watch {
+            wake: Box::new(wake),
+            generation: AtomicU64::new(0),
+            target: AtomicU64::new(0),
+            pending: AtomicBool::new(true),
+        });
+    }
+
+    /// A phone seek can arrive before the audio thread has set the new position.
+    pub fn seeked(&self, at: Duration) {
+        let Some(w) = self.shared.mobile.get() else { return };
+        let mut frames = self.shared.frames.lock().unwrap();
+        frames.clear();
+        let target = if self.status.playing.load(Ordering::Relaxed) { 0 } else { (at.as_millis() as u64).saturating_add(1) };
+        w.target.store(target, Ordering::Release);
+        w.pending.store(true, Ordering::Relaxed);
+        w.generation.fetch_add(1, Ordering::Release);
+        drop(frames);
+        self.shared.took();
+    }
+
     /// The frame to show now, if a newer one than the last is due.
     pub fn take_due(&self) -> Option<Frame> {
-        let now = self.status.position_smooth().as_secs_f64();
         let mut frames = self.shared.frames.lock().unwrap();
+        let now = self.shared.clock(&self.status);
         let mut due = None;
         while frames.front().is_some_and(|f| f.pts <= now) {
             due = frames.pop_front();
         }
+        if let Some(w) = self.shared.mobile.get() {
+            let target = w.target.load(Ordering::Relaxed);
+            let playing = self.status.playing.load(Ordering::Relaxed);
+            // Some streams' first picture starts a fraction after zero.
+            if due.is_none() && !playing && w.pending.load(Ordering::Relaxed) {
+                due = frames.pop_front();
+            }
+            if due.is_some() {
+                w.pending.store(false, Ordering::Relaxed);
+            }
+            if playing || target.checked_sub(1) == Some(self.status.position_ms.load(Ordering::Relaxed)) {
+                w.target.store(0, Ordering::Relaxed);
+            }
+            if !playing && due.is_none() {
+                return None;
+            }
+        }
         drop(frames);
-        // Taken or not: a frame drawn is also when a seek or a resume shows.
+        // Drawing a playing frame also announces a resume.
         self.shared.took();
         due
     }
@@ -694,7 +807,8 @@ fn run(stream: &VideoStream, http: reqwest::Client, status: &AudioStatus, shared
     log::info!("video: {}x{}, {} fragments", stream.width, stream.height, fragments.len());
 
     let mut decoder = new_decoder(&track)?;
-    let mut next = fragment_at(&fragments, status.position_smooth().as_secs_f64());
+    let mut generation = shared.generation();
+    let mut next = fragment_at(&fragments, shared.clock(status));
     let mut pending: BinaryHeap<Pts> = BinaryHeap::new();
     // The last frame out of the decoder: with none waiting to show, where the picture is.
     let mut last_out = fragments[next].start;
@@ -705,7 +819,12 @@ fn run(stream: &VideoStream, http: reqwest::Client, status: &AudioStatus, shared
     // The earliest frame still to show.
     let showing_from = |last_out: f64| shared.frames.lock().unwrap().front().map_or(last_out, |f| f.pts);
     'play: while !shared.stop.load(Ordering::Relaxed) {
-        let clock = status.position_smooth().as_secs_f64();
+        let latest = shared.generation();
+        let clock = shared.clock(status);
+        if generation != latest {
+            generation = latest;
+            restart = Some(fragment_at(&fragments, clock));
+        }
         if let Some(at) = restart.take().or_else(|| seek_target(&fragments, next, clock, showing_from(last_out))) {
             next = at;
             last_out = fragments[at].start;
@@ -716,11 +835,11 @@ fn run(stream: &VideoStream, http: reqwest::Client, status: &AudioStatus, shared
         }
         if next >= fragments.len() {
             // All decoded: only a seek back starts it again.
-            shared.nap(|_| true, LOOK_EVERY);
+            shared.wait_video(status, generation, false);
             continue;
         }
         if shared.frames.lock().unwrap().len() >= READY {
-            shared.nap(|f| f.len() >= READY, LOOK_EVERY);
+            shared.wait_video(status, generation, true);
             continue;
         }
         let f = fragments[next];
@@ -729,12 +848,19 @@ fn run(stream: &VideoStream, http: reqwest::Client, status: &AudioStatus, shared
         let mut dl = download(f.offset, f.offset + f.size as u64 - 1);
         let (mut bytes, mut done) = (Vec::with_capacity(f.size as usize), 0);
         loop {
-            let more = dl.more(&mut bytes)?;
+            let more = dl.more(&mut bytes);
+            if generation != shared.generation() {
+                continue 'play;
+            }
+            let more = more?;
             let samples = parse_fragment(&bytes, &track);
             while let Some(sample) = samples.get(done).filter(|s| s.at + s.size <= bytes.len()) {
                 done += 1;
                 let data = &bytes[sample.at..sample.at + sample.size];
-                let clock = status.position_smooth().as_secs_f64();
+                if generation != shared.generation() {
+                    continue 'play;
+                }
+                let clock = shared.clock(status);
                 // Skipped through: on from the fragment the clock is in.
                 if let Some(at) = seek_target(&fragments, next - 1, clock, showing_from(last_out)) {
                     restart = Some(at);
@@ -758,7 +884,10 @@ fn run(stream: &VideoStream, http: reqwest::Client, status: &AudioStatus, shared
                     if shared.stop.load(Ordering::Relaxed) {
                         break 'play;
                     }
-                    let now = status.position_smooth().as_secs_f64();
+                    if generation != shared.generation() {
+                        continue 'play;
+                    }
+                    let now = shared.clock(status);
                     if let Some(at) = seek_target(&fragments, next - 1, now, showing_from(pts).min(pts)) {
                         restart = Some(at);
                         continue 'play;
@@ -766,9 +895,9 @@ fn run(stream: &VideoStream, http: reqwest::Client, status: &AudioStatus, shared
                     if shared.frames.lock().unwrap().len() < READY {
                         break;
                     }
-                    shared.nap(|f| f.len() >= READY, LOOK_EVERY);
+                    shared.wait_video(status, generation, true);
                 }
-                shared.frames.lock().unwrap().push_back(frame);
+                shared.push_video(generation, frame);
                 if let Some((since, from)) = waiting_since.take() {
                     log::info!("video: picture {:.0} ms after starting at {from:.1} s", since.elapsed().as_secs_f64() * 1000.0);
                 }
@@ -958,24 +1087,35 @@ fn unresponsive(e: &anyhow::Error) -> bool {
 /// a few MB.
 const LOOP_READY: usize = 3;
 
-/// `yuv` at 1/`step` of its size, as [`to_image`] has its colours. Smaller in the
-/// conversion itself: it costs as much as decoding at full size, and the cover shows no
-/// more than its own size. Each pixel's light is the average of the 2×2 it starts.
-fn scaled_image(yuv: &openh264::decoder::DecodedYUV, step: usize, colors: Colors) -> egui::ColorImage {
+fn clip_size((w, h): (usize, usize), side: usize) -> (usize, usize) {
+    let longest = w.max(h).max(1);
+    let side = side.clamp(1, longest);
+    let scale = |n: usize| ((n * side + longest / 2) / longest).max(1);
+    (scale(w), scale(h))
+}
+
+/// Fit inside the requested square in the conversion itself. A 960 px rendition
+/// can fill a 540 px cover without queuing full-size pictures.
+fn scaled_image(yuv: &openh264::decoder::DecodedYUV, side: usize, colors: Colors) -> egui::ColorImage {
     let (w, h) = yuv.dimensions();
-    let step = step.max(1);
+    let (ow, oh) = clip_size((w, h), side);
+    if (ow, oh) == (w, h) || w < 2 || h < 2 {
+        return to_image(yuv, colors);
+    }
     let m = colors.to_rgb();
-    let (ow, oh) = (w / step, h / step);
     let (ys, us, vs) = yuv.strides();
     let (y, u, v) = (yuv.y(), yuv.u(), yuv.v());
     let mut pixels = Vec::with_capacity(ow * oh);
+    // Sample a 2×2 block around each output pixel's centre. Work the columns out
+    // once, including for non-integral ratios.
+    let origin = |i: usize, n: usize, out: usize| ((2 * i + 1) * n / (2 * out)).saturating_sub(1).min(n - 2);
+    let columns: Vec<_> = (0..ow).map(|x| origin(x, w, ow)).collect();
     for oy in 0..oh {
-        let sy = oy * step;
-        let (row, below) = (&y[sy * ys..], &y[(sy + (step > 1) as usize) * ys..]);
+        let sy = origin(oy, h, oh);
+        let (row, below) = (&y[sy * ys..], &y[(sy + 1) * ys..]);
         let (ur, vr) = (&u[sy / 2 * us..], &v[sy / 2 * vs..]);
-        for ox in 0..ow {
-            let sx = ox * step;
-            let l = if step > 1 { (row[sx] as i32 + row[sx + 1] as i32 + below[sx] as i32 + below[sx + 1] as i32 + 2) >> 2 } else { row[sx] as i32 };
+        for &sx in &columns {
+            let l = (row[sx] as i32 + row[sx + 1] as i32 + below[sx] as i32 + below[sx + 1] as i32 + 2) >> 2;
             pixels.push(m.rgb(l, ur[sx / 2], vr[sx / 2]));
         }
     }
@@ -997,15 +1137,15 @@ impl Loop {
     pub fn start(url: String, http: reqwest::Client, side: u32) -> Self {
         let shared = Arc::new(Shared::default());
         let s = shared.clone();
-        std::thread::Builder::new()
+        let worker = std::thread::Builder::new()
             .name("cover clip".into())
             .spawn(move || {
-                if let Err(e) = run_loop(&url, &http, side.max(64), &s) {
+                if let Err(e) = run_loop(&url, &http, side.max(1), &s) && !s.stop.load(Ordering::Relaxed) {
                     log::warn!("animated cover: {e:#}");
                     s.failed.store(true, Ordering::Relaxed);
                 }
-            })
-            .expect("a thread for the cover clip");
+            });
+        shared.started("animated cover", worker);
         Self { shared, clock: 0.0, last: None, started: false }
     }
 
@@ -1080,47 +1220,86 @@ fn room(shared: &Shared, ready: usize, most: Duration) -> bool {
     }
 }
 
+/// Both decoded and flushed pictures wait before allocating their RGBA buffer.
+fn queue_clip_frame(shared: &Shared, pts: f64, convert: impl FnOnce() -> egui::ColorImage) -> bool {
+    if !room(shared, LOOP_READY, LOOP_LOOK_EVERY) {
+        return false;
+    }
+    let image = convert();
+    if shared.stop.load(Ordering::Relaxed) {
+        return false;
+    }
+    shared.frames.lock().unwrap().push_back(Frame { pts, image });
+    true
+}
+
 fn run_loop(url: &str, http: &reqwest::Client, side: u32, shared: &Shared) -> anyhow::Result<()> {
     let rt = tokio::runtime::Builder::new_current_thread().enable_all().build()?;
-    let clip = rt.block_on(crate::canvas::load(http, url, side))?;
+    let Some(clip) = rt.block_on(async {
+        tokio::select! {
+            biased;
+            _ = shared.cancelled.notified() => Ok(None),
+            clip = crate::canvas::load(http, url, side, &shared.stop) => clip.map(Some),
+        }
+    })? else { return Ok(()) };
+    if shared.stop.load(Ordering::Relaxed) {
+        return Ok(());
+    }
     let track = parse_track(find(&clip.init, &["moov"]).ok_or_else(|| anyhow::anyhow!("no moov"))?).ok_or_else(|| anyhow::anyhow!("not H.264 in MP4"))?;
     // Every frame of the clip, as the decoder takes it: a cover's clip is short, and this
     // is a few MB at most.
-    let samples: Vec<(Vec<u8>, f64)> = clip
-        .segments
-        .iter()
-        .flat_map(|seg| parse_fragment(seg, &track).into_iter().filter_map(move |s| Some((annex_b(seg.get(s.at..s.at + s.size)?, track.nal_len), s.pts))))
-        .collect();
+    let mut samples = Vec::new();
+    for seg in &clip.segments {
+        if shared.stop.load(Ordering::Relaxed) {
+            return Ok(());
+        }
+        for sample in parse_fragment(seg, &track) {
+            if shared.stop.load(Ordering::Relaxed) {
+                return Ok(());
+            }
+            if let Some(data) = seg.get(sample.at..).and_then(|b| b.get(..sample.size)) {
+                samples.push((annex_b(data, track.nal_len), sample.pts));
+            }
+        }
+    }
+    drop(clip);
     if samples.is_empty() {
         anyhow::bail!("no frames");
     }
     let (times, length) = loop_times(&samples.iter().map(|s| s.1).collect::<Vec<_>>());
     let samples: Vec<(Vec<u8>, f64)> = samples.into_iter().zip(times).map(|((data, _), t)| (data, t)).collect();
     log::info!("animated cover: {} frames, {length:.1} s", samples.len());
-    let room = || room(shared, LOOP_READY, LOOP_LOOK_EVERY);
+    let push = |yuv: &openh264::decoder::DecodedYUV, pts| {
+        queue_clip_frame(shared, pts, || scaled_image(yuv, side as usize, track.colors))
+    };
     for lap in 0u64.. {
+        if shared.stop.load(Ordering::Relaxed) {
+            return Ok(());
+        }
         // A fresh decoder each lap: the clip starts on a key frame, with nothing held over.
         let mut decoder = new_decoder(&track)?;
         let mut pending: BinaryHeap<Pts> = BinaryHeap::new();
         let at = |pts: f64| lap as f64 * length + pts;
         for (data, pts) in &samples {
+            if shared.stop.load(Ordering::Relaxed) {
+                return Ok(());
+            }
             pending.push(Pts(*pts));
             let Ok(Some(yuv)) = decoder.decode(data) else { continue };
             let Some(Pts(pts)) = pending.pop() else { continue };
-            let image = scaled_image(&yuv, (yuv.dimensions().0 / side as usize).max(1), track.colors);
-            if !room() {
+            if !push(&yuv, at(pts)) {
                 return Ok(());
             }
-            shared.frames.lock().unwrap().push_back(Frame { pts: at(pts), image });
         }
         // The last few, which the decoder holds back for reordering.
-        let rest: Vec<egui::ColorImage> = decoder.flush_remaining().unwrap_or_default().iter().map(|yuv| scaled_image(yuv, (yuv.dimensions().0 / side as usize).max(1), track.colors)).collect();
-        for image in rest {
+        for yuv in decoder.flush_remaining().unwrap_or_default() {
             let Some(Pts(pts)) = pending.pop() else { break };
-            if !room() {
+            if !push(&yuv, at(pts)) {
                 return Ok(());
             }
-            shared.frames.lock().unwrap().push_back(Frame { pts: at(pts), image });
+        }
+        if pending.len() == samples.len() {
+            anyhow::bail!("no decodable frames");
         }
     }
     Ok(())
@@ -1143,6 +1322,125 @@ mod tests {
 
     fn blank(pts: f64) -> Frame {
         Frame { pts, image: egui::ColorImage::filled([1, 1], egui::Color32::BLACK) }
+    }
+
+    fn paused_phone() -> (Player, std::sync::mpsc::Receiver<()>) {
+        let player = Player { shared: Arc::default(), status: Arc::new(AudioStatus::default()), height: 720 };
+        player.status.playing.store(false, Ordering::Relaxed);
+        let (tx, rx) = std::sync::mpsc::channel();
+        player.on_change(move || { let _ = tx.send(()); });
+        (player, rx)
+    }
+
+    #[test]
+    fn a_late_paused_picture_wakes_the_phone_once_for_the_latest_seek_only() {
+        let (player, wakes) = paused_phone();
+        let shared = player.shared.clone();
+        shared.push_video(0, blank(0.03));
+        assert_eq!(wakes.try_iter().count(), 1);
+        assert_eq!(player.take_due().unwrap().pts, 0.03);
+        player.seeked(Duration::from_secs(8));
+        let earlier = shared.generation();
+        player.seeked(Duration::from_secs(20));
+        let latest = shared.generation();
+        shared.push_video(earlier, blank(8.0));
+        assert!(player.take_due().is_none() && wakes.try_recv().is_err());
+        // The slow request completes after the UI has stopped drawing.
+        shared.push_video(latest, blank(20.0));
+        shared.push_video(latest, blank(20.04));
+        assert_eq!(wakes.try_iter().count(), 1);
+        assert_eq!(player.take_due().unwrap().pts, 20.0);
+        assert!(player.take_due().is_none());
+        shared.push_video(latest, blank(20.08));
+        assert!(wakes.try_recv().is_err());
+        player.seeked(Duration::from_secs(40));
+        drop(player);
+        shared.push_video(shared.generation(), blank(40.0));
+        shared.wake();
+        assert!(wakes.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_stationary_phone_decoder_sleeps_until_seek_resume_or_drop() {
+        let (player, _wakes) = paused_phone();
+        let shared = player.shared.clone();
+        let wait = |full| {
+            let (s, status) = (shared.clone(), player.status.clone());
+            let generation = s.generation();
+            let (tx, rx) = std::sync::mpsc::channel();
+            std::thread::spawn(move || {
+                s.wait_video(&status, generation, full);
+                tx.send(()).unwrap();
+            });
+            rx
+        };
+        shared.frames.lock().unwrap().extend((0..READY).map(|i| blank(i as f64 + 10.0)));
+        let woke = wait(true);
+        assert!(woke.recv_timeout(LOOK_EVERY * 2).is_err());
+        player.seeked(Duration::from_secs(4));
+        woke.recv_timeout(Duration::from_secs(3)).unwrap();
+        let woke = wait(false);
+        assert!(woke.recv_timeout(LOOK_EVERY * 2).is_err());
+        player.status.playing.store(true, Ordering::Relaxed);
+        player.take_due();
+        woke.recv_timeout(Duration::from_secs(3)).unwrap();
+        player.status.playing.store(false, Ordering::Relaxed);
+        let woke = wait(false);
+        drop(player);
+        woke.recv_timeout(Duration::from_secs(3)).unwrap();
+    }
+
+    #[test]
+    fn desktop_seeks_keep_the_existing_clock_and_queue() {
+        let player = Player { shared: Arc::default(), status: Arc::new(AudioStatus::default()), height: 720 };
+        player.shared.push_video(0, blank(0.0));
+        player.seeked(Duration::from_secs(4));
+        assert_eq!(player.shared.generation(), 0);
+        assert_eq!(player.take_due().unwrap().pts, 0.0);
+    }
+
+    #[test]
+    fn a_refused_decoder_thread_leaves_an_inert_player() {
+        let shared = Arc::new(Shared::default());
+        shared.started("test", Err(std::io::ErrorKind::WouldBlock.into()));
+        let player = Player { shared: shared.clone(), status: Arc::new(AudioStatus::default()), height: 720 };
+        let mut clip = Loop { shared, clock: 0.0, last: None, started: false };
+        assert!(player.failed() && player.take_due().is_none());
+        assert!(clip.failed() && clip.take_due(1.0, true).is_none());
+    }
+
+    #[tokio::test]
+    async fn dropping_a_cover_cancels_an_incomplete_response() {
+        use tokio::io::{AsyncReadExt, AsyncWriteExt};
+        use tokio::time::{sleep, timeout};
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let url = format!("http://{}/list", listener.local_addr().unwrap());
+        let clip = Loop::start(url, reqwest::Client::builder().no_proxy().build().unwrap(), 540);
+        let worker = Arc::downgrade(&clip.shared);
+        let wait = Duration::from_secs(5);
+        let (mut socket, _) = timeout(wait, listener.accept()).await.unwrap().unwrap();
+        let mut buf = [0; 4096];
+        assert!(timeout(wait, socket.read(&mut buf)).await.unwrap().unwrap() > 0);
+        socket.write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 1000\r\n\r\n#EXTM3U\n").await.unwrap();
+        drop(clip);
+        timeout(wait, async {
+            while worker.strong_count() != 0 {
+                sleep(Duration::from_millis(10)).await;
+            }
+        }).await.expect("the worker is gone before the HTTP timeout");
+    }
+
+    #[test]
+    fn a_full_queue_never_converts_an_extra_cover_frame() {
+        let shared = Arc::new(Shared::default());
+        for i in 0..LOOP_READY {
+            assert!(queue_clip_frame(&shared, i as f64, || blank(0.0).image));
+        }
+        let worker = shared.clone();
+        let thread = std::thread::spawn(move || queue_clip_frame(&worker, 3.0, || panic!("no room")));
+        shared.stop();
+        assert!(!thread.join().unwrap());
+        assert_eq!(shared.frames.lock().unwrap().len(), LOOP_READY);
     }
 
     /// A thread waiting for room with a long timeout, as the decoder does, reporting each
@@ -1614,7 +1912,7 @@ mod tests {
     #[ignore]
     async fn clip_timing_live() {
         let url = std::env::var("YTM_CLIP").expect("YTM_CLIP");
-        let clip = crate::canvas::load(&reqwest::Client::new(), &url, 400).await.unwrap();
+        let clip = crate::canvas::load(&reqwest::Client::new(), &url, 400, &AtomicBool::new(false)).await.unwrap();
         if let Ok(out) = std::env::var("YTM_CLIP_OUT") {
             std::fs::write(out, clip.segments.concat()).unwrap();
         }
@@ -1748,12 +2046,29 @@ mod tests {
         let mut dec = Decoder::new().unwrap();
         let frame = dec.decode(&stream).unwrap().expect("a frame");
         let full = to_image(&frame, Colors::default());
-        let half = scaled_image(&frame, 2, Colors::default());
+        let half = scaled_image(&frame, w / 2, Colors::default());
         assert_eq!(half.size, [w / 2, h / 2]);
-        assert_eq!(scaled_image(&frame, 1, Colors::default()).size, [w, h]);
+        assert_eq!(scaled_image(&frame, w, Colors::default()).size, [w, h]);
+        assert_eq!(scaled_image(&frame, 37, Colors::default()).size, [37, 19]);
         let near = |a: egui::Color32, b: egui::Color32| a.to_array().iter().zip(b.to_array()).all(|(x, y)| (*x as i32 - y as i32).abs() <= 4);
         for (x, y) in [(4, 4), (28, 10), (40, 12), (60, 28)] {
             assert!(near(half.pixels[(y / 2) * (w / 2) + x / 2], full.pixels[y * w + x]), "at {x},{y}");
+        }
+    }
+
+    #[test]
+    fn cover_sizes_honor_the_phone_limit_between_renditions() {
+        assert_eq!(clip_size((1920, 1080), 540), (540, 304));
+        assert_eq!(clip_size((1080, 1920), 540), (304, 540));
+        assert_eq!(clip_size((320, 320), 540), (320, 320));
+        for side in [960, 1080] {
+            let mut enc = openh264::encoder::Encoder::with_api_config(OpenH264API::from_source(), openh264::encoder::EncoderConfig::new()).unwrap();
+            let stream = enc.encode(&openh264::formats::YUVBuffer::new(side, side)).unwrap().to_vec();
+            let mut dec = Decoder::new().unwrap();
+            let frame = dec.decode(&stream).unwrap().unwrap();
+            let image = scaled_image(&frame, 540, Colors::default());
+            assert_eq!(image.size, [540, 540]);
+            assert_eq!(image.pixels.len() * LOOP_READY, 540 * 540 * LOOP_READY);
         }
     }
 

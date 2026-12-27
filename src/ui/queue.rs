@@ -204,6 +204,8 @@ pub struct Filled {
 
 pub struct Queue {
     pub entries: Vec<Entry>,
+    /// Changes to the songs or their order. The playback position is tracked separately.
+    pub(super) revision: u64,
     /// Songs that joined after it started (autoplay's, Play next, Add to queue): while one
     /// plays, it isn't the album or playlist it was started from that's playing.
     elsewhere: std::collections::HashSet<String>,
@@ -240,6 +242,7 @@ pub struct Saved {
     fill: Option<QueueFill>,
     /// Shuffle as it was: the order to go back to.
     unshuffled: Option<Vec<String>>,
+    mixed: HashSet<String>,
     /// What the change left: its songs and the one playing.
     left: Fingerprint,
     /// Pages of the playlist it was filling from that came in since (and whether more
@@ -256,7 +259,12 @@ const SAVED_AFTER: usize = 150;
 
 impl Queue {
     pub fn new(repeat: Repeat) -> Self {
-        Self { entries: Vec::new(), elsewhere: Default::default(), index: None, repeat, unshuffled: None, fill: None, hide_explicit: false, mixed: Default::default(), sel: Default::default(), pending_plays: Default::default(), played: Default::default() }
+        Self { entries: Vec::new(), revision: 0, elsewhere: Default::default(), index: None, repeat, unshuffled: None, fill: None, hide_explicit: false, mixed: Default::default(), sel: Default::default(), pending_plays: Default::default(), played: Default::default() }
+    }
+
+    /// Invalidate the duration and occurrence numbers shown in Up next.
+    pub(super) fn changed(&mut self) {
+        self.revision = self.revision.wrapping_add(1);
     }
 
     /// The picks from row `from` on move down one: a song joining at or above them.
@@ -357,6 +365,7 @@ impl Queue {
         self.fill = fill;
         self.index = Some(start.min(entries.len() - 1));
         self.entries = entries;
+        self.changed();
         self.reset_play_history();
         self.elsewhere.clear();
         self.unshuffled = None;
@@ -382,6 +391,7 @@ impl Queue {
         let cur = self.current_entry()?.clone();
         let track = cur.track.clone();
         self.entries = vec![cur];
+        self.changed();
         self.reset_play_history();
         self.index = Some(0);
         self.elsewhere.clear();
@@ -410,6 +420,7 @@ impl Queue {
     /// `unshuffled`: shuffled, the order to go back to (see `saved_order`).
     pub fn adopt(&mut self, tracks: Vec<Track>, index: usize, unshuffled: Option<Vec<String>>) {
         self.entries = tracks.into_iter().map(Entry::from).collect();
+        self.changed();
         self.reset_play_history();
         self.elsewhere.clear();
         self.index = Some(index);
@@ -440,6 +451,9 @@ impl Queue {
             keep
         });
         self.index = index;
+        if !dropped.is_empty() {
+            self.changed();
+        }
         // A picked song taken out isn't picked any more, and the picks after it move up.
         if !self.sel.rows.is_empty() {
             let moves = |r: usize| r - dropped.iter().filter(|&&d| d < r).count();
@@ -490,6 +504,21 @@ impl Queue {
     /// `back`, past the songs in `hidden`, as `advance_past`.
     pub fn back_past(&mut self, hidden: &std::collections::HashSet<String>) -> bool {
         self.step_past(hidden, Self::back)
+    }
+
+    /// Manual skip in either direction, in the current order before any explicit
+    /// song left to finish drops out. A loading playlist takes priority over wrap.
+    pub fn neighbour(&self, forward: bool, hidden: &HashSet<String>) -> Option<usize> {
+        let current = self.index.filter(|&i| i < self.entries.len())?;
+        let eligible = |&i: &usize| {
+            let song = &self.entries[i].track;
+            !(self.hide_explicit && song.explicit) && !hidden.contains(&song.id)
+        };
+        if !forward {
+            return (0..current).rev().find(eligible);
+        }
+        let wrap = if self.repeat == Repeat::All && self.fill.is_none() { current + 1 } else { 0 };
+        (current + 1..self.entries.len()).chain(0..wrap).find(eligible)
     }
 
     fn step_past(&mut self, hidden: &std::collections::HashSet<String>, step: fn(&mut Self) -> bool) -> bool {
@@ -577,6 +606,7 @@ impl Queue {
     /// On, optionally keep previously started songs behind the playback cursor.
     /// Off, go on from the current song in the original order (see `unshuffle`).
     pub fn toggle_shuffle_with_history(&mut self, unplayed_only: bool) {
+        self.changed();
         // The songs come back in another order: nothing stays picked.
         self.sel.clear();
         if let Some(order) = self.unshuffled.take() {
@@ -650,6 +680,7 @@ impl Queue {
         self.note_added(&entry.track.id);
         self.picks_inserted(at);
         self.entries.insert(at, entry);
+        self.changed();
         if self.index.is_some() {
             return false;
         }
@@ -687,6 +718,7 @@ impl Queue {
         let entry = entry.into();
         self.note_added(&entry.track.id);
         self.entries.push(entry);
+        self.changed();
         if self.index.is_some() {
             return false;
         }
@@ -702,6 +734,7 @@ impl Queue {
         let before = self.save();
         self.picks_removed(i);
         self.entries.remove(i);
+        self.changed();
         if let Some(cur) = self.index.filter(|&c| c > i) {
             self.index = Some(cur - 1);
         }
@@ -718,6 +751,7 @@ impl Queue {
         gone.sort_unstable();
         gone.dedup();
         let before = self.save();
+        self.changed();
         // Lowest first: each one out already shifts the songs after it up a row.
         for (k, &i) in gone.iter().enumerate() {
             let at = i - k;
@@ -741,6 +775,7 @@ impl Queue {
         }
         let before = self.save();
         self.entries = keep.into_iter().collect();
+        self.changed();
         self.index = self.index.map(|_| 0);
         self.fill = None;
         self.sel.clear();
@@ -757,7 +792,8 @@ impl Queue {
         }
         let waiting = self.fill.as_ref().is_some_and(|f| f.ran_out);
         (self.entries, self.elsewhere, self.index, self.fill, self.unshuffled) = (s.entries, s.elsewhere, s.index, s.fill, s.unshuffled);
-        self.mixed.clear();
+        self.mixed = s.mixed;
+        self.changed();
         self.sel.clear();
         for (tracks, more) in s.pages {
             let Some(f) = &self.fill else { break };
@@ -791,7 +827,7 @@ impl Queue {
     }
 
     fn save(&self) -> Saved {
-        Saved { entries: self.entries.clone(), elsewhere: self.elsewhere.clone(), index: self.index, fill: self.fill.clone(), unshuffled: self.unshuffled.clone(), left: Default::default(), pages: Vec::new() }
+        Saved { entries: self.entries.clone(), elsewhere: self.elsewhere.clone(), index: self.index, fill: self.fill.clone(), unshuffled: self.unshuffled.clone(), mixed: self.mixed.clone(), left: Default::default(), pages: Vec::new() }
     }
 
     fn left(&self, mut before: Saved) -> Saved {
@@ -814,6 +850,7 @@ impl Queue {
         let t = self.entries.remove(from);
         let to = if gap > from { gap - 1 } else { gap };
         self.entries.insert(to, t);
+        self.changed();
         self.picks_moved(from, to);
         self.index = self.index.map(|i| match i {
             _ if i == from => to,
@@ -832,6 +869,7 @@ impl Queue {
         self.note_added(&entry.track.id);
         self.picks_inserted(gap);
         self.entries.insert(gap, entry);
+        self.changed();
         if let Some(i) = &mut self.index
             && gap <= *i
         {
@@ -844,6 +882,7 @@ impl Queue {
     /// without songs already queued. They go again with shuffle (see `drop_mixed`).
     pub fn mix_in(&mut self, tracks: Vec<Track>) {
         let Some(i) = self.index.filter(|_| self.unshuffled.is_some()) else { return };
+        self.changed();
         // Songs land in among the ones to come: the picks would follow them across.
         self.sel.clear();
         let mut have: std::collections::HashSet<String> = self.entries.iter().map(|e| e.track.id.clone()).collect();
@@ -871,6 +910,7 @@ impl Queue {
         self.sel.clear();
         let Some(cur) = self.index else { return };
         let mixed = std::mem::take(&mut self.mixed);
+        self.changed();
         let mut i = 0;
         self.entries.retain(|e| {
             i += 1;
@@ -885,6 +925,9 @@ impl Queue {
         let was_at_end = self.at_end();
         let added: Vec<Track> = tracks.into_iter().filter(|t| t.id != seed && !have.contains(&t.id) && !(self.hide_explicit && t.explicit)).collect();
         self.elsewhere.extend(added.iter().map(|t| t.id.clone()));
+        if !added.is_empty() {
+            self.changed();
+        }
         self.entries.extend(added.into_iter().map(Entry::from));
         was_at_end
     }
@@ -902,6 +945,7 @@ impl Queue {
         if !playing_it {
             return None;
         }
+        self.changed();
         let hide = self.hide_explicit;
         let tracks: Vec<Entry> = tracks.into_iter().map(Into::into).collect();
         // A song Smart shuffle mixed in is the playlist's own after all: its copy from here
@@ -1247,6 +1291,42 @@ mod tests {
 
     fn filling(id: &str, load: u64) -> Option<QueueFill> {
         Some(QueueFill { id: id.into(), load, ran_out: false })
+    }
+
+    #[test]
+    fn manual_neighbours_skip_hidden_and_explicit_and_wait_before_wrapping() {
+        let hidden = ["b".to_owned()].into();
+        let mut q = queue(&["a", "b", "c", "d"], 0, Repeat::One);
+        q.hide_explicit = true;
+        q.entries[2].track.explicit = true;
+        assert_eq!(q.neighbour(true, &hidden), Some(3));
+        assert_eq!(q.neighbour(false, &hidden), None);
+        q.index = Some(3);
+        assert_eq!(q.neighbour(false, &hidden), Some(0));
+        assert_eq!(q.neighbour(true, &hidden), None);
+        q.repeat = Repeat::All;
+        assert_eq!(q.neighbour(true, &hidden), Some(0));
+        q.fill = filling("PL1", 1);
+        assert_eq!(q.neighbour(true, &hidden), None);
+    }
+
+    #[test]
+    fn undo_and_session_restore_keep_smart_shuffle_suggestions_removable() {
+        let mut q = queue(&["a", "b", "c", "d", "e"], 0, Repeat::Off);
+        q.toggle_shuffle();
+        q.mix_in(vec![track("extra")]);
+        let before = q.clear().unwrap();
+        assert_eq!(q.restore(before, |_| false), Some(false));
+        assert!(q.is_mixed("extra"));
+        let (songs, index) = q.saved().unwrap();
+        let mut restored = Queue::new(Repeat::Off);
+        restored.adopt(songs, index, q.saved_order());
+        restored.restore_mixed(q.saved_mixed());
+        assert!(restored.is_mixed("extra"));
+        restored.drop_mixed();
+        let mut remaining = ids(&restored);
+        remaining.sort_unstable();
+        assert_eq!(remaining, ["a", "b", "c", "d", "e"]);
     }
 
     #[test]

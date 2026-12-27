@@ -15,11 +15,11 @@ login-no-browser = no browser found that Umbra can open for it
 # No browser could be used for it, or it stopped halfway.
 login-browser-failed = { $error }
 # In the listener's browser, once they've agreed there.
-login-browser-done = Signed in. You can close this tab and go back to Umbra.
+login-browser-done = You can close this tab and return to Umbra to finish signing in.
 # The same page after they said no.
 login-browser-not-done = Not signed in. You can close this tab.
 login-failed = Sign-in window failed: { $error }
-login-spotify-failed = Spotify sign-in window failed: { $error }
+login-spotify-failed = Spotify sign-in failed: { $error }
 # The sign-in window's Edit menu on macOS, which holds Cut, Copy, Paste and Select All.
 login-menu-edit = Edit
 backend-error = { $operation } failed: { $error }

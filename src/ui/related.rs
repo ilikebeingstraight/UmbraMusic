@@ -15,7 +15,7 @@ use crate::theme;
 const CARD: f32 = 148.0;
 
 #[derive(Debug, Default, PartialEq)]
-enum Load {
+pub(super) enum Load {
     #[default]
     Loading,
     Ready,
@@ -25,11 +25,11 @@ enum Load {
 
 #[derive(Default)]
 pub(super) struct State {
-    video: Option<String>,
-    generation: u64,
-    epoch: u64,
-    load: Load,
-    shelves: Vec<Shelf>,
+    pub(super) video: Option<String>,
+    pub(super) generation: u64,
+    pub(super) epoch: u64,
+    pub(super) load: Load,
+    pub(super) shelves: Vec<Shelf>,
 }
 
 impl State {
@@ -39,7 +39,7 @@ impl State {
         }
     }
 
-    fn request(&mut self, video_id: String) -> Req {
+    pub(super) fn request(&mut self, video_id: String) -> Req {
         self.video = Some(video_id.clone());
         self.generation += 1;
         self.load = Load::Loading;

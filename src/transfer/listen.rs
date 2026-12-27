@@ -59,6 +59,11 @@ pub fn kind(id: &str) -> Option<Kind<'_>> {
     })
 }
 
+/// Whether it's Spotify's Liked Songs, which have no picture of their own.
+pub fn liked(id: &str) -> bool {
+    matches!(kind(id), Some(Kind::Liked))
+}
+
 /// Its page on Spotify. None for Liked Songs, which only its owner can open.
 pub fn url(id: &str) -> Option<String> {
     let (kind, key) = match kind(id)? {
@@ -278,11 +283,11 @@ pub(super) async fn feed(api: &Api) -> Result<Vec<model::Shelf>> {
     let shelf = shelf()?;
     let client = shelf.client(shelf.epoch()).await?;
     let mut out = Vec::new();
-    for s in client.home(api.time_zone()).await? {
+    for s in client.home(&api.time_zone()).await? {
         let cards: Vec<Card> = s.items.iter().filter_map(card).collect();
         let kind = if cards.is_empty() {
             let songs: Vec<Track> = s.items.into_iter().take(SHELF_SONGS).filter_map(|i| if let Item::Song(t) = i { Some(t) } else { None }).collect();
-            let list = Playlist { name: String::new(), art: None, tracks: songs, skipped: 0 };
+            let list = Playlist { name: String::new(), art: None, tracks: songs, skipped: 0, unread: None };
             // Without a connection to YouTube Music its shelf is missing; the rest still shows.
             let tracks = shelf.part(api, &list, 0, SHELF_SONGS).await.map(|(t, _)| t).unwrap_or_default();
             ShelfKind::Songs { tracks, rows: 4, episodes: false }

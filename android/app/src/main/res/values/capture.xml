@@ -1,0 +1,6 @@
+<resources>
+    <string name="capture_channel">Song identification</string>
+    <string name="capture_running">Identifying a song</string>
+    <string name="capture_detail">Listening to media playing on this device</string>
+    <string name="capture_stop">Stop</string>
+</resources>

@@ -54,10 +54,30 @@ struct Paused {
     settled: bool,
 }
 
+/// Called only after the phone's consent sheet. Playback stays paused until
+/// the listener presses Play: the headphones may be gone by the time we finish.
+#[cfg(any(target_os = "android", test))]
+pub(super) fn start_phone(app: &mut App) {
+    if app.window_hidden {
+        return;
+    }
+    let pause = app.playing() && !app.jam.active();
+    #[cfg(not(test))]
+    {
+        let skip = if pause { PAUSE_SETTLES } else { Duration::ZERO };
+        if !crate::platform::android::can_capture() || !app.recognize.start(&app.backend, skip) {
+            return;
+        }
+    }
+    if pause {
+        app.audio.send(AudioCmd::Pause);
+    }
+}
+
 /// Starts listening. Our own playback pauses meanwhile, so it hears the other app; not
 /// in a jam, where that would pause everyone.
 pub(super) fn start(app: &mut App) {
-    if app.recognize.busy() {
+    if super::mobile::on() || app.recognize.busy() {
         return;
     }
     // Canceled and started again before a frame went by: still ours, paused.
@@ -88,6 +108,11 @@ pub(super) fn toggle(app: &mut App) {
 /// Once a frame, drawn or not (the window can be in the tray): takes the answer, and puts
 /// it away once it has been up long enough.
 pub(super) fn tick(app: &mut App, ctx: &egui::Context) {
+    // A phone has no floating window, automatic playback or answer timer.
+    if super::mobile::on() {
+        app.recognizing.paused = None;
+        return;
+    }
     let Some(phase) = app.recognize.phase() else {
         // Canceled while listening: our song again, if still paused as we left it (or the
         // pause isn't through yet: this comes after it).
@@ -232,7 +257,7 @@ pub(super) fn inline(app: &mut App, ctx: &egui::Context) {
 }
 
 /// What the card shows.
-struct View {
+pub(super) struct View {
     /// What it found, sure of it.
     track: Option<Track>,
     title: String,
@@ -248,7 +273,7 @@ struct View {
     bars: [f32; BARS],
 }
 
-fn view(app: &App) -> Option<View> {
+pub(super) fn view(app: &App) -> Option<View> {
     let phase = app.recognize.phase()?;
     let track = match &phase {
         Phase::Found(t) => Some((**t).clone()),
@@ -283,7 +308,7 @@ fn view(app: &App) -> Option<View> {
 }
 
 #[derive(Default)]
-struct Out {
+pub(super) struct Out {
     close: bool,
     play: bool,
     playlist: bool,
@@ -398,7 +423,7 @@ fn meter(ui: &Ui, r: Rect, bars: &[f32; BARS], accent: Option<Color32>) {
 
 /// Play, or Add to playlist: the picker in the app, brought to the front (out of the mini
 /// player too, which has no room for it).
-fn apply(app: &mut App, ctx: &egui::Context, track: Option<Track>, out: Out) {
+pub(super) fn apply(app: &mut App, ctx: &egui::Context, track: Option<Track>, out: Out) {
     match track {
         Some(t) if out.play => app.actions.push(Action::Play(vec![t], 0)),
         Some(t) if out.playlist => {
@@ -447,7 +472,7 @@ fn place(app: &App, ctx: &egui::Context) -> Option<Pos2> {
     Some(area?.max - SIZE - Vec2::splat(MARGIN))
 }
 
-fn problem(p: &Problem) -> String {
+pub(super) fn problem(p: &Problem) -> String {
     match p {
         Problem::Unsupported => tr!("recognize-unsupported").into(),
         Problem::HeadsetOutput => tr!("recognize-headset-output").into(),
