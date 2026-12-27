@@ -43,3 +43,11 @@ backend-channel-not-saved = チャンネルの選択を保存できませんで�
 status-another-channel = 別のチャンネル
 audio-no-device = 音声出力デバイスがありません
 audio-seek-failed = 再生位置を変更できませんでした：{ $error }
+
+login-no-browser = Umbra で開けるブラウザーが見つかりません
+login-browser-failed = { $error }
+login-browser-done = このタブを閉じて Umbra に戻ると、ログインが完了します。
+login-browser-not-done = ログインしていません。このタブは閉じてかまいません。
+backend-tool-downloading = { $name } はまだダウンロード中です。少し待ってからお試しください
+backend-tool-failed = { $name } をダウンロードできませんでした
+backend-own-login = Umbra は専用の Google ログインを使うようになりました。ブラウザーのログインはそのままです。もう一度ログインしてください。

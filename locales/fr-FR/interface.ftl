@@ -92,3 +92,39 @@ ui-custom-order = Ordre personnalisé
 ui-newest-first = Plus récents d’abord
 ui-oldest-first = Plus anciens d’abord
 ui-recent = Récents
+
+ui-play-all = Tout lire
+ui-resume = Reprendre
+ui-resume-from = Continuer à partir de { $title }
+ui-audio-quality = Audio
+ui-audio-kbps = { $kbps } kbit/s
+ui-audio-bits = { $bits } bits
+ui-audio-khz = { $khz } kHz
+ui-audio-origin-stream = Flux YouTube Music
+ui-audio-origin-premium = Flux Premium
+ui-audio-origin-downloaded = Téléchargé (.{ $ext })
+ui-audio-origin-podcast = Podcast
+ui-audio-origin-cached = Flux YouTube Music, gardé sur le disque
+ui-audio-origin-cached-premium = Flux Premium, gardé sur le disque
+ui-audio-origin-source = Depuis { $name }
+ui-audio-more = Cliquez pour les infos du titre
+ui-duration-seconds = { $seconds } s
+ui-duration-minutes = { $minutes } min
+ui-duration-minutes-seconds = { $minutes } min { $seconds } s
+ui-duration-hours = { $hours } h
+ui-duration-hours-minutes = { $hours } h { $minutes } min
+ui-duration-days = { $days ->
+    [one] { $days } jour
+   *[other] { $days } jours
+    }
+ui-duration-days-hours = { $days ->
+    [one] { $days } jour
+   *[other] { $days } jours
+    }, { $hours } h
+ui-suggested-songs = Titres suggérés
+ui-suggested-refresh = Actualiser
+ui-suggested-add = Ajouter à cette playlist
+ui-hide-song = Masquer le titre
+ui-unhide-song = Réafficher le titre
+ui-export-playlist = Exporter
+ui-preview-album-cover = Voir la pochette

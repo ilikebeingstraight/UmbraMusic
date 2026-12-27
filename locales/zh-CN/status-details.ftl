@@ -49,3 +49,31 @@ status-resumed-at = 从上次停下的地方继续，在 { $time }
 status-downloads-moved = 你的音乐现已在 Umbra 文件夹中
 status-downloads-moved-but = 有 { $count } 个文件无法移动，仍在旧文件夹中
 status-downloads-not-moved = 无法移动你的音乐，它们仍在旧文件夹中。
+
+status-added-playlists = 
+    { $count ->
+       *[other] 已添加到 { $count } 个播放列表
+    }
+status-removed-playlists = 
+    { $count ->
+       *[other] 已从 { $count } 个播放列表移除
+    }
+status-playlists-updated = 播放列表已更新
+status-speed-dial-pinned = 已固定到“再听一遍”
+status-speed-dial-unpinned = 已从“再听一遍”取消固定
+status-hidden-from-sidebar = 已从侧栏隐藏。可在“媒体库 › 播放列表”里它的菜单中重新显示。
+status-upload-premium = 目前在此应用里播放上传的歌曲需要 YouTube Music Premium
+status-monthly-audience = { $count ->
+   *[other] 每月听众 { $shown }
+    }
+status-kept-cleaned-up = { $count ->
+   *[other] 已删除 { $count } 首移出保留播放列表的歌
+    }
+status-settings-exported = 设置已导出
+status-settings-export-failed = 设置导出失败：{ $error }
+status-settings-imported = 设置已导入。正在重启…
+status-settings-not-a-settings-file = 这不是本应用的设置文件，或文件已损坏。没有任何改动。
+status-settings-from-newer-app = 这些设置来自更新版本的应用。请先更新。没有任何改动。
+status-settings-file-empty = 这个设置文件里没有设置。没有任何改动。
+status-settings-file-unreadable = 无法读取这个文件。没有任何改动。
+status-settings-bad-value = 设置文件里“{ $setting }”的值应用无法使用。没有任何改动。

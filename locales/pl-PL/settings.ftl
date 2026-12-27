@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = ten adres serwera nie odpowiada jak API Lis
 # { $language } is the system's language, in its own name.
 settings-language-system = Systemowy ({ $language })
 settings-language = Język
-settings-language-desc = Język interfejsu aplikacji. Tytuły, nazwy i sekcje YouTube Music są wyświetlane w języku informacji o utworach wybranym poniżej.
+settings-language-desc = Język menu i przycisków.
 settings-language-restart-desc = Język zmieni się przy następnym uruchomieniu aplikacji.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

@@ -38,3 +38,15 @@ backend-channel-not-saved = 无法保存频道选择
 status-another-channel = 另一个频道
 audio-no-device = 没有音频输出设备
 audio-seek-failed = 跳转失败：{ $error }
+
+login-no-browser = 没找到 Umbra 能打开的浏览器
+login-browser-failed = { $error }
+login-browser-done = 可以关掉此标签页，回到 Umbra 完成登录。
+login-browser-not-done = 没有登录。可以关掉此标签页。
+login-menu-edit = 编辑
+backend-tool-downloading = { $name } 还在下载，请稍后再试
+backend-tool-failed = 无法下载 { $name }
+backend-region = 当前网络所在的国家/地区用不了 YouTube Music
+backend-bot-check = Google 要求当前网络证明不是机器人，所以 YouTube Music 暂时不回应应用。请稍后再试，或换个网络
+backend-own-login = Umbra 现在用自己单独的 Google 登录，浏览器里的登录不受影响。请再登录一次。
+backend-cookie-no-sapisid = 这些 Cookie 里没有 SAPISID，说明不是来自已登录的状态，请重新登录

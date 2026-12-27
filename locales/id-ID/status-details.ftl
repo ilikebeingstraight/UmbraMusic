@@ -53,3 +53,31 @@ status-resumed-at = Melanjutkan dari sebelumnya, pada { $time }
 status-downloads-moved = Musikmu sekarang ada di folder Umbra
 status-downloads-moved-but = { $count } file tidak bisa dipindahkan dan masih ada di folder lama
 status-downloads-not-moved = Musikmu tidak bisa dipindahkan. Semuanya masih di folder lama.
+
+status-added-playlists = 
+    { $count ->
+       *[other] Ditambahkan ke { $count } playlist
+    }
+status-removed-playlists = 
+    { $count ->
+       *[other] Dihapus dari { $count } playlist
+    }
+status-playlists-updated = Playlist diperbarui
+status-speed-dial-pinned = Disematkan ke Dengarkan lagi
+status-speed-dial-unpinned = Sematan dilepas dari Dengarkan lagi
+status-hidden-from-sidebar = Disembunyikan dari bilah samping. Tampilkan lagi dari menunya di Koleksi › Playlist.
+status-upload-premium = untuk sekarang, lagu unggahan di aplikasi ini perlu YouTube Music Premium
+status-monthly-audience = { $count ->
+   *[other] { $shown } pendengar bulanan
+    }
+status-kept-cleaned-up = { $count ->
+   *[other] { $count } lagu yang keluar dari playlist simpanan dihapus
+    }
+status-settings-exported = Pengaturan diekspor
+status-settings-export-failed = Pengaturan gagal diekspor: { $error }
+status-settings-imported = Pengaturan diimpor. Memulai ulang…
+status-settings-not-a-settings-file = Itu bukan file pengaturan aplikasi ini, atau rusak. Tidak ada yang diubah.
+status-settings-from-newer-app = Pengaturan itu dari versi aplikasi yang lebih baru. Perbarui dulu. Tidak ada yang diubah.
+status-settings-file-empty = File pengaturan itu tidak berisi pengaturan. Tidak ada yang diubah.
+status-settings-file-unreadable = File itu gagal dibaca. Tidak ada yang diubah.
+status-settings-bad-value = File pengaturan itu punya nilai untuk “{ $setting }” yang tidak bisa dipakai aplikasi. Tidak ada yang diubah.

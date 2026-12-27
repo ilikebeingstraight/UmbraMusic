@@ -64,3 +64,35 @@ status-downloads-moved-but = { $count ->
    *[other] No se pudieron mover { $count } archivos, que siguen en la carpeta antigua
 }
 status-downloads-not-moved = No se pudo mover tu música. Sigue en la carpeta antigua.
+
+status-added-playlists = 
+    { $count ->
+        [one] Añadida a la lista
+       *[other] Añadida a { $count } listas
+    }
+status-removed-playlists = 
+    { $count ->
+        [one] Quitada de la lista
+       *[other] Quitada de { $count } listas
+    }
+status-playlists-updated = Listas actualizadas
+status-speed-dial-pinned = Fijado en Volver a escuchar
+status-speed-dial-unpinned = Ya no está fijado en Volver a escuchar
+status-hidden-from-sidebar = Oculta de la barra lateral. Para verla otra vez, usa su menú en Biblioteca › Listas de reproducción.
+status-upload-premium = por ahora, las canciones subidas necesitan YouTube Music Premium en esta app
+status-monthly-audience = { $count ->
+    [one] { $shown } oyente al mes
+   *[other] { $shown } oyentes al mes
+    }
+status-kept-cleaned-up = { $count ->
+    [one] Se borró 1 canción que salió de una lista descargada
+   *[other] Se borraron { $count } canciones que salieron de listas descargadas
+    }
+status-settings-exported = Ajustes exportados
+status-settings-export-failed = No se pudieron exportar los ajustes: { $error }
+status-settings-imported = Ajustes importados. Reiniciando…
+status-settings-not-a-settings-file = No es un archivo de ajustes de esta app, o está dañado. No ha cambiado nada.
+status-settings-from-newer-app = Esos ajustes son de una versión más nueva de la app. Actualízala primero. No ha cambiado nada.
+status-settings-file-empty = Ese archivo no tiene ajustes. No ha cambiado nada.
+status-settings-file-unreadable = No se pudo leer ese archivo. No ha cambiado nada.
+status-settings-bad-value = Ese archivo tiene un valor que la app no puede usar en «{ $setting }». No ha cambiado nada.

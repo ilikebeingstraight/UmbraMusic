@@ -61,3 +61,35 @@ status-downloads-moved-but = { $count ->
    *[other] { $count } फ़ाइलें नहीं ले जाई जा सकीं और अब भी पुराने फ़ोल्डर में हैं
 }
 status-downloads-not-moved = आपका संगीत नहीं ले जाया जा सका। वह अब भी पुराने फ़ोल्डर में है।
+
+status-added-playlists = 
+    { $count ->
+        [one] { $count } प्लेलिस्ट में जोड़ा गया
+       *[other] { $count } प्लेलिस्ट में जोड़ा गया
+    }
+status-removed-playlists = 
+    { $count ->
+        [one] { $count } प्लेलिस्ट से हटाया गया
+       *[other] { $count } प्लेलिस्ट से हटाया गया
+    }
+status-playlists-updated = प्लेलिस्ट अपडेट हो गईं
+status-speed-dial-pinned = फिर से सुनो में पिन किया
+status-speed-dial-unpinned = फिर से सुनो से पिन हटाया
+status-hidden-from-sidebar = साइडबार से छिपाया गया। लाइब्रेरी › प्लेलिस्ट में इसके मेन्यू से फिर दिखाएँ।
+status-upload-premium = इस ऐप में अपलोड किए गानों के लिए अभी YouTube Music Premium चाहिए
+status-monthly-audience = { $count ->
+    [one] हर महीने { $shown } श्रोता
+   *[other] हर महीने { $shown } श्रोता
+    }
+status-kept-cleaned-up = { $count ->
+    [one] रखी प्लेलिस्ट से हटा { $count } गाना मिटाया
+   *[other] रखी प्लेलिस्ट से हटे { $count } गाने मिटाए
+    }
+status-settings-exported = सेटिंग एक्सपोर्ट हो गईं
+status-settings-export-failed = सेटिंग एक्सपोर्ट नहीं हो पाईं: { $error }
+status-settings-imported = सेटिंग इंपोर्ट हो गईं। दोबारा शुरू हो रहा है…
+status-settings-not-a-settings-file = यह इस ऐप की सेटिंग फ़ाइल नहीं है, या खराब है। कुछ नहीं बदला।
+status-settings-from-newer-app = वे सेटिंग ऐप के नए वर्ज़न की हैं। पहले ऐप अपडेट करें। कुछ नहीं बदला।
+status-settings-file-empty = उस सेटिंग फ़ाइल में कोई सेटिंग नहीं है। कुछ नहीं बदला।
+status-settings-file-unreadable = वह फ़ाइल नहीं पढ़ पाए। कुछ नहीं बदला।
+status-settings-bad-value = उस सेटिंग फ़ाइल में “{ $setting }” के लिए ऐसा मान है जिसे ऐप इस्तेमाल नहीं कर सकता। कुछ नहीं बदला।

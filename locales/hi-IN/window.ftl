@@ -58,3 +58,17 @@ palette-actions = क्रियाएँ
 palette-title = कमांड पैलेट
 palette-search = पेज, सेटिंग्स, प्लेलिस्ट और क्रियाएं खोजें
 palette-search-for = “{ $query }” खोजें
+
+ui-loud = तेज़
+window-mac-settings = सेटिंग…
+window-mac-window = विंडो
+window-mac-close = बंद करें
+window-startup-error-title = Umbra नहीं खुल पाया
+window-startup-error-log = जानकारी { $path } में लिखी गई है।
+window-update-optional = आपके पास { $version } है। यह अपडेट ज़रूरी नहीं: अभी लें या जब चाहें।
+window-not-now = अभी नहीं
+window-go-on = सुनते रहें
+widget-hide-from-sidebar = साइडबार से छिपाएँ
+widget-show-in-sidebar = साइडबार में दिखाएँ
+widget-pin-speed-dial = फिर से सुनो में पिन करें
+widget-unpin-speed-dial = फिर से सुनो से पिन हटाएँ

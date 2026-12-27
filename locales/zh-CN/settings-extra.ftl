@@ -19,3 +19,30 @@ extra-shortcuts-blocked = 系统不允许Umbra设置快捷方式。
 extra-unavailable-here = 此处不可用
 extra-shortcut-app-conflict = 另一个应用程序可能正在使用此
 extra-reset = 重置
+
+extra-shortcut-clear = 清除
+extra-shortcuts-on = 使用全局快捷键
+extra-shortcuts-focused = 仅当本窗口在最前面时
+extra-shortcuts-focused-desc = 当别的应用在最前面时，这些按键归它用。“显示或隐藏窗口”仍然有效。
+themes-installed = 已安装
+themes-remove = 删除
+themes-import = 导入主题文件
+themes-top = 社区热门主题
+themes-browse = 浏览全部主题
+themes-downloads = 
+    { $count ->
+       *[other] 下载 { $count } 次
+    }
+themes-by-and-downloads = 作者 { $name } · { $downloads }
+themes-link-install = 安装这个主题
+themes-applied = 已换上主题 { $name }
+themes-installed-toast = 已安装 { $name }
+themes-removed = 已删除 { $name }
+themes-remove-failed = 无法删除 { $name }
+themes-already-included = { $name } 已经自带
+themes-failed-unreachable = 连不上主题网站。请检查网络后再试。
+themes-failed-no-site = 暂时还不能从网站安装主题。
+themes-failed-not-found = 找不到这个主题。可能已被删除。
+themes-failed-newer = 这个主题需要更新版本的 Umbra。
+themes-failed-invalid = 这不是有效的主题文件。
+themes-failed-save = 主题没保存成功。

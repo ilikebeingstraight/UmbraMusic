@@ -38,3 +38,15 @@ backend-channel-not-saved = Impossible d’enregistrer le choix de chaîne
 status-another-channel = une autre chaîne
 audio-no-device = Aucun périphérique de sortie audio
 audio-seek-failed = Échec du déplacement : { $error }
+
+login-no-browser = aucun navigateur qu’Umbra puisse ouvrir pour cela
+login-browser-failed = { $error }
+login-browser-done = Fermez cet onglet et revenez dans Umbra pour terminer la connexion.
+login-browser-not-done = Non connecté. Vous pouvez fermer cet onglet.
+login-menu-edit = Édition
+backend-tool-downloading = { $name } est encore en téléchargement. Réessayez dans un instant.
+backend-tool-failed = impossible de télécharger { $name }
+backend-region = YouTube Music n’est pas disponible dans le pays d’où vient cette connexion
+backend-bot-check = Google demande à cette connexion de prouver qu’elle n’est pas un robot, donc YouTube Music ne répond pas à l’appli pour l’instant. Réessayez plus tard ou avec un autre réseau.
+backend-own-login = Umbra utilise maintenant sa propre connexion Google, pour que votre navigateur reste connecté. Reconnectez-vous une fois.
+backend-cookie-no-sapisid = il manque le cookie SAPISID, donc ces cookies ne viennent pas d’une session connectée. Reconnectez-vous.

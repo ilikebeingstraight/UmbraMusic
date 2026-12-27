@@ -92,3 +92,39 @@ ui-custom-order = कस्टम ऑर्डर
 ui-newest-first = सबसे नया सबसे पहले
 ui-oldest-first = सबसे पुराना प्रथम
 ui-recent = हाल का
+
+ui-play-all = सब चलाएँ
+ui-resume = आगे बजाएँ
+ui-resume-from = { $title } से आगे सुनें
+ui-audio-quality = ऑडियो
+ui-audio-kbps = { $kbps } kbps
+ui-audio-bits = { $bits }-बिट
+ui-audio-khz = { $khz } kHz
+ui-audio-origin-stream = YouTube Music स्ट्रीम
+ui-audio-origin-premium = Premium स्ट्रीम
+ui-audio-origin-downloaded = डाउनलोड किया हुआ (.{ $ext })
+ui-audio-origin-podcast = पॉडकास्ट
+ui-audio-origin-cached = YouTube Music स्ट्रीम, डिस्क पर रखी
+ui-audio-origin-cached-premium = Premium स्ट्रीम, डिस्क पर रखी
+ui-audio-origin-source = { $name } से
+ui-audio-more = गाने की जानकारी के लिए क्लिक करें
+ui-duration-seconds = { $seconds } से.
+ui-duration-minutes = { $minutes } मि.
+ui-duration-minutes-seconds = { $minutes } मि., { $seconds } से.
+ui-duration-hours = { $hours } घं.
+ui-duration-hours-minutes = { $hours } घं., { $minutes } मि.
+ui-duration-days = { $days ->
+    [one] { $days } दिन
+   *[other] { $days } दिन
+    }
+ui-duration-days-hours = { $days ->
+    [one] { $days } दिन
+   *[other] { $days } दिन
+    }, { $hours } घं.
+ui-suggested-songs = सुझाए गए गाने
+ui-suggested-refresh = ताज़ा करें
+ui-suggested-add = इस प्लेलिस्ट में जोड़ें
+ui-hide-song = गाना छिपाएँ
+ui-unhide-song = गाना वापस दिखाएँ
+ui-export-playlist = एक्सपोर्ट
+ui-preview-album-cover = एल्बम कवर देखें

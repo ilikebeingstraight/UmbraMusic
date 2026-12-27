@@ -62,3 +62,45 @@ dialog-move-downloads-to = Nouveau dossier
 dialog-move-downloads = Déplacer vers Umbra
 dialog-move-downloads-keep = Garder l’ancien dossier
 dialog-move-downloads-moving = Déplacement de votre musique…
+
+dialog-clear-history-title = Effacer l’historique d’écoute ?
+dialog-clear-history-body = Toutes les écoutes notées sur cet ordinateur sont supprimées, pour tous les comptes. C’est irréversible.
+dialog-add-source-title = Ajouter cette source ?
+dialog-add-source = Ajouter la source
+dialog-theme-link-title = Installer ce thème ?
+dialog-theme-link-body = Umbra va télécharger le thème { $id } depuis la galerie et l’utiliser.
+dialog-theme-link-replace = Il remplace votre thème { $name }, qui a le même ID.
+dialog-theme-link-install = Installer le thème
+dialog-theme-switch-title = Changer de thème ?
+dialog-theme-switch-body = Passer au thème intégré { $name } ?
+dialog-theme-switch = Changer
+dialog-add-source-body = { $name } ({ $host }) recevra le titre et l’artiste des titres que vous écoutez et des suivants, et de ceux que vous téléchargez avec « Télécharger depuis les sources ». Elle peut voir votre adresse IP, ou celle de votre proxy. Umbra ne fournit ni ne vérifie de sources. N’ajoutez que des sources fiables que vous avez le droit d’utiliser.
+dialog-lyrics-title = Chercher des paroles
+dialog-lyrics-field-title = Titre
+dialog-lyrics-hint-title = Nom du titre
+dialog-lyrics-field-artist = Artiste
+dialog-lyrics-hint-artist = Nom de l’artiste
+dialog-lyrics-field-album = Album
+dialog-lyrics-hint-album = Facultatif
+dialog-lyrics-field-duration = Durée
+dialog-lyrics-hint-duration = ex. 3:45
+dialog-lyrics-search = Chercher
+dialog-lyrics-import = Importer un fichier…
+dialog-lyrics-searching = Recherche…
+dialog-lyrics-no-results = Aucune parole trouvée. Changez le titre ou l’artiste, ou importez un fichier.
+dialog-lyrics-import-empty = Ce fichier ne contient pas de paroles utilisables.
+dialog-lyrics-import-failed = Fichier illisible : { $error }
+dialog-lyrics-import-too-large = Ce fichier est trop gros pour des paroles (plus de { $limit } Mo).
+dialog-lyrics-import-not-utf8 = Ce fichier n’est pas un texte UTF-8 ou UTF-16, il ne peut pas être lu comme des paroles.
+dialog-lyrics-search-failed = Services de paroles injoignables. Vérifiez votre connexion et réessayez.
+dialog-lyrics-file-filter = Paroles
+lyrics-source-local-file = Fichier local
+dialog-lyrics-lines = 
+    { $count ->
+        [one] { $count } ligne
+       *[other] { $count } lignes
+    }
+dialog-export-playlist = Exporter la playlist
+dialog-export-csv = Enregistrer en CSV…
+dialog-export-json = Enregistrer en JSON…
+dialog-export-extension = Utilisez l’extension .{ $extension } pour ce format.

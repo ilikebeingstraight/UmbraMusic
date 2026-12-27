@@ -55,3 +55,17 @@ palette-actions = 行动
 palette-title = 命令面板
 palette-search = 搜索页面、设置、播放列表和操作
 palette-search-for = 搜索“{ $query }”
+
+ui-loud = 大声
+window-mac-settings = 设置…
+window-mac-window = 窗口
+window-mac-close = 关闭
+window-startup-error-title = Umbra 打不开
+window-startup-error-log = 详情已写入 { $path }。
+window-update-optional = 你现在是 { $version } 版。这次更新可选：现在装，或以后再装。
+window-not-now = 暂不
+window-go-on = 继续听
+widget-hide-from-sidebar = 从侧栏隐藏
+widget-show-in-sidebar = 在侧栏显示
+widget-pin-speed-dial = 固定到“再听一遍”
+widget-unpin-speed-dial = 从“再听一遍”取消固定

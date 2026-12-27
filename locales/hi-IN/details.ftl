@@ -38,3 +38,15 @@ backend-channel-not-saved = चैनल का चुनाव सहेज न
 status-another-channel = दूसरा चैनल
 audio-no-device = कोई ऑडियो आउटपुट डिवाइस नहीं
 audio-seek-failed = सीक विफल: { $error }
+
+login-no-browser = ऐसा कोई ब्राउज़र नहीं मिला जिसे Umbra इसके लिए खोल सके
+login-browser-failed = { $error }
+login-browser-done = साइन इन पूरा करने के लिए यह टैब बंद करके Umbra पर लौटें।
+login-browser-not-done = साइन इन नहीं हुआ। आप यह टैब बंद कर सकते हैं।
+login-menu-edit = बदलें
+backend-tool-downloading = { $name } अभी डाउनलोड हो रहा है; थोड़ी देर में फिर कोशिश करें
+backend-tool-failed = { $name } डाउनलोड नहीं हो पाया
+backend-region = जिस देश से यह कनेक्शन है, वहाँ YouTube Music उपलब्ध नहीं है
+backend-bot-check = Google इस कनेक्शन से साबित करने को कह रहा है कि यह बॉट नहीं है, इसलिए YouTube Music अभी ऐप को जवाब नहीं देगा। बाद में या दूसरे नेटवर्क से कोशिश करें
+backend-own-login = अब Umbra अपना अलग Google लॉगिन इस्तेमाल करता है, ताकि आपका ब्राउज़र साइन इन रहे। कृपया एक बार फिर साइन इन करें।
+backend-cookie-no-sapisid = इन कुकी में SAPISID कुकी नहीं है, यानी ये साइन इन वाले सेशन की नहीं हैं; फिर साइन इन करें

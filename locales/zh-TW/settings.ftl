@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = 該伺服器位址未以 ListenBrainz API �
 # { $language } is the system's language, in its own name.
 settings-language-system = 跟隨系統（{ $language }）
 settings-language = 語言
-settings-language-desc = 應用程式自己的文字。歌名、人名和 YouTube Music 的內容區塊用下面的歌曲資訊語言。
+settings-language-desc = 選單和按鈕的語言。
 settings-language-restart-desc = 下次啟動時應用程式才換語言。
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

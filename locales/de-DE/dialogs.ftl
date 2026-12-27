@@ -62,3 +62,45 @@ dialog-move-downloads-to = Neuer Ordner
 dialog-move-downloads = Nach Umbra verschieben
 dialog-move-downloads-keep = Alten Ordner behalten
 dialog-move-downloads-moving = Deine Musik wird verschoben…
+
+dialog-clear-history-title = Verlauf löschen?
+dialog-clear-history-body = Alles, was auf diesem Computer als gehört gespeichert ist, wird für alle Konten gelöscht. Das lässt sich nicht rückgängig machen.
+dialog-add-source-title = Diese Quelle hinzufügen?
+dialog-add-source = Quelle hinzufügen
+dialog-theme-link-title = Dieses Theme installieren?
+dialog-theme-link-body = Umbra lädt das Theme { $id } aus der Theme-Galerie und wechselt dazu.
+dialog-theme-link-replace = Es ersetzt dein Theme { $name }, das dieselbe ID hat.
+dialog-theme-link-install = Theme installieren
+dialog-theme-switch-title = Theme wechseln?
+dialog-theme-switch-body = Zum eingebauten Theme { $name } wechseln?
+dialog-theme-switch = Wechseln
+dialog-add-source-body = { $name } ({ $host }) bekommt Titel und Künstler der Titel, die du hörst und die als Nächstes kommen, und bei „Aus Quellen herunterladen“ auch der geladenen. Die Quelle sieht deine IP-Adresse oder die deines Proxys. Umbra stellt keine Quellen bereit und prüft sie nicht. Füge nur welche hinzu, denen du vertraust und die du nutzen darfst.
+dialog-lyrics-title = Liedtext suchen
+dialog-lyrics-field-title = Titel
+dialog-lyrics-hint-title = Name des Titels
+dialog-lyrics-field-artist = Künstler
+dialog-lyrics-hint-artist = Name des Künstlers
+dialog-lyrics-field-album = Album
+dialog-lyrics-hint-album = Freiwillig
+dialog-lyrics-field-duration = Dauer
+dialog-lyrics-hint-duration = z. B. 3:45
+dialog-lyrics-search = Suchen
+dialog-lyrics-import = Datei importieren…
+dialog-lyrics-searching = Suche läuft…
+dialog-lyrics-no-results = Kein Liedtext gefunden. Ändere Titel oder Künstler oder importiere eine Datei.
+dialog-lyrics-import-empty = Diese Datei enthält keinen brauchbaren Liedtext.
+dialog-lyrics-import-failed = Datei nicht gelesen: { $error }
+dialog-lyrics-import-too-large = Die Datei ist zu groß für Liedtext (über { $limit } MB).
+dialog-lyrics-import-not-utf8 = Die Datei ist kein UTF-8- oder UTF-16-Text und kann nicht als Liedtext gelesen werden.
+dialog-lyrics-search-failed = Liedtextdienste nicht erreicht. Prüfe deine Verbindung und versuche es noch mal.
+dialog-lyrics-file-filter = Liedtext
+lyrics-source-local-file = Eigene Datei
+dialog-lyrics-lines = 
+    { $count ->
+        [one] { $count } Zeile
+       *[other] { $count } Zeilen
+    }
+dialog-export-playlist = Playlist exportieren
+dialog-export-csv = Als CSV speichern…
+dialog-export-json = Als JSON speichern…
+dialog-export-extension = Nimm für dieses Format die Dateiendung .{ $extension }.

@@ -161,3 +161,71 @@ transfer-error-no-songs = उस Spotify प्लेलिस्ट में �
 transfer-error-library-sign-in = Spotify ने आपकी लाइब्रेरी नहीं लौटाई; Spotify में फिर से साइन इन करें
 transfer-error-liked-sign-in = Spotify ने पसंद किए गए गाने नहीं लौटाए; Spotify में फिर से साइन इन करें
 transfer-error-expired = आपका Spotify साइन-इन समाप्त हो गया है। Spotify में फिर से साइन इन करें
+
+transfer-start-batch = { $count } ट्रांसफ़र शुरू करें
+transfer-batch-destination = हर प्लेलिस्ट की अलग निजी प्लेलिस्ट बनती है। Spotify के पसंद किए गाने YouTube Music के पसंद किए गानों में जाते हैं।
+transfer-batch-sequence = ट्रांसफ़र एक-एक करके चलते हैं और किसी मिलान को जाँचना हो तो रुकते हैं।
+transfer-batch-pending = { $count ->
+    [one] { $count } ट्रांसफ़र इंतज़ार में
+   *[other] { $count } ट्रांसफ़र इंतज़ार में
+    }
+transfer-pick-song = इस्तेमाल करने के लिए किसी गाने पर क्लिक करें।
+transfer-open-playlist-part = हिस्सा { $part } खोलें
+transfer-batch-complete = सारे ट्रांसफ़र पूरे हुए
+sync-title = सिंक प्लेलिस्ट
+sync-keep = सिंक रखें
+sync-keep-desc = Spotify पर बाद में जुड़े गाने यहाँ भी जुड़ते हैं।
+sync-check-now = अभी देखें
+sync-open-playlist = प्लेलिस्ट खोलें
+sync-stop = सिंक बंद करें
+sync-review = जाँचें
+sync-use-sign-in = यह साइन-इन इस्तेमाल करें
+sync-other-sign-in = दूसरे YouTube Music साइन-इन से बनी
+sync-checking = Spotify देख रहे हैं…
+sync-up-to-date = अपडेट है
+sync-never-checked = अभी तक नहीं देखा
+sync-checked-now = अभी देखा
+sync-checked-minutes = { $count } मिनट पहले देखा
+sync-checked-hours = { $count ->
+    [one] { $count } घंटा पहले देखा
+   *[other] { $count } घंटे पहले देखा
+    }
+sync-checked-days = { $count ->
+    [one] { $count } दिन पहले देखा
+   *[other] { $count } दिन पहले देखा
+    }
+sync-added = { $count ->
+    [one] { $count } गाना जुड़ा
+   *[other] { $count } गाने जुड़े
+    }
+sync-to-review = { $count ->
+    [one] { $count } नया गाना जाँचना है
+   *[other] { $count } नए गाने जाँचने हैं
+    }
+sync-nothing-to-review = कोई गाना जाँच के इंतज़ार में नहीं है
+sync-error-other-account = यह प्लेलिस्ट दूसरे YouTube Music साइन-इन से सिंक हुई थी
+sync-paused-sign-in = रुका है · Spotify में फिर साइन इन करें
+sync-unreadable = पढ़ी नहीं जा सकती: Spotify प्लेलिस्ट मिटा दी गई या निजी कर दी गई
+sync-playlist-gone = YouTube Music प्लेलिस्ट मिटा दी गई
+sync-needs-you = जाँचना है
+sync-notice = { $count ->
+    [one] { $name } में { $count } गाना जुड़ा
+   *[other] { $name } में { $count } गाने जुड़े
+    }
+sync-auto = सिंक प्लेलिस्ट देखें
+sync-auto-desc = ऐप खुला रहने पर Spotify पर नए गाने देखता है।
+sync-auto-off = बंद
+sync-auto-start = ऐप शुरू होने पर
+sync-auto-hours = हर 6 घंटे
+sync-remove = Spotify से हटे गाने हटाएँ
+sync-removed = { $count ->
+    [one] { $count } गाना हटा
+   *[other] { $count } गाने हटे
+    }
+sync-notice-removed = { $count ->
+    [one] { $name } से { $count } गाना हटा
+   *[other] { $name } से { $count } गाने हटे
+    }
+sync-error-empty = Spotify ने खाली प्लेलिस्ट भेजी, इसलिए कुछ नहीं हटाया गया
+sync-error-remove = YouTube Music प्लेलिस्ट से गाने नहीं हट पाए
+sync-tag = Spotify से सिंक

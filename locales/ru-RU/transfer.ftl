@@ -163,3 +163,87 @@ transfer-error-no-songs = В этом плейлисте Spotify нет трек
 transfer-error-library-sign-in = Spotify не вернул вашу библиотеку; войдите в Spotify снова
 transfer-error-liked-sign-in = Spotify не вернул понравившиеся треки; войдите в Spotify снова
 transfer-error-expired = Сессия Spotify истекла. Войдите в Spotify снова
+
+transfer-start-batch = Начать переносы ({ $count })
+transfer-batch-destination = Для каждого плейлиста создаётся свой закрытый плейлист. Понравившиеся треки Spotify попадут в понравившиеся YouTube Music.
+transfer-batch-sequence = Переносы идут по одному и останавливаются, когда нужно проверить совпадение.
+transfer-batch-pending = { $count ->
+    [one] В очереди { $count } перенос
+    [few] В очереди { $count } переноса
+    [many] В очереди { $count } переносов
+   *[other] В очереди { $count } переноса
+    }
+transfer-pick-song = Нажмите на трек, чтобы выбрать его.
+transfer-open-playlist-part = Открыть часть { $part }
+transfer-batch-complete = Все переносы закончены
+sync-title = Синхронизируемые плейлисты
+sync-keep = Синхронизировать
+sync-keep-desc = Треки, добавленные в Spotify позже, добавляются и сюда.
+sync-check-now = Проверить сейчас
+sync-open-playlist = Открыть плейлист
+sync-stop = Не синхронизировать
+sync-review = Проверить
+sync-use-sign-in = Использовать этот вход
+sync-other-sign-in = Сделано с другим входом YouTube Music
+sync-checking = Проверяем Spotify…
+sync-up-to-date = Всё актуально
+sync-never-checked = ещё не проверялся
+sync-checked-now = проверен только что
+sync-checked-minutes = проверено { $count } мин назад
+sync-checked-hours = { $count ->
+    [one] проверено { $count } час назад
+    [few] проверено { $count } часа назад
+    [many] проверено { $count } часов назад
+   *[other] проверено { $count } часа назад
+    }
+sync-checked-days = { $count ->
+    [one] проверено { $count } день назад
+    [few] проверено { $count } дня назад
+    [many] проверено { $count } дней назад
+   *[other] проверено { $count } дня назад
+    }
+sync-added = { $count ->
+    [one] добавлен { $count } трек
+    [few] добавлено { $count } трека
+    [many] добавлено { $count } треков
+   *[other] добавлено { $count } трека
+    }
+sync-to-review = { $count ->
+    [one] { $count } новый трек нужно проверить
+    [few] { $count } новых трека нужно проверить
+    [many] { $count } новых треков нужно проверить
+   *[other] { $count } новых трека нужно проверить
+    }
+sync-nothing-to-review = Нет треков, ждущих проверки
+sync-error-other-account = Этот плейлист синхронизировался с другим входом YouTube Music
+sync-paused-sign-in = Пауза · войдите в Spotify снова
+sync-unreadable = Не читается: плейлист Spotify удалён или стал закрытым
+sync-playlist-gone = Плейлист YouTube Music удалён
+sync-needs-you = Нужно проверить
+sync-notice = { $count ->
+    [one] В { $name } добавлен { $count } трек
+    [few] В { $name } добавлено { $count } трека
+    [many] В { $name } добавлено { $count } треков
+   *[other] В { $name } добавлено { $count } трека
+    }
+sync-auto = Проверять синхронизируемые плейлисты
+sync-auto-desc = Ищет новые треки в Spotify, пока приложение открыто.
+sync-auto-off = Выкл.
+sync-auto-start = При запуске приложения
+sync-auto-hours = Каждые 6 часов
+sync-remove = Убирать треки, удалённые в Spotify
+sync-removed = { $count ->
+    [one] убран { $count } трек
+    [few] убрано { $count } трека
+    [many] убрано { $count } треков
+   *[other] убрано { $count } трека
+    }
+sync-notice-removed = { $count ->
+    [one] Из { $name } убран { $count } трек
+    [few] Из { $name } убрано { $count } трека
+    [many] Из { $name } убрано { $count } треков
+   *[other] Из { $name } убрано { $count } трека
+    }
+sync-error-empty = Spotify вернул пустой плейлист, поэтому ничего не убрано
+sync-error-remove = Не удалось убрать треки из плейлиста YouTube Music
+sync-tag = Синхронизируется из Spotify

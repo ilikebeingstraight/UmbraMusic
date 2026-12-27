@@ -62,3 +62,45 @@ dialog-move-downloads-to = Pasta nova
 dialog-move-downloads = Mover para Umbra
 dialog-move-downloads-keep = Manter a pasta antiga
 dialog-move-downloads-moving = Movendo suas músicas…
+
+dialog-clear-history-title = Apagar o histórico?
+dialog-clear-history-body = Tudo o que foi registrado como ouvido neste computador é apagado, de todas as contas. Não dá para desfazer.
+dialog-add-source-title = Adicionar esta fonte?
+dialog-add-source = Adicionar fonte
+dialog-theme-link-title = Instalar este tema?
+dialog-theme-link-body = O Umbra vai baixar o tema { $id } da galeria de temas e usá-lo.
+dialog-theme-link-replace = Ele substitui seu tema { $name }, que tem o mesmo ID.
+dialog-theme-link-install = Instalar tema
+dialog-theme-switch-title = Trocar de tema?
+dialog-theme-switch-body = Trocar para o tema incluído { $name }?
+dialog-theme-switch = Trocar
+dialog-add-source-body = { $name } ({ $host }) vai receber o título e o artista das músicas que você toca e das próximas, e das que você baixa se ligar Baixar das fontes, e pode ver seu endereço IP, ou o do proxy, se usar um. O Umbra não fornece nem verifica fontes. Adicione só as que você confia e tem direito de usar.
+dialog-lyrics-title = Buscar letra
+dialog-lyrics-field-title = Título
+dialog-lyrics-hint-title = Nome da música
+dialog-lyrics-field-artist = Artista
+dialog-lyrics-hint-artist = Nome do artista
+dialog-lyrics-field-album = Álbum
+dialog-lyrics-hint-album = Opcional
+dialog-lyrics-field-duration = Duração
+dialog-lyrics-hint-duration = ex.: 3:45
+dialog-lyrics-search = Buscar
+dialog-lyrics-import = Importar arquivo…
+dialog-lyrics-searching = Buscando…
+dialog-lyrics-no-results = Nenhuma letra encontrada. Mude o título ou o artista, ou importe um arquivo.
+dialog-lyrics-import-empty = Esse arquivo não tem letra que dê para usar.
+dialog-lyrics-import-failed = Não foi possível ler o arquivo: { $error }
+dialog-lyrics-import-too-large = Esse arquivo é grande demais para uma letra (mais de { $limit } MB).
+dialog-lyrics-import-not-utf8 = Esse arquivo não é texto UTF-8 nem UTF-16, então não dá para ler.
+dialog-lyrics-search-failed = Não foi possível buscar a letra. Confira a conexão e tente de novo.
+dialog-lyrics-file-filter = Letras
+lyrics-source-local-file = Arquivo local
+dialog-lyrics-lines = 
+    { $count ->
+        [one] { $count } linha
+       *[other] { $count } linhas
+    }
+dialog-export-playlist = Exportar playlist
+dialog-export-csv = Salvar como CSV…
+dialog-export-json = Salvar como JSON…
+dialog-export-extension = Use a extensão .{ $extension } para este formato.

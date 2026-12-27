@@ -92,3 +92,43 @@ ui-custom-order = Свой порядок
 ui-newest-first = Сначала новые
 ui-oldest-first = Сначала старые
 ui-recent = Недавние
+
+ui-play-all = Играть всё
+ui-resume = Продолжить
+ui-resume-from = Продолжить с «{ $title }»
+ui-audio-quality = Звук
+ui-audio-kbps = { $kbps } кбит/с
+ui-audio-bits = { $bits } бит
+ui-audio-khz = { $khz } кГц
+ui-audio-origin-stream = Поток YouTube Music
+ui-audio-origin-premium = Поток Premium
+ui-audio-origin-downloaded = Скачано (.{ $ext })
+ui-audio-origin-podcast = Подкаст
+ui-audio-origin-cached = Поток YouTube Music, сохранён на диске
+ui-audio-origin-cached-premium = Поток Premium, сохранён на диске
+ui-audio-origin-source = Из { $name }
+ui-audio-more = Нажмите, чтобы узнать о треке
+ui-duration-seconds = { $seconds } с
+ui-duration-minutes = { $minutes } мин
+ui-duration-minutes-seconds = { $minutes } мин { $seconds } с
+ui-duration-hours = { $hours } ч
+ui-duration-hours-minutes = { $hours } ч { $minutes } мин
+ui-duration-days = { $days ->
+    [one] { $days } день
+    [few] { $days } дня
+    [many] { $days } дней
+   *[other] { $days } дня
+    }
+ui-duration-days-hours = { $days ->
+    [one] { $days } день
+    [few] { $days } дня
+    [many] { $days } дней
+   *[other] { $days } дня
+    }, { $hours } ч
+ui-suggested-songs = Подходящие треки
+ui-suggested-refresh = Обновить
+ui-suggested-add = Добавить в этот плейлист
+ui-hide-song = Скрыть трек
+ui-unhide-song = Вернуть трек
+ui-export-playlist = Экспорт
+ui-preview-album-cover = Посмотреть обложку альбома

@@ -38,3 +38,15 @@ backend-channel-not-saved = Tidak dapat menyimpan pilihan channel
 status-another-channel = channel lain
 audio-no-device = Tidak ada perangkat keluaran audio
 audio-seek-failed = Gagal melompat: { $error }
+
+login-no-browser = tidak ada browser yang bisa dibuka Umbra untuk ini
+login-browser-failed = { $error }
+login-browser-done = Tutup tab ini dan kembali ke Umbra untuk menyelesaikan masuk.
+login-browser-not-done = Belum masuk. Tab ini bisa ditutup.
+login-menu-edit = Edit
+backend-tool-downloading = { $name } masih diunduh; coba lagi sebentar lagi
+backend-tool-failed = gagal mengunduh { $name }
+backend-region = YouTube Music tidak tersedia di negara asal koneksi ini
+backend-bot-check = Google meminta koneksi ini membuktikan bahwa ia bukan bot, jadi YouTube Music tidak menjawab aplikasi untuk sementara. Coba lagi nanti atau dari jaringan lain
+backend-own-login = Sekarang Umbra memakai login Google sendiri, jadi browser Anda tetap masuk. Silakan masuk sekali lagi.
+backend-cookie-no-sapisid = cookie ini tidak punya cookie SAPISID, jadi bukan dari sesi yang sudah masuk; masuk lagi

@@ -57,3 +57,17 @@ palette-actions = Aksi
 palette-title = Command palette
 palette-search = Cari halaman, pengaturan, playlist, dan tindakan
 palette-search-for = Cari “{ $query }”
+
+ui-loud = Keras
+window-mac-settings = Pengaturan…
+window-mac-window = Jendela
+window-mac-close = Tutup
+window-startup-error-title = Umbra tidak bisa dibuka
+window-startup-error-log = Rinciannya ditulis ke { $path }.
+window-update-optional = Versi Anda { $version }. Pembaruan ini tidak wajib: ambil sekarang, atau kapan saja.
+window-not-now = Jangan sekarang
+window-go-on = Terus dengarkan
+widget-hide-from-sidebar = Sembunyikan dari bilah samping
+widget-show-in-sidebar = Tampilkan di bilah samping
+widget-pin-speed-dial = Sematkan ke Dengarkan lagi
+widget-unpin-speed-dial = Lepas sematan dari Dengarkan lagi

@@ -387,7 +387,7 @@ settings-listenbrainz-not-a-server = כתובת השרת הזו לא מגיבה 
 # { $language } is the system's language, in its own name.
 settings-language-system = מערכת ({ $language })
 settings-language = שפה
-settings-language-desc = המילים של האפליקציה עצמה. שמות שירים, שמות אומנים והמדפים של YouTube Music מגיעים בשפת פרטי השיר שלמטה.
+settings-language-desc = השפה של התפריטים והכפתורים.
 settings-language-restart-desc = שפת האפליקציה תשתנה מההפעלה הבאה.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

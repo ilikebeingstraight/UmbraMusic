@@ -85,3 +85,5 @@ status-settings-bad-value = 設定ファイル内の「{ $setting }」に、こ�
 status-downloads-moved = 音楽を Umbra フォルダーに移動しました
 status-downloads-moved-but = { $count } 個のファイルは移動できず、以前のフォルダーに残っています
 status-downloads-not-moved = 音楽を移動できませんでした。以前のフォルダーに残っています。
+
+status-upload-premium = 今のところ、このアプリでアップロードした曲を聴くには YouTube Music Premium が必要です

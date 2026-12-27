@@ -70,3 +70,47 @@ dialog-move-downloads-to = Новая папка
 dialog-move-downloads = Переместить в Umbra
 dialog-move-downloads-keep = Оставить старую папку
 dialog-move-downloads-moving = Музыка перемещается…
+
+dialog-clear-history-title = Очистить историю прослушивания?
+dialog-clear-history-body = Удалится всё, что записано о прослушиваниях на этом компьютере, для всех аккаунтов. Отменить это нельзя.
+dialog-add-source-title = Добавить этот источник?
+dialog-add-source = Добавить источник
+dialog-theme-link-title = Установить эту тему?
+dialog-theme-link-body = Umbra скачает тему { $id } из галереи тем и включит её.
+dialog-theme-link-replace = Она заменит установленную тему { $name } с тем же ID.
+dialog-theme-link-install = Установить тему
+dialog-theme-switch-title = Сменить тему?
+dialog-theme-switch-body = Включить встроенную тему { $name }?
+dialog-theme-switch = Включить
+dialog-add-source-body = { $name } ({ $host }) будет получать название и исполнителя треков, которые играют и идут следующими, а также скачиваемых, если включить «Скачивать из источников», и увидит ваш IP-адрес или адрес прокси. Umbra не даёт и не проверяет источники. Добавляйте только те, которым доверяете и которыми вправе пользоваться.
+dialog-lyrics-title = Поиск текста
+dialog-lyrics-field-title = Название
+dialog-lyrics-hint-title = Название трека
+dialog-lyrics-field-artist = Исполнитель
+dialog-lyrics-hint-artist = Имя исполнителя
+dialog-lyrics-field-album = Альбом
+dialog-lyrics-hint-album = Необязательно
+dialog-lyrics-field-duration = Длительность
+dialog-lyrics-hint-duration = например, 3:45
+dialog-lyrics-search = Найти
+dialog-lyrics-import = Из файла…
+dialog-lyrics-searching = Поиск…
+dialog-lyrics-no-results = Текст не найден. Измените название или исполнителя или возьмите из файла.
+dialog-lyrics-import-empty = В этом файле нет подходящего текста.
+dialog-lyrics-import-failed = Не удалось прочитать файл: { $error }
+dialog-lyrics-import-too-large = Файл слишком большой для текста песни (больше { $limit } МБ).
+dialog-lyrics-import-not-utf8 = Файл не в UTF-8 или UTF-16, поэтому текст не прочитать.
+dialog-lyrics-search-failed = Не удалось связаться с сервисами текстов. Проверьте подключение и попробуйте снова.
+dialog-lyrics-file-filter = Тексты песен
+lyrics-source-local-file = Свой файл
+dialog-lyrics-lines = 
+    { $count ->
+        [one] { $count } строка
+        [few] { $count } строки
+        [many] { $count } строк
+       *[other] { $count } строки
+    }
+dialog-export-playlist = Экспорт плейлиста
+dialog-export-csv = Сохранить в CSV…
+dialog-export-json = Сохранить в JSON…
+dialog-export-extension = Для этого формата нужно расширение .{ $extension }.

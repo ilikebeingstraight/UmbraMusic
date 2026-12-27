@@ -94,3 +94,45 @@ ui-custom-order = ترتيب مخصص
 ui-newest-first = الأحدث أولاً
 ui-oldest-first = الأقدم أولاً
 ui-recent = حديثة
+
+ui-play-all = تشغيل الكل
+ui-audio-quality = الصوت
+ui-audio-kbps = { $kbps } kbps
+ui-audio-bits = { $bits } بت
+ui-audio-khz = { $khz } كيلوهرتز
+ui-audio-origin-stream = بث YouTube Music
+ui-audio-origin-premium = بث Premium
+ui-audio-origin-downloaded = منزّلة (.{ $ext })
+ui-audio-origin-podcast = بودكاست
+ui-audio-origin-cached = بث YouTube Music، محفوظ على القرص
+ui-audio-origin-cached-premium = بث Premium، محفوظ على القرص
+ui-audio-origin-source = من { $name }
+ui-audio-more = انقر لمعلومات الأغنية
+ui-duration-seconds = { $seconds } ث
+ui-duration-minutes = { $minutes } د
+ui-duration-minutes-seconds = { $minutes } د و{ $seconds } ث
+ui-duration-hours = { $hours } س
+ui-duration-hours-minutes = { $hours } س و{ $minutes } د
+ui-duration-days = { $days ->
+    [zero] { $days } يوم
+    [one] يوم واحد
+    [two] يومان
+    [few] { $days } أيام
+    [many] { $days } يومًا
+   *[other] { $days } يوم
+    }
+ui-duration-days-hours = { $days ->
+    [zero] { $days } يوم
+    [one] يوم واحد
+    [two] يومان
+    [few] { $days } أيام
+    [many] { $days } يومًا
+   *[other] { $days } يوم
+    }، { $hours } س
+ui-suggested-songs = أغانٍ مقترحة
+ui-suggested-refresh = تحديث
+ui-suggested-add = إضافة إلى هذه القائمة
+ui-hide-song = إخفاء الأغنية
+ui-unhide-song = إظهار الأغنية
+ui-export-playlist = تصدير
+ui-preview-album-cover = عرض غلاف الألبوم

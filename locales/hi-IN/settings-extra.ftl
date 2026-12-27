@@ -19,3 +19,31 @@ extra-shortcuts-blocked = सिस्टम Umbra को शॉर्टकट 
 extra-unavailable-here = यहां उपलब्ध नहीं है
 extra-shortcut-app-conflict = हो सकता है कि कोई अन्य ऐप इसका उपयोग कर रहा हो
 extra-reset = रीसेट करें
+
+extra-shortcut-clear = हटाएँ
+extra-shortcuts-on = पूरे सिस्टम वाले शॉर्टकट इस्तेमाल करें
+extra-shortcuts-focused = सिर्फ़ जब यह विंडो सामने हो
+extra-shortcuts-focused-desc = जब दूसरा ऐप सामने हो, तो ये बटन उसे मिलते हैं। विंडो दिखाने या छिपाने वाला फिर भी चलता है।
+themes-installed = इंस्टॉल की हुई
+themes-remove = हटाएँ
+themes-import = थीम फ़ाइल इंपोर्ट करें
+themes-top = लोगों की सबसे पसंदीदा थीम
+themes-browse = सभी थीम देखें
+themes-downloads = 
+    { $count ->
+        [one] { $count } डाउनलोड
+       *[other] { $count } डाउनलोड
+    }
+themes-by-and-downloads = { $name } की · { $downloads }
+themes-link-install = यह थीम इंस्टॉल करें
+themes-applied = { $name } थीम लग गई
+themes-installed-toast = { $name } इंस्टॉल हो गई
+themes-removed = { $name } हटा दी गई
+themes-remove-failed = { $name } नहीं हट पाई
+themes-already-included = { $name } पहले से साथ आती है
+themes-failed-unreachable = थीम साइट तक नहीं पहुँच पाए। कनेक्शन जाँचें और फिर कोशिश करें।
+themes-failed-no-site = साइट से थीम इंस्टॉल करना अभी उपलब्ध नहीं है।
+themes-failed-not-found = वह थीम नहीं मिली। शायद हटा दी गई है।
+themes-failed-newer = इस थीम के लिए Umbra का नया वर्ज़न चाहिए।
+themes-failed-invalid = यह सही थीम फ़ाइल नहीं है।
+themes-failed-save = थीम सेव नहीं हो पाई।

@@ -28,7 +28,7 @@ nav-spotify-popular = Popular songs
 nav-spotify-recent = Recently played
 # The switch over Home, beside "YouTube Music" and "Spotify": both feeds in one.
 nav-feed-mixed = Mixed
-nav-feed-switch = Whose feed Home shows
+nav-feed-switch = What Home shows
 nav-spotify-feed-sign-in = Sign in to Spotify to see your feed here.
 nav-spotify-feed-failed = Couldn't load your Spotify feed
 # Under the Spotify sign-in in Settings › Account.

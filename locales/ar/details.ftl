@@ -38,3 +38,15 @@ backend-channel-not-saved = تعذّر حفظ اختيار القناة
 status-another-channel = قناة أخرى
 audio-no-device = لا يوجد جهاز إخراج صوت
 audio-seek-failed = فشل الانتقال إلى الموضع: { $error }
+
+login-no-browser = لم يُعثر على متصفح يستطيع Umbra فتحه للدخول
+login-browser-failed = { $error }
+login-browser-done = أغلق هذا التبويب وارجع إلى Umbra لإكمال تسجيل الدخول.
+login-browser-not-done = لم يتم تسجيل الدخول. يمكنك إغلاق هذا التبويب.
+login-menu-edit = تحرير
+backend-tool-downloading = ما زال { $name } قيد التنزيل، حاول بعد قليل
+backend-tool-failed = تعذّر تنزيل { $name }
+backend-region = YouTube Music غير متوفر في البلد الذي يأتي منه هذا الاتصال
+backend-bot-check = يطلب Google من هذا الاتصال إثبات أنه ليس روبوتًا، لذلك لا يرد YouTube Music على التطبيق الآن. حاول لاحقًا أو من شبكة أخرى
+backend-own-login = صار لـUmbra تسجيل دخول Google خاص به، فيبقى متصفحك مسجلًا. سجّل الدخول مرة أخرى.
+backend-cookie-no-sapisid = لا يوجد SAPISID في ملفات الارتباط هذه، أي أنها ليست من جلسة مسجلة؛ سجّل الدخول مجددًا

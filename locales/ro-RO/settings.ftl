@@ -438,7 +438,7 @@ settings-listenbrainz-not-a-server = răspunsul serverului nu corespunde API-ulu
 # { $language } is the system's language, in its own name.
 settings-language-system = Sistem ({ $language })
 settings-language = Limbă
-settings-language-desc = Limba interfeței. Titlurile pieselor, numele și secțiunile YouTube Music folosesc limba aleasă mai jos pentru informațiile despre piese.
+settings-language-desc = Limba meniurilor și a butoanelor.
 settings-language-restart-desc = Limba aplicației se schimbă la următoarea pornire.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

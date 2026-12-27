@@ -64,3 +64,35 @@ status-downloads-moved-but = { $count ->
    *[other] { $count } fichiers n’ont pas pu être déplacés et restent dans l’ancien dossier
 }
 status-downloads-not-moved = Votre musique n’a pas pu être déplacée. Elle est toujours dans l’ancien dossier.
+
+status-added-playlists = 
+    { $count ->
+        [one] Ajouté à la playlist
+       *[other] Ajouté à { $count } playlists
+    }
+status-removed-playlists = 
+    { $count ->
+        [one] Retiré de la playlist
+       *[other] Retiré de { $count } playlists
+    }
+status-playlists-updated = Playlists mises à jour
+status-speed-dial-pinned = Épinglé dans Réécouter
+status-speed-dial-unpinned = Détaché de Réécouter
+status-hidden-from-sidebar = Masquée de la barre latérale. Réaffichez-la depuis son menu dans Bibliothèque › Playlists.
+status-upload-premium = les titres importés demandent pour l’instant YouTube Music Premium dans cette appli
+status-monthly-audience = { $count ->
+    [one] { $shown } auditeur par mois
+   *[other] { $shown } auditeurs par mois
+    }
+status-kept-cleaned-up = { $count ->
+    [one] { $count } titre sorti d’une playlist gardée a été supprimé
+   *[other] { $count } titres sortis de playlists gardées ont été supprimés
+    }
+status-settings-exported = Réglages exportés
+status-settings-export-failed = Impossible d’exporter les réglages : { $error }
+status-settings-imported = Réglages importés. Redémarrage…
+status-settings-not-a-settings-file = Ce n’est pas un fichier de réglages de cette appli, ou il est abîmé. Rien n’a changé.
+status-settings-from-newer-app = Ces réglages viennent d’une version plus récente de l’appli. Mettez-la à jour. Rien n’a changé.
+status-settings-file-empty = Ce fichier ne contient aucun réglage. Rien n’a changé.
+status-settings-file-unreadable = Fichier illisible. Rien n’a changé.
+status-settings-bad-value = Ce fichier a une valeur inutilisable pour « { $setting } ». Rien n’a changé.

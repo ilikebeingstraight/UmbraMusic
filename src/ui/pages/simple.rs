@@ -50,8 +50,10 @@ fn more(app: &mut App, ui: &mut Ui, tabs: &[SettingsTab]) {
     ui.add_space(22.0);
     ui.horizontal_wrapped(|ui| {
         ui.spacing_mut().item_spacing = vec2(8.0, 8.0);
-        ui.label(RichText::new(tr!("simple-more")).font(theme::semibold(13.0)).color(theme::text_dim()));
-        ui.add_space(4.0);
+        // As tall as the buttons beside it, so that they stand on one line.
+        let text = widgets::galley(ui, tr!("simple-more"), theme::semibold(13.0), theme::text_dim(), f32::INFINITY);
+        let (rect, _) = ui.allocate_exact_size(vec2(text.size().x + 6.0, 38.0), Sense::hover());
+        ui.painter().galley(pos2(rect.left(), rect.center().y - text.size().y / 2.0), text, theme::text_dim());
         for &tab in tabs {
             if pill(ui, tab.label(), None, false).clicked() {
                 app.settings_more = true;

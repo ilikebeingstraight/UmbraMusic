@@ -158,3 +158,63 @@ transfer-error-no-songs = 该 Spotify 播放列表没有歌曲
 transfer-error-library-sign-in = Spotify 未返回您的音乐库；请重新登录 Spotify
 transfer-error-liked-sign-in = Spotify 未返回喜欢的歌曲；请重新登录 Spotify
 transfer-error-expired = 您的 Spotify 登录已过期。请重新登录 Spotify
+
+transfer-start-batch = 开始 { $count } 个转移
+transfer-batch-destination = 每个播放列表会单独建一个私享播放列表。Spotify 的“已点赞的歌曲”会进入 YouTube Music 的“赞过的歌”。
+transfer-batch-sequence = 转移逐个进行，遇到需要核对的匹配会暂停。
+transfer-batch-pending = { $count ->
+   *[other] { $count } 个转移排队中
+    }
+transfer-pick-song = 点一首歌即可选用。
+transfer-open-playlist-part = 打开第 { $part } 部分
+transfer-batch-complete = 批量转移完成
+sync-title = 同步的播放列表
+sync-keep = 保持同步
+sync-keep-desc = 以后在 Spotify 上添加的歌，这里也会加上。
+sync-check-now = 立即检查
+sync-open-playlist = 打开播放列表
+sync-stop = 停止同步
+sync-review = 核对
+sync-use-sign-in = 使用当前登录
+sync-other-sign-in = 用另一个 YouTube Music 登录创建
+sync-checking = 正在检查 Spotify…
+sync-up-to-date = 已是最新
+sync-never-checked = 还没检查过
+sync-checked-now = 刚刚检查过
+sync-checked-minutes = { $count } 分钟前检查过
+sync-checked-hours = { $count ->
+   *[other] { $count } 小时前检查过
+    }
+sync-checked-days = { $count ->
+   *[other] { $count } 天前检查过
+    }
+sync-added = { $count ->
+   *[other] 添加了 { $count } 首歌
+    }
+sync-to-review = { $count ->
+   *[other] { $count } 首新歌需要看一下
+    }
+sync-nothing-to-review = 没有等待核对的歌
+sync-error-other-account = 这个播放列表是用另一个 YouTube Music 登录同步的
+sync-paused-sign-in = 已暂停 · 请重新登录 Spotify
+sync-unreadable = 读不到：Spotify 播放列表已删除或设为私享
+sync-playlist-gone = YouTube Music 播放列表已删除
+sync-needs-you = 需要看一下
+sync-notice = { $count ->
+   *[other] 往 { $name } 添加了 { $count } 首歌
+    }
+sync-auto = 检查同步的播放列表
+sync-auto-desc = 应用打开时查找 Spotify 上的新歌。
+sync-auto-off = 关闭
+sync-auto-start = 应用启动时
+sync-auto-hours = 每 6 小时
+sync-remove = Spotify 上删掉的歌也移除
+sync-removed = { $count ->
+   *[other] 移除了 { $count } 首歌
+    }
+sync-notice-removed = { $count ->
+   *[other] 从 { $name } 移除了 { $count } 首歌
+    }
+sync-error-empty = Spotify 返回了空的播放列表，所以什么都没移除
+sync-error-remove = 无法从 YouTube Music 播放列表移除歌曲
+sync-tag = 从 Spotify 同步

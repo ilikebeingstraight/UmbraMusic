@@ -19,3 +19,30 @@ extra-shortcuts-blocked = Sistem tidak mengizinkan Umbra memasang pintasan.
 extra-unavailable-here = Tidak tersedia di sini
 extra-shortcut-app-conflict = Mungkin digunakan oleh aplikasi lain
 extra-reset = Atur ulang
+
+extra-shortcut-clear = Hapus
+extra-shortcuts-on = Pakai pintasan untuk seluruh sistem
+extra-shortcuts-focused = Hanya saat jendela ini di depan
+extra-shortcuts-focused-desc = Saat aplikasi lain di depan, tombol ini milik aplikasi itu. Tampilkan atau sembunyikan jendela tetap berfungsi.
+themes-installed = Terpasang
+themes-remove = Hapus
+themes-import = Impor file tema
+themes-top = Tema teratas dari komunitas
+themes-browse = Lihat semua tema
+themes-downloads = 
+    { $count ->
+       *[other] { $count } unduhan
+    }
+themes-by-and-downloads = oleh { $name } · { $downloads }
+themes-link-install = Pasang tema ini
+themes-applied = Tema { $name } dipakai
+themes-installed-toast = { $name } dipasang
+themes-removed = { $name } dihapus
+themes-remove-failed = { $name } gagal dihapus
+themes-already-included = { $name } sudah termasuk
+themes-failed-unreachable = Situs tema tidak bisa dijangkau. Periksa koneksi lalu coba lagi.
+themes-failed-no-site = Memasang tema dari situs belum tersedia.
+themes-failed-not-found = Tema itu tidak ditemukan. Mungkin sudah dihapus.
+themes-failed-newer = Tema ini perlu versi Umbra yang lebih baru.
+themes-failed-invalid = Itu bukan file tema yang benar.
+themes-failed-save = Tema gagal disimpan.

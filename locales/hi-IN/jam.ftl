@@ -63,3 +63,11 @@ jam-queue-limit = आपकी कतार भरी हुई है ({ $count
 jam-explicit-skipped = जोड़ा गया एक स्पष्ट गाना { $name } छोड़ दिया गया
 jam-guest-added = { $name } ने “{ $title }” जोड़ा
 jam-guest-queued-next = { $name } अगली पंक्ति में “{ $title }” है
+
+jam-allow-play-now = मेहमानों के गाने तुरंत बजें
+jam-allow-play-now-desc = मेहमान का चलाया गाना सबके लिए तुरंत शुरू होता है। जो चल रहा था वह कतार में उसके पीछे रहता है, इसलिए पिछला गाना दबाने पर वही लौटता है।
+jam-guest-waiting = हर मेहमान के गाने
+jam-guest-waiting-desc = हर मेहमान के एक साथ कितने गाने इंतज़ार में रह सकते हैं।
+jam-guest-waiting-unlimited = कोई सीमा नहीं
+jam-playing-now = जैम में अभी चल रहा है
+jam-guest-played = { $name } ने “{ $title }” चलाया

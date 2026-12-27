@@ -165,3 +165,103 @@ transfer-error-no-songs = قائمة تشغيل Spotify هذه لا تحتوي �
 transfer-error-library-sign-in = لم يُعد Spotify مكتبتك؛ سجّل الدخول إلى Spotify مجدداً
 transfer-error-liked-sign-in = لم يُعد Spotify الأغاني المعجب بها؛ سجّل الدخول إلى Spotify مجدداً
 transfer-error-expired = انتهت صلاحية تسجيل الدخول إلى Spotify. سجّل الدخول إلى Spotify مجدداً
+
+transfer-start-batch = بدء عمليات النقل ({ $count })
+transfer-batch-destination = تحصل كل قائمة على قائمة خاصة منفصلة. تذهب الأغاني المعجب بها في Spotify إلى المعجب بها في YouTube Music.
+transfer-batch-sequence = تجري عمليات النقل واحدة تلو الأخرى، وتتوقف عندما تحتاج مطابقة إلى مراجعة.
+transfer-batch-pending = { $count ->
+    [zero] لا عمليات نقل منتظرة
+    [one] عملية نقل واحدة منتظرة
+    [two] عمليتا نقل منتظرتان
+    [few] { $count } عمليات نقل منتظرة
+    [many] { $count } عملية نقل منتظرة
+   *[other] { $count } عملية نقل منتظرة
+    }
+transfer-pick-song = انقر أغنية لاستخدامها.
+transfer-open-playlist-part = فتح الجزء { $part }
+transfer-batch-complete = اكتملت كل عمليات النقل
+sync-title = القوائم المتزامنة
+sync-keep = إبقاء المزامنة
+sync-keep-desc = الأغاني المضافة لاحقًا في Spotify تُضاف هنا أيضًا.
+sync-check-now = الفحص الآن
+sync-open-playlist = فتح القائمة
+sync-stop = إيقاف المزامنة
+sync-review = مراجعة
+sync-use-sign-in = استخدام هذا الدخول
+sync-other-sign-in = أُنشئت بتسجيل دخول YouTube Music آخر
+sync-checking = جارٍ فحص Spotify…
+sync-up-to-date = محدّثة
+sync-never-checked = لم تُفحص بعد
+sync-checked-now = فُحصت الآن
+sync-checked-minutes = فُحصت قبل { $count } د
+sync-checked-hours = { $count ->
+    [zero] فُحصت قبل { $count } ساعة
+    [one] فُحصت قبل ساعة
+    [two] فُحصت قبل ساعتين
+    [few] فُحصت قبل { $count } ساعات
+    [many] فُحصت قبل { $count } ساعة
+   *[other] فُحصت قبل { $count } ساعة
+    }
+sync-checked-days = { $count ->
+    [zero] فُحصت قبل { $count } يوم
+    [one] فُحصت أمس
+    [two] فُحصت قبل يومين
+    [few] فُحصت قبل { $count } أيام
+    [many] فُحصت قبل { $count } يومًا
+   *[other] فُحصت قبل { $count } يوم
+    }
+sync-added = { $count ->
+    [zero] لم تُضف أغانٍ
+    [one] أُضيفت أغنية واحدة
+    [two] أُضيفت أغنيتان
+    [few] أُضيفت { $count } أغانٍ
+    [many] أُضيفت { $count } أغنية
+   *[other] أُضيفت { $count } أغنية
+    }
+sync-to-review = { $count ->
+    [zero] لا أغانٍ جديدة للمراجعة
+    [one] أغنية جديدة تحتاج إلى نظرة
+    [two] أغنيتان جديدتان تحتاجان إلى نظرة
+    [few] { $count } أغانٍ جديدة تحتاج إلى نظرة
+    [many] { $count } أغنية جديدة تحتاج إلى نظرة
+   *[other] { $count } أغنية جديدة تحتاج إلى نظرة
+    }
+sync-nothing-to-review = لا أغانٍ تنتظر المراجعة
+sync-error-other-account = تمت مزامنة هذه القائمة بتسجيل دخول YouTube Music آخر
+sync-paused-sign-in = متوقفة · سجّل الدخول إلى Spotify مجددًا
+sync-unreadable = تتعذّر قراءتها: قائمة Spotify حُذفت أو صارت خاصة
+sync-playlist-gone = حُذفت قائمة YouTube Music
+sync-needs-you = تحتاج إلى نظرة
+sync-notice = { $count ->
+    [zero] لم تُضف أغانٍ إلى { $name }
+    [one] أُضيفت أغنية واحدة إلى { $name }
+    [two] أُضيفت أغنيتان إلى { $name }
+    [few] أُضيفت { $count } أغانٍ إلى { $name }
+    [many] أُضيفت { $count } أغنية إلى { $name }
+   *[other] أُضيفت { $count } أغنية إلى { $name }
+    }
+sync-auto = فحص القوائم المتزامنة
+sync-auto-desc = يبحث عن أغانٍ جديدة في Spotify ما دام التطبيق مفتوحًا.
+sync-auto-off = متوقف
+sync-auto-start = عند بدء التطبيق
+sync-auto-hours = كل 6 ساعات
+sync-remove = إزالة الأغاني المحذوفة من Spotify
+sync-removed = { $count ->
+    [zero] لم تُزل أغانٍ
+    [one] أُزيلت أغنية واحدة
+    [two] أُزيلت أغنيتان
+    [few] أُزيلت { $count } أغانٍ
+    [many] أُزيلت { $count } أغنية
+   *[other] أُزيلت { $count } أغنية
+    }
+sync-notice-removed = { $count ->
+    [zero] لم تُزل أغانٍ من { $name }
+    [one] أُزيلت أغنية واحدة من { $name }
+    [two] أُزيلت أغنيتان من { $name }
+    [few] أُزيلت { $count } أغانٍ من { $name }
+    [many] أُزيلت { $count } أغنية من { $name }
+   *[other] أُزيلت { $count } أغنية من { $name }
+    }
+sync-error-empty = أرجع Spotify قائمة فارغة، فلم يُزل شيء
+sync-error-remove = تعذّرت إزالة الأغاني من قائمة YouTube Music
+sync-tag = متزامنة من Spotify

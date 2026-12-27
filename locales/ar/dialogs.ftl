@@ -75,3 +75,49 @@ dialog-move-downloads-to = المجلد الجديد
 dialog-move-downloads = نقل إلى Umbra
 dialog-move-downloads-keep = إبقاء المجلد القديم
 dialog-move-downloads-moving = جارٍ نقل الموسيقى…
+
+dialog-clear-history-title = مسح سجل الاستماع؟
+dialog-clear-history-body = يُحذف كل ما سُجّل من تشغيل على هذا الحاسوب، لكل الحسابات. لا يمكن التراجع.
+dialog-add-source-title = إضافة هذا المصدر؟
+dialog-add-source = إضافة المصدر
+dialog-theme-link-title = تثبيت هذه السمة؟
+dialog-theme-link-body = سينزّل Umbra السمة { $id } من معرض السمات ويبدّل إليها.
+dialog-theme-link-replace = ستحل محل سمتك المثبتة { $name } التي لها المعرّف نفسه.
+dialog-theme-link-install = تثبيت السمة
+dialog-theme-switch-title = تبديل السمة؟
+dialog-theme-switch-body = التبديل إلى السمة المدمجة { $name }؟
+dialog-theme-switch = تبديل
+dialog-add-source-body = سيُرسل إلى { $name } ({ $host }) عنوان وفنان الأغاني التي تشغّلها والتالية، وكذلك التي تنزّلها إذا فعّلت «التنزيل من المصادر»، ويمكنه رؤية عنوان IP الخاص بك أو عنوان البروكسي. لا يوفّر Umbra المصادر ولا يفحصها. أضف فقط ما تثق به ويحق لك استخدامه.
+dialog-lyrics-title = البحث عن الكلمات
+dialog-lyrics-field-title = العنوان
+dialog-lyrics-hint-title = عنوان الأغنية
+dialog-lyrics-field-artist = الفنّان
+dialog-lyrics-hint-artist = اسم الفنّان
+dialog-lyrics-field-album = الألبوم
+dialog-lyrics-hint-album = اختياري
+dialog-lyrics-field-duration = المدة
+dialog-lyrics-hint-duration = مثل 3:45
+dialog-lyrics-search = بحث
+dialog-lyrics-import = استيراد ملف…
+dialog-lyrics-searching = جارٍ البحث…
+dialog-lyrics-no-results = لم يتم العثور على كلمات. غيّر العنوان أو الفنّان، أو استورد ملفًا.
+dialog-lyrics-import-empty = لا يحتوي هذا الملف على كلمات صالحة.
+dialog-lyrics-import-failed = تعذّرت قراءة الملف: { $error }
+dialog-lyrics-import-too-large = هذا الملف كبير جدًا على الكلمات (أكثر من { $limit } ميغابايت).
+dialog-lyrics-import-not-utf8 = الملف ليس نص UTF-8 أو UTF-16، فلا يمكن قراءته ككلمات.
+dialog-lyrics-search-failed = تعذّر الوصول إلى خدمات الكلمات. تحقق من اتصالك وحاول مجددًا.
+dialog-lyrics-file-filter = الكلمات
+lyrics-source-local-file = ملف من الجهاز
+dialog-lyrics-lines = 
+    { $count ->
+        [zero] { $count } سطر
+        [one] سطر واحد
+        [two] سطران
+        [few] { $count } أسطر
+        [many] { $count } سطرًا
+       *[other] { $count } سطر
+    }
+dialog-export-playlist = تصدير قائمة التشغيل
+dialog-export-csv = حفظ بصيغة CSV…
+dialog-export-json = حفظ بصيغة JSON…
+dialog-export-extension = استخدم الامتداد .{ $extension } لهذه الصيغة.

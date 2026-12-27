@@ -61,3 +61,44 @@ dialog-move-downloads-to = 新文件夹
 dialog-move-downloads = 移到 Umbra
 dialog-move-downloads-keep = 保留旧文件夹
 dialog-move-downloads-moving = 正在移动你的音乐…
+
+dialog-clear-history-title = 清除收听记录？
+dialog-clear-history-body = 这台电脑上记下的所有账号的播放记录都会删除，删除后无法恢复。
+dialog-add-source-title = 添加这个来源？
+dialog-add-source = 添加来源
+dialog-theme-link-title = 安装这个主题？
+dialog-theme-link-body = Umbra 会从主题库下载主题 { $id } 并换上。
+dialog-theme-link-replace = 它会替换你已安装的主题 { $name }，两者 ID 相同。
+dialog-theme-link-install = 安装主题
+dialog-theme-switch-title = 更换主题？
+dialog-theme-switch-body = 换成内置主题 { $name }？
+dialog-theme-switch = 更换
+dialog-add-source-body = { $name }（{ $host }）会收到你播放的和接下来要播的歌的歌名和歌手（如果开启“从来源下载”，还包括下载的歌），并能看到你的 IP 地址（用代理时是代理的地址）。Umbra 不提供也不审查来源。只添加你信任并有权使用的来源。
+dialog-lyrics-title = 搜索歌词
+dialog-lyrics-field-title = 歌名
+dialog-lyrics-hint-title = 歌曲名称
+dialog-lyrics-field-artist = 歌手
+dialog-lyrics-hint-artist = 歌手名
+dialog-lyrics-field-album = 专辑
+dialog-lyrics-hint-album = 选填
+dialog-lyrics-field-duration = 时长
+dialog-lyrics-hint-duration = 例如 3:45
+dialog-lyrics-search = 搜索
+dialog-lyrics-import = 导入文件…
+dialog-lyrics-searching = 正在搜索…
+dialog-lyrics-no-results = 没找到歌词。改改歌名或歌手，或导入文件。
+dialog-lyrics-import-empty = 这个文件里没有可用的歌词。
+dialog-lyrics-import-failed = 无法读取文件：{ $error }
+dialog-lyrics-import-too-large = 这个文件太大，不像歌词（超过 { $limit } MB）。
+dialog-lyrics-import-not-utf8 = 这个文件不是 UTF-8 或 UTF-16 文本，无法当歌词读取。
+dialog-lyrics-search-failed = 连不上歌词服务。请检查网络后再试。
+dialog-lyrics-file-filter = 歌词
+lyrics-source-local-file = 本地文件
+dialog-lyrics-lines = 
+    { $count ->
+       *[other] { $count } 行
+    }
+dialog-export-playlist = 导出播放列表
+dialog-export-csv = 另存为 CSV…
+dialog-export-json = 另存为 JSON…
+dialog-export-extension = 这种格式请使用 .{ $extension } 扩展名。

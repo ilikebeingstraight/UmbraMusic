@@ -63,3 +63,11 @@ jam-queue-limit = В вашей очереди уже { $count }. Добавьт
 jam-explicit-skipped = Трек с пометкой E от { $name } пропущен
 jam-guest-added = { $name } добавил(а) «{ $title }»
 jam-guest-queued-next = { $name } поставил(а) «{ $title }» следующим
+
+jam-allow-play-now = Треки гостей играют сразу
+jam-allow-play-now-desc = Трек, включённый гостем, сразу играет у всех. Прежний остаётся за ним в очереди, и «Предыдущий трек» вернёт к нему.
+jam-guest-waiting = Треков на гостя
+jam-guest-waiting-desc = Сколько треков может ждать в очереди у каждого гостя.
+jam-guest-waiting-unlimited = Без ограничений
+jam-playing-now = Сейчас играет в сеансе
+jam-guest-played = { $name } включает «{ $title }»

@@ -19,3 +19,33 @@ extra-shortcuts-blocked = Система не разрешила Umbra заре�
 extra-unavailable-here = Здесь недоступно
 extra-shortcut-app-conflict = Возможно, занято другим приложением
 extra-reset = Сбросить
+
+extra-shortcut-clear = Убрать
+extra-shortcuts-on = Клавиши во всей системе
+extra-shortcuts-focused = Только когда это окно впереди
+extra-shortcuts-focused-desc = Когда впереди другое приложение, эти клавиши получает оно. «Показать или скрыть окно» всё равно работает.
+themes-installed = Установленные
+themes-remove = Удалить
+themes-import = Добавить тему из файла
+themes-top = Лучшие темы от пользователей
+themes-browse = Все темы
+themes-downloads = 
+    { $count ->
+        [one] { $count } скачивание
+        [few] { $count } скачивания
+        [many] { $count } скачиваний
+       *[other] { $count } скачивания
+    }
+themes-by-and-downloads = от { $name } · { $downloads }
+themes-link-install = Установить эту тему
+themes-applied = Тема { $name } включена
+themes-installed-toast = Установлено: { $name }
+themes-removed = Удалено: { $name }
+themes-remove-failed = Не удалось удалить { $name }
+themes-already-included = { $name } уже есть в приложении
+themes-failed-unreachable = Сайт тем недоступен. Проверьте подключение и попробуйте снова.
+themes-failed-no-site = Установка тем с сайта пока недоступна.
+themes-failed-not-found = Тема не найдена. Возможно, её удалили.
+themes-failed-newer = Этой теме нужна более новая версия Umbra.
+themes-failed-invalid = Это не файл темы.
+themes-failed-save = Не удалось сохранить тему.

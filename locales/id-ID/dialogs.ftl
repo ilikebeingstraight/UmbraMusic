@@ -60,3 +60,44 @@ dialog-move-downloads-to = Folder baru
 dialog-move-downloads = Pindahkan ke Umbra
 dialog-move-downloads-keep = Tetap pakai folder lama
 dialog-move-downloads-moving = Memindahkan musikmu…
+
+dialog-clear-history-title = Hapus riwayat mendengarkan?
+dialog-clear-history-body = Semua catatan putar di komputer ini dihapus, untuk semua akun. Tidak bisa dibatalkan.
+dialog-add-source-title = Tambah sumber ini?
+dialog-add-source = Tambah sumber
+dialog-theme-link-title = Pasang tema ini?
+dialog-theme-link-body = Umbra akan mengunduh tema { $id } dari galeri tema lalu memakainya.
+dialog-theme-link-replace = Tema ini mengganti tema { $name } yang terpasang, karena ID-nya sama.
+dialog-theme-link-install = Pasang tema
+dialog-theme-switch-title = Ganti tema?
+dialog-theme-switch-body = Ganti ke tema bawaan { $name }?
+dialog-theme-switch = Ganti
+dialog-add-source-body = { $name } ({ $host }) akan dikirimi judul dan artis lagu yang Anda putar dan yang berikutnya, juga lagu yang Anda unduh kalau Unduh dari sumber dinyalakan, dan bisa melihat alamat IP Anda, atau alamat proxy kalau Anda memakainya. Umbra tidak menyediakan atau memeriksa sumber. Tambahkan hanya yang Anda percaya dan berhak Anda pakai.
+dialog-lyrics-title = Cari lirik
+dialog-lyrics-field-title = Judul
+dialog-lyrics-hint-title = Judul lagu
+dialog-lyrics-field-artist = Artis
+dialog-lyrics-hint-artist = Nama artis
+dialog-lyrics-field-album = Album
+dialog-lyrics-hint-album = Boleh kosong
+dialog-lyrics-field-duration = Durasi
+dialog-lyrics-hint-duration = mis. 3:45
+dialog-lyrics-search = Cari
+dialog-lyrics-import = Impor file…
+dialog-lyrics-searching = Mencari…
+dialog-lyrics-no-results = Lirik tidak ditemukan. Coba ubah judul atau artis, atau impor file.
+dialog-lyrics-import-empty = File itu tidak berisi lirik yang bisa dipakai.
+dialog-lyrics-import-failed = Gagal membaca file: { $error }
+dialog-lyrics-import-too-large = File itu terlalu besar untuk lirik (lebih dari { $limit } MB).
+dialog-lyrics-import-not-utf8 = File itu bukan teks UTF-8 atau UTF-16, jadi tidak bisa dibaca sebagai lirik.
+dialog-lyrics-search-failed = Layanan lirik tidak bisa dijangkau. Periksa koneksi lalu coba lagi.
+dialog-lyrics-file-filter = Lirik
+lyrics-source-local-file = File sendiri
+dialog-lyrics-lines = 
+    { $count ->
+       *[other] { $count } baris
+    }
+dialog-export-playlist = Ekspor playlist
+dialog-export-csv = Simpan sebagai CSV…
+dialog-export-json = Simpan sebagai JSON…
+dialog-export-extension = Pakai akhiran file .{ $extension } untuk format ini.

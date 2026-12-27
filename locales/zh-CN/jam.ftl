@@ -63,3 +63,11 @@ jam-queue-limit = 您的队列已满 ({ $count })。播放一首歌曲后添加�
 jam-explicit-skipped = 已添加跳过一首露骨歌曲 { $name }
 jam-guest-added = { $name } 添加了“{ $title }”
 jam-guest-queued-next = { $name } 接下来排队“{ $title }”
+
+jam-allow-play-now = 客人点的歌马上播放
+jam-allow-play-now-desc = 客人点播的歌马上为所有人播放。原来在播的歌排在它后面，按“上一首”可以回去。
+jam-guest-waiting = 每位客人的歌曲数
+jam-guest-waiting-desc = 每位客人最多可以同时排几首歌。
+jam-guest-waiting-unlimited = 不限
+jam-playing-now = 一起听中正在播放
+jam-guest-played = { $name } 播放了“{ $title }”

@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = dat serveradres antwoordt niet als de Liste
 # { $language } is the system's language, in its own name.
 settings-language-system = Systeem ({ $language })
 settings-language = Taal
-settings-language-desc = Taal van de app. Titels, namen en secties van YouTube Music gebruiken de hieronder gekozen taal voor nummerinformatie.
+settings-language-desc = De taal van de menu's en knoppen.
 settings-language-restart-desc = De taal verandert de volgende keer dat je de app opent.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

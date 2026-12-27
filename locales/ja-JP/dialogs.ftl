@@ -97,3 +97,13 @@ dialog-move-downloads-to = 新しいフォルダー
 dialog-move-downloads = Umbra に移動
 dialog-move-downloads-keep = 以前のフォルダーを使う
 dialog-move-downloads-moving = 音楽を移動しています…
+
+dialog-clear-history-title = 再生履歴を消しますか？
+dialog-clear-history-body = このパソコンに記録した全アカウントの再生をすべて削除します。元に戻せません。
+dialog-theme-link-title = このテーマをインストールしますか？
+dialog-theme-link-body = テーマ { $id } をテーマ一覧からダウンロードして切り替えます。
+dialog-theme-link-replace = 同じ ID のインストール済みテーマ { $name } が置き換わります。
+dialog-theme-link-install = テーマをインストール
+dialog-theme-switch-title = テーマを切り替えますか？
+dialog-theme-switch-body = 内蔵テーマ { $name } に切り替えますか？
+dialog-theme-switch = 切り替える

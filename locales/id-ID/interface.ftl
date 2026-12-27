@@ -92,3 +92,37 @@ ui-custom-order = Urutan khusus
 ui-newest-first = Terbaru lebih dahulu
 ui-oldest-first = Terlama lebih dahulu
 ui-recent = Baru-baru ini
+
+ui-play-all = Putar semua
+ui-resume = Lanjutkan
+ui-resume-from = Lanjutkan dari { $title }
+ui-audio-quality = Audio
+ui-audio-kbps = { $kbps } kbps
+ui-audio-bits = { $bits }-bit
+ui-audio-khz = { $khz } kHz
+ui-audio-origin-stream = Streaming YouTube Music
+ui-audio-origin-premium = Streaming Premium
+ui-audio-origin-downloaded = Diunduh (.{ $ext })
+ui-audio-origin-podcast = Podcast
+ui-audio-origin-cached = Streaming YouTube Music, disimpan di disk
+ui-audio-origin-cached-premium = Streaming Premium, disimpan di disk
+ui-audio-origin-source = Dari { $name }
+ui-audio-more = Klik untuk info lagu
+ui-duration-seconds = { $seconds } dtk
+ui-duration-minutes = { $minutes } mnt
+ui-duration-minutes-seconds = { $minutes } mnt, { $seconds } dtk
+ui-duration-hours = { $hours } jam
+ui-duration-hours-minutes = { $hours } jam, { $minutes } mnt
+ui-duration-days = { $days ->
+   *[other] { $days } hari
+    }
+ui-duration-days-hours = { $days ->
+   *[other] { $days } hari
+    }, { $hours } jam
+ui-suggested-songs = Lagu yang disarankan
+ui-suggested-refresh = Muat ulang
+ui-suggested-add = Tambah ke playlist ini
+ui-hide-song = Sembunyikan lagu
+ui-unhide-song = Tampilkan lagu
+ui-export-playlist = Ekspor
+ui-preview-album-cover = Lihat sampul album

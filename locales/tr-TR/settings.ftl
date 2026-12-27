@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = bu sunucu adresi ListenBrainz API’si gibi
 # { $language } is the system's language, in its own name.
 settings-language-system = Sistem ({ $language })
 settings-language = Dil
-settings-language-desc = Uygulama arayüzünün dili. Şarkı adları, isimler ve YouTube Music bölümleri aşağıda seçilen şarkı bilgisi dilinde gösterilir.
+settings-language-desc = Menülerin ve düğmelerin dili.
 settings-language-restart-desc = Dil değişikliği, uygulamayı yeniden açtığınızda uygulanır.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

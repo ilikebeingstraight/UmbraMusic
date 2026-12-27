@@ -19,3 +19,31 @@ extra-shortcuts-blocked = Le système n’a pas autorisé Umbra à configurer le
 extra-unavailable-here = Indisponible ici
 extra-shortcut-app-conflict = Peut-être utilisé par une autre application
 extra-reset = Réinitialiser
+
+extra-shortcut-clear = Effacer
+extra-shortcuts-on = Raccourcis dans tout le système
+extra-shortcuts-focused = Seulement quand cette fenêtre est devant
+extra-shortcuts-focused-desc = Quand une autre appli est devant, elle reçoit ces touches. Afficher ou masquer la fenêtre marche toujours.
+themes-installed = Installés
+themes-remove = Retirer
+themes-import = Importer un fichier de thème
+themes-top = Meilleurs thèmes de la communauté
+themes-browse = Voir tous les thèmes
+themes-downloads = 
+    { $count ->
+        [one] { $count } téléchargement
+       *[other] { $count } téléchargements
+    }
+themes-by-and-downloads = par { $name } · { $downloads }
+themes-link-install = Installer ce thème
+themes-applied = Thème { $name } appliqué
+themes-installed-toast = { $name } installé
+themes-removed = { $name } retiré
+themes-remove-failed = Impossible de retirer { $name }
+themes-already-included = { $name } est déjà inclus
+themes-failed-unreachable = Site des thèmes injoignable. Vérifiez votre connexion et réessayez.
+themes-failed-no-site = L’installation de thèmes depuis le site n’est pas encore possible.
+themes-failed-not-found = Thème introuvable. Il a peut-être été retiré.
+themes-failed-newer = Ce thème demande une version plus récente d’Umbra.
+themes-failed-invalid = Ce n’est pas un fichier de thème valide.
+themes-failed-save = Impossible d’enregistrer le thème.

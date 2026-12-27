@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = 해당 서버 주소가 ListenBrainz API처
 # { $language } is the system's language, in its own name.
 settings-language-system = 시스템 언어 ({ $language })
 settings-language = 언어
-settings-language-desc = 앱 인터페이스의 언어입니다. 노래 제목, 이름, YouTube Music 콘텐츠는 아래에서 선택한 노래 정보 언어로 표시됩니다.
+settings-language-desc = 메뉴와 버튼에 쓰이는 언어입니다.
 settings-language-restart-desc = 앱을 다시 시작하면 새 언어가 적용됩니다.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

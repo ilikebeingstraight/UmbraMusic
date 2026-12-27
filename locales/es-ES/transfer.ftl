@@ -161,3 +161,71 @@ transfer-error-no-songs = Esa lista de Spotify no tiene canciones
 transfer-error-library-sign-in = Spotify no devolvió tu biblioteca; vuelve a iniciar sesión en Spotify
 transfer-error-liked-sign-in = Spotify no devolvió Canciones que te gustan; vuelve a iniciar sesión en Spotify
 transfer-error-expired = Tu sesión de Spotify ha caducado. Vuelve a iniciar sesión en Spotify
+
+transfer-start-batch = Empezar { $count } traspasos
+transfer-batch-destination = Cada lista va a su propia lista privada. Tus canciones favoritas de Spotify van a Música que te gusta de YouTube Music.
+transfer-batch-sequence = Los traspasos van de uno en uno y se pausan si hay que revisar algo.
+transfer-batch-pending = { $count ->
+    [one] 1 traspaso en espera
+   *[other] { $count } traspasos en espera
+    }
+transfer-pick-song = Haz clic en una canción para usarla.
+transfer-open-playlist-part = Abrir parte { $part }
+transfer-batch-complete = Traspasos terminados
+sync-title = Listas sincronizadas
+sync-keep = Mantener sincronizada
+sync-keep-desc = Lo que se añada después en Spotify también se añade aquí.
+sync-check-now = Revisar ahora
+sync-open-playlist = Abrir la lista
+sync-stop = Dejar de sincronizar
+sync-review = Revisar
+sync-use-sign-in = Usar esta sesión
+sync-other-sign-in = Hecha con otra sesión de YouTube Music
+sync-checking = Revisando Spotify…
+sync-up-to-date = Al día
+sync-never-checked = aún sin revisar
+sync-checked-now = revisada ahora mismo
+sync-checked-minutes = revisada hace { $count } min
+sync-checked-hours = { $count ->
+    [one] revisada hace 1 hora
+   *[other] revisada hace { $count } horas
+    }
+sync-checked-days = { $count ->
+    [one] revisada ayer
+   *[other] revisada hace { $count } días
+    }
+sync-added = { $count ->
+    [one] 1 canción añadida
+   *[other] { $count } canciones añadidas
+    }
+sync-to-review = { $count ->
+    [one] 1 canción nueva por revisar
+   *[other] { $count } canciones nuevas por revisar
+    }
+sync-nothing-to-review = No hay canciones por revisar
+sync-error-other-account = Esta lista se sincronizó con otra sesión de YouTube Music
+sync-paused-sign-in = En pausa · inicia sesión en Spotify otra vez
+sync-unreadable = No se puede leer: la lista de Spotify se borró o ahora es privada
+sync-playlist-gone = La lista de YouTube Music se borró
+sync-needs-you = Por revisar
+sync-notice = { $count ->
+    [one] 1 canción añadida a { $name }
+   *[other] { $count } canciones añadidas a { $name }
+    }
+sync-auto = Revisar listas sincronizadas
+sync-auto-desc = Busca canciones nuevas en Spotify mientras la app está abierta.
+sync-auto-off = Desactivado
+sync-auto-start = Al abrir la app
+sync-auto-hours = Cada 6 horas
+sync-remove = Quitar lo que se quite en Spotify
+sync-removed = { $count ->
+    [one] 1 canción quitada
+   *[other] { $count } canciones quitadas
+    }
+sync-notice-removed = { $count ->
+    [one] 1 canción quitada de { $name }
+   *[other] { $count } canciones quitadas de { $name }
+    }
+sync-error-empty = Spotify devolvió una lista vacía, así que no se quitó nada
+sync-error-remove = No se pudieron quitar canciones de la lista de YouTube Music
+sync-tag = Sincronizada desde Spotify

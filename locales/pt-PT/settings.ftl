@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = esse endereço de servidor não responde co
 # { $language } is the system's language, in its own name.
 settings-language-system = Sistema ({ $language })
 settings-language = Idioma
-settings-language-desc = As palavras do próprio app. Títulos de músicas, nomes e secções do YouTube Music vêm como o YouTube Music envia.
+settings-language-desc = O idioma dos menus e botões.
 settings-language-restart-desc = A aplicação muda de idioma no seguinte início.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

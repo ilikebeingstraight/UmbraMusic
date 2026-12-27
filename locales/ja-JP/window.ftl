@@ -65,3 +65,8 @@ palette-actions = 操作
 palette-title = コマンドパレット
 palette-search = ページ、設定、プレイリスト、操作を検索
 palette-search-for = 「{ $query }」を検索
+
+ui-loud = 大きめ
+window-update-optional = 今はバージョン { $version } です。この更新は任意です。今でも後でも大丈夫です。
+window-not-now = 後で
+window-go-on = 聴き続ける

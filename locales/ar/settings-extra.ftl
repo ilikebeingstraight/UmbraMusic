@@ -21,3 +21,33 @@ extra-shortcut-app-conflict = قد يستخدم تطبيق آخر هذا الا�
 extra-reset = إعادة ضبط
 extra-shortcut-clear = مسح
 extra-shortcuts-on = استخدام اختصارات على مستوى النظام
+
+extra-shortcuts-focused = فقط عندما تكون هذه النافذة في المقدمة
+extra-shortcuts-focused-desc = عندما يكون تطبيق آخر في المقدمة، تذهب هذه المفاتيح إليه. «إظهار النافذة أو إخفاؤها» يبقى يعمل.
+themes-installed = المثبتة
+themes-remove = إزالة
+themes-import = استيراد ملف سمة
+themes-top = أفضل سمات المجتمع
+themes-browse = تصفح كل السمات
+themes-downloads = 
+    { $count ->
+        [zero] { $count } تنزيل
+        [one] تنزيل واحد
+        [two] تنزيلان
+        [few] { $count } تنزيلات
+        [many] { $count } تنزيلًا
+       *[other] { $count } تنزيل
+    }
+themes-by-and-downloads = من { $name } · { $downloads }
+themes-link-install = تثبيت هذه السمة
+themes-applied = تم تطبيق السمة { $name }
+themes-installed-toast = تم تثبيت { $name }
+themes-removed = تمت إزالة { $name }
+themes-remove-failed = تعذّرت إزالة { $name }
+themes-already-included = { $name } موجودة بالفعل
+themes-failed-unreachable = تعذّر الوصول إلى موقع السمات. تحقق من اتصالك وحاول مجددًا.
+themes-failed-no-site = تثبيت السمات من الموقع غير متاح بعد.
+themes-failed-not-found = لم يتم العثور على السمة. ربما أُزيلت.
+themes-failed-newer = تحتاج هذه السمة إلى إصدار أحدث من Umbra.
+themes-failed-invalid = هذا ليس ملف سمة صالحًا.
+themes-failed-save = تعذّر حفظ السمة.

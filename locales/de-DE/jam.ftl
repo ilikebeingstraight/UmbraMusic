@@ -63,3 +63,11 @@ jam-queue-limit = Deine Warteschlange ist voll ({ $count }). Füge einen Titel h
 jam-explicit-skipped = Ein expliziter Titel von { $name } wurde übersprungen
 jam-guest-added = { $name } hat „{ $title }“ hinzugefügt
 jam-guest-queued-next = { $name } hat „{ $title }“ als Nächstes eingereiht
+
+jam-allow-play-now = Titel von Gästen starten sofort
+jam-allow-play-now-desc = Spielt ein Gast einen Titel, startet er sofort für alle. Der vorherige bleibt dahinter in der Warteschlange, „Zurück“ führt wieder zu ihm.
+jam-guest-waiting = Titel pro Gast
+jam-guest-waiting-desc = Wie viele Titel jeder Gast gleichzeitig warten lassen kann.
+jam-guest-waiting-unlimited = Unbegrenzt
+jam-playing-now = Läuft gerade in der Hörsession
+jam-guest-played = { $name } hat „{ $title }“ gestartet

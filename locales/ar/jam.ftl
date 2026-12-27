@@ -63,3 +63,11 @@ jam-queue-limit = قائمة الانتظار ممتلئة ({ $count }). أضف 
 jam-explicit-skipped = تم تخطي أغنية ذات محتوى صريح أضافها { $name }
 jam-guest-added = أضاف { $name } «{ $title }»
 jam-guest-queued-next = أضاف { $name } «{ $title }» لتُشغَّل تالياً
+
+jam-allow-play-now = أغاني الضيوف تبدأ فورًا
+jam-allow-play-now-desc = الأغنية التي يشغّلها ضيف تبدأ فورًا عند الجميع. تبقى السابقة خلفها في قائمة الانتظار، فيرجع إليها زر «الأغنية السابقة».
+jam-guest-waiting = أغانٍ لكل ضيف
+jam-guest-waiting-desc = عدد الأغاني المنتظرة المسموح لكل ضيف.
+jam-guest-waiting-unlimited = بلا حد
+jam-playing-now = قيد التشغيل الآن في الجلسة
+jam-guest-played = شغّل { $name } «{ $title }»

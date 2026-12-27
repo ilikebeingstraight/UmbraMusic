@@ -38,3 +38,15 @@ backend-channel-not-saved = No se pudo guardar la elección de canal
 status-another-channel = otro canal
 audio-no-device = Ningún dispositivo de salida de audio
 audio-seek-failed = No se pudo cambiar la posición: { $error }
+
+login-no-browser = no se encontró ningún navegador que Umbra pueda abrir
+login-browser-failed = { $error }
+login-browser-done = Ya puedes cerrar esta pestaña y volver a Umbra para terminar de entrar.
+login-browser-not-done = No se inició sesión. Puedes cerrar esta pestaña.
+login-menu-edit = Editar
+backend-tool-downloading = { $name } aún se está descargando; prueba en un momento
+backend-tool-failed = no se pudo descargar { $name }
+backend-region = YouTube Music no está disponible en el país desde el que te conectas
+backend-bot-check = Google pide a esta conexión que demuestre que no es un robot, y YouTube Music no responde a la app por ahora. Prueba más tarde o desde otra red
+backend-own-login = Ahora Umbra usa su propio inicio de sesión de Google, así tu navegador sigue conectado. Inicia sesión una vez más.
+backend-cookie-no-sapisid = a estas cookies les falta SAPISID, así que no son de una sesión iniciada; vuelve a iniciar sesión

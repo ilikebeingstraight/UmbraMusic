@@ -160,3 +160,63 @@ transfer-error-no-songs = Playlist Spotify tersebut tidak memiliki lagu
 transfer-error-library-sign-in = Spotify tidak memuat koleksi Anda; silakan masuk kembali ke Spotify
 transfer-error-liked-sign-in = Spotify tidak memuat Lagu yang Disukai; silakan masuk kembali ke Spotify
 transfer-error-expired = Sesi masuk Spotify Anda telah berakhir. Silakan masuk kembali ke Spotify
+
+transfer-start-batch = Mulai { $count } transfer
+transfer-batch-destination = Tiap playlist mendapat playlist pribadi sendiri. Lagu yang disukai di Spotify masuk ke lagu yang disukai di YouTube Music.
+transfer-batch-sequence = Transfer berjalan satu per satu dan berhenti kalau ada padanan yang perlu dicek.
+transfer-batch-pending = { $count ->
+   *[other] { $count } transfer antre
+    }
+transfer-pick-song = Klik lagu untuk memakainya.
+transfer-open-playlist-part = Buka bagian { $part }
+transfer-batch-complete = Semua transfer selesai
+sync-title = Playlist tersinkron
+sync-keep = Tetap sinkron
+sync-keep-desc = Lagu yang nanti ditambahkan di Spotify juga ditambahkan di sini.
+sync-check-now = Cek sekarang
+sync-open-playlist = Buka playlist
+sync-stop = Hentikan sinkron
+sync-review = Periksa
+sync-use-sign-in = Pakai akun ini
+sync-other-sign-in = Dibuat dengan akun YouTube Music lain
+sync-checking = Mengecek Spotify…
+sync-up-to-date = Sudah terbaru
+sync-never-checked = belum dicek
+sync-checked-now = baru saja dicek
+sync-checked-minutes = dicek { $count } menit lalu
+sync-checked-hours = { $count ->
+   *[other] dicek { $count } jam lalu
+    }
+sync-checked-days = { $count ->
+   *[other] dicek { $count } hari lalu
+    }
+sync-added = { $count ->
+   *[other] { $count } lagu ditambahkan
+    }
+sync-to-review = { $count ->
+   *[other] { $count } lagu baru perlu dicek
+    }
+sync-nothing-to-review = Tidak ada lagu yang menunggu dicek
+sync-error-other-account = Playlist ini disinkronkan dengan akun YouTube Music lain
+sync-paused-sign-in = Dijeda · masuk ke Spotify lagi
+sync-unreadable = Tidak bisa dibaca: playlist Spotify dihapus atau dijadikan pribadi
+sync-playlist-gone = Playlist YouTube Music sudah dihapus
+sync-needs-you = Perlu dicek
+sync-notice = { $count ->
+   *[other] { $count } lagu ditambahkan ke { $name }
+    }
+sync-auto = Cek playlist tersinkron
+sync-auto-desc = Mencari lagu baru di Spotify selama aplikasi terbuka.
+sync-auto-off = Mati
+sync-auto-start = Saat aplikasi dibuka
+sync-auto-hours = Setiap 6 jam
+sync-remove = Hapus lagu yang dihapus di Spotify
+sync-removed = { $count ->
+   *[other] { $count } lagu dihapus
+    }
+sync-notice-removed = { $count ->
+   *[other] { $count } lagu dihapus dari { $name }
+    }
+sync-error-empty = Spotify mengirim playlist kosong, jadi tidak ada yang dihapus
+sync-error-remove = Lagu gagal dihapus dari playlist YouTube Music
+sync-tag = Disinkron dari Spotify

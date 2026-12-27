@@ -58,3 +58,17 @@ palette-actions = Acciones
 palette-title = Paleta de comandos
 palette-search = Busca páginas, ajustes, listas y acciones
 palette-search-for = Buscar «{ $query }»
+
+ui-loud = Alto
+window-mac-settings = Ajustes…
+window-mac-window = Ventana
+window-mac-close = Cerrar
+window-startup-error-title = Umbra no se pudo abrir
+window-startup-error-log = Los detalles están en { $path }.
+window-update-optional = Tienes la { $version }. Esta actualización es opcional: instálala ahora o cuando quieras.
+window-not-now = Ahora no
+window-go-on = Seguir escuchando
+widget-hide-from-sidebar = Ocultar de la barra lateral
+widget-show-in-sidebar = Ver en la barra lateral
+widget-pin-speed-dial = Fijar en Volver a escuchar
+widget-unpin-speed-dial = Quitar de Volver a escuchar

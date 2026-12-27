@@ -84,3 +84,51 @@ status-downloads-moved-but = { $count ->
    *[other] تعذّر نقل { $count } ملف، وما زالت في المجلد القديم
 }
 status-downloads-not-moved = تعذّر نقل الموسيقى. ما زالت في المجلد القديم.
+
+status-added-playlists = 
+    { $count ->
+        [zero] لم تُضف إلى أي قائمة
+        [one] أُضيفت إلى قائمة التشغيل
+        [two] أُضيفت إلى قائمتين
+        [few] أُضيفت إلى { $count } قوائم
+        [many] أُضيفت إلى { $count } قائمة
+       *[other] أُضيفت إلى { $count } قائمة
+    }
+status-removed-playlists = 
+    { $count ->
+        [zero] لم تُزل من أي قائمة
+        [one] أُزيلت من قائمة التشغيل
+        [two] أُزيلت من قائمتين
+        [few] أُزيلت من { $count } قوائم
+        [many] أُزيلت من { $count } قائمة
+       *[other] أُزيلت من { $count } قائمة
+    }
+status-playlists-updated = تم تحديث قوائم التشغيل
+status-speed-dial-pinned = ثُبّتت في «الاستماع مجددًا»
+status-speed-dial-unpinned = أُلغي تثبيتها من «الاستماع مجددًا»
+status-hidden-from-sidebar = أُخفيت من الشريط الجانبي. أظهرها من قائمتها في «المكتبة › قوائم التشغيل».
+status-upload-premium = الأغاني المرفوعة تحتاج حاليًا إلى YouTube Music Premium في هذا التطبيق
+status-monthly-audience = { $count ->
+    [zero] { $shown } مستمع شهريًا
+    [one] { $shown } مستمع شهريًا
+    [two] { $shown } مستمعان شهريًا
+    [few] { $shown } مستمعين شهريًا
+    [many] { $shown } مستمعًا شهريًا
+   *[other] { $shown } مستمع شهريًا
+    }
+status-kept-cleaned-up = { $count ->
+    [zero] لم تُحذف أي أغنية
+    [one] حُذفت أغنية واحدة أُزيلت من قائمة منزّلة
+    [two] حُذفت أغنيتان أُزيلتا من قوائم منزّلة
+    [few] حُذفت { $count } أغانٍ أُزيلت من قوائم منزّلة
+    [many] حُذفت { $count } أغنية أُزيلت من قوائم منزّلة
+   *[other] حُذفت { $count } أغنية أُزيلت من قوائم منزّلة
+    }
+status-settings-exported = تم تصدير الإعدادات
+status-settings-export-failed = تعذّر تصدير الإعدادات: { $error }
+status-settings-imported = تم استيراد الإعدادات. جارٍ إعادة التشغيل…
+status-settings-not-a-settings-file = هذا ليس ملف إعدادات من هذا التطبيق، أو أنه تالف. لم يتغير شيء.
+status-settings-from-newer-app = هذه الإعدادات من إصدار أحدث من التطبيق. حدّثه أولًا. لم يتغير شيء.
+status-settings-file-empty = لا توجد إعدادات في هذا الملف. لم يتغير شيء.
+status-settings-file-unreadable = تعذّرت قراءة الملف. لم يتغير شيء.
+status-settings-bad-value = في الملف قيمة لا يستطيع التطبيق استخدامها لـ«{ $setting }». لم يتغير شيء.

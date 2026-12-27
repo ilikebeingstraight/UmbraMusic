@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = ця адреса сервера не ві�
 # { $language } is the system's language, in its own name.
 settings-language-system = Як у системі ({ $language })
 settings-language = Мова
-settings-language-desc = Мова інтерфейсу програми. Назви пісень, імена та розділи YouTube Music відображаються мовою, вибраною нижче в налаштуваннях даних про пісні.
+settings-language-desc = Мова меню та кнопок.
 settings-language-restart-desc = Мова зміниться під час наступного запуску застосунку.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

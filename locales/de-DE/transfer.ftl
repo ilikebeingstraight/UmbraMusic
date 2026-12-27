@@ -161,3 +161,71 @@ transfer-error-no-songs = Diese Spotify-Playlist enthält keine Titel
 transfer-error-library-sign-in = Spotify hat deine Mediathek nicht geliefert. Melde dich erneut bei Spotify an
 transfer-error-liked-sign-in = Spotify hat deine gelikten Titel nicht geliefert. Melde dich erneut bei Spotify an
 transfer-error-expired = Deine Spotify-Anmeldung ist abgelaufen. Melde dich erneut bei Spotify an
+
+transfer-start-batch = { $count } Übertragungen starten
+transfer-batch-destination = Jede Playlist bekommt eine eigene private Playlist. „Gefällt mir“-Titel aus Spotify kommen zu „Gefällt mir“ in YouTube Music.
+transfer-batch-sequence = Übertragungen laufen nacheinander und pausieren, wenn du einen Treffer prüfen musst.
+transfer-batch-pending = { $count ->
+    [one] { $count } Übertragung wartet
+   *[other] { $count } Übertragungen warten
+    }
+transfer-pick-song = Klicke auf einen Titel, um ihn zu nehmen.
+transfer-open-playlist-part = Teil { $part } öffnen
+transfer-batch-complete = Alle Übertragungen fertig
+sync-title = Synchronisierte Playlists
+sync-keep = Synchron halten
+sync-keep-desc = Später auf Spotify hinzugefügte Titel kommen auch hierher.
+sync-check-now = Jetzt prüfen
+sync-open-playlist = Playlist öffnen
+sync-stop = Sync beenden
+sync-review = Prüfen
+sync-use-sign-in = Diese Anmeldung nutzen
+sync-other-sign-in = Mit anderer YouTube-Music-Anmeldung erstellt
+sync-checking = Spotify wird geprüft…
+sync-up-to-date = Aktuell
+sync-never-checked = noch nicht geprüft
+sync-checked-now = gerade geprüft
+sync-checked-minutes = vor { $count } Minuten geprüft
+sync-checked-hours = { $count ->
+    [one] vor { $count } Stunde geprüft
+   *[other] vor { $count } Stunden geprüft
+    }
+sync-checked-days = { $count ->
+    [one] gestern geprüft
+   *[other] vor { $count } Tagen geprüft
+    }
+sync-added = { $count ->
+    [one] { $count } Titel hinzugefügt
+   *[other] { $count } Titel hinzugefügt
+    }
+sync-to-review = { $count ->
+    [one] { $count } neuer Titel zum Prüfen
+   *[other] { $count } neue Titel zum Prüfen
+    }
+sync-nothing-to-review = Keine Titel zum Prüfen
+sync-error-other-account = Diese Playlist wurde mit einer anderen YouTube-Music-Anmeldung synchronisiert
+sync-paused-sign-in = Pausiert · bei Spotify neu anmelden
+sync-unreadable = Nicht lesbar: Die Spotify-Playlist wurde gelöscht oder ist privat
+sync-playlist-gone = Die YouTube-Music-Playlist wurde gelöscht
+sync-needs-you = Bitte prüfen
+sync-notice = { $count ->
+    [one] { $count } Titel zu { $name } hinzugefügt
+   *[other] { $count } Titel zu { $name } hinzugefügt
+    }
+sync-auto = Synchronisierte Playlists prüfen
+sync-auto-desc = Sucht nach neuen Titeln auf Spotify, solange die App offen ist.
+sync-auto-off = Aus
+sync-auto-start = Beim Start der App
+sync-auto-hours = Alle 6 Stunden
+sync-remove = Auf Spotify entfernte Titel entfernen
+sync-removed = { $count ->
+    [one] { $count } Titel entfernt
+   *[other] { $count } Titel entfernt
+    }
+sync-notice-removed = { $count ->
+    [one] { $count } Titel aus { $name } entfernt
+   *[other] { $count } Titel aus { $name } entfernt
+    }
+sync-error-empty = Spotify hat eine leere Playlist geliefert, darum wurde nichts entfernt
+sync-error-remove = Titel nicht aus der YouTube-Music-Playlist entfernt
+sync-tag = Aus Spotify

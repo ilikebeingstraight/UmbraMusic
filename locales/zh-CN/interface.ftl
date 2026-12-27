@@ -92,3 +92,37 @@ ui-custom-order = 定制订单
 ui-newest-first = 最新的在前
 ui-oldest-first = 最旧的在前
 ui-recent = 最近
+
+ui-play-all = 全部播放
+ui-resume = 继续
+ui-resume-from = 从“{ $title }”继续
+ui-audio-quality = 音频
+ui-audio-kbps = { $kbps } kbps
+ui-audio-bits = { $bits } 位
+ui-audio-khz = { $khz } kHz
+ui-audio-origin-stream = YouTube Music 在线播放
+ui-audio-origin-premium = Premium 在线播放
+ui-audio-origin-downloaded = 已下载（.{ $ext }）
+ui-audio-origin-podcast = 播客
+ui-audio-origin-cached = YouTube Music 在线播放，已存在本机
+ui-audio-origin-cached-premium = Premium 在线播放，已存在本机
+ui-audio-origin-source = 来自 { $name }
+ui-audio-more = 点击查看歌曲信息
+ui-duration-seconds = { $seconds } 秒
+ui-duration-minutes = { $minutes } 分钟
+ui-duration-minutes-seconds = { $minutes } 分 { $seconds } 秒
+ui-duration-hours = { $hours } 小时
+ui-duration-hours-minutes = { $hours } 小时 { $minutes } 分钟
+ui-duration-days = { $days ->
+   *[other] { $days } 天
+    }
+ui-duration-days-hours = { $days ->
+   *[other] { $days } 天
+    } { $hours } 小时
+ui-suggested-songs = 推荐歌曲
+ui-suggested-refresh = 换一批
+ui-suggested-add = 添加到此播放列表
+ui-hide-song = 隐藏歌曲
+ui-unhide-song = 取消隐藏歌曲
+ui-export-playlist = 导出
+ui-preview-album-cover = 预览专辑封面

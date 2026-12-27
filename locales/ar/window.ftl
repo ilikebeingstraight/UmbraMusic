@@ -66,3 +66,14 @@ palette-actions = الإجراءات
 palette-title = لوحة الأوامر
 palette-search = البحث في الصفحات والإعدادات وقوائم التشغيل والإجراءات
 palette-search-for = البحث عن «{ $query }»
+
+ui-loud = عالٍ
+window-startup-error-title = تعذّر فتح Umbra
+window-startup-error-log = كُتبت التفاصيل في { $path }.
+window-update-optional = لديك { $version }. هذا التحديث اختياري: حدّث الآن أو متى شئت.
+window-not-now = ليس الآن
+window-go-on = متابعة الاستماع
+widget-hide-from-sidebar = إخفاء من الشريط الجانبي
+widget-show-in-sidebar = إظهار في الشريط الجانبي
+widget-pin-speed-dial = تثبيت في «الاستماع مجددًا»
+widget-unpin-speed-dial = إلغاء التثبيت من «الاستماع مجددًا»

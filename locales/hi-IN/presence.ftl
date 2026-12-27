@@ -42,3 +42,5 @@ discord-preview-paused = रुकने पर कार्ड छिपा र
 discord-preview-buttons = केवल अन्य लोग ही बटन देखते हैं।
 discord-listening-to = { $name } सुन रहा हूँ
 discord-listen-on-youtube = YouTube Music पर सुनें
+
+discord-status-both-desc = आपके नाम के नीचे दोनों लाइनें “लाइन 1 - लाइन 2” की तरह दिखती हैं। प्रोफ़ाइल कार्ड की पहली लाइन में भी दोनों दिखती हैं।

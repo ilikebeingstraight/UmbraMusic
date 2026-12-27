@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = ที่อยู่เซิร์ฟเ�
 # { $language } is the system's language, in its own name.
 settings-language-system = ตามระบบ ({ $language })
 settings-language = ภาษา
-settings-language-desc = ภาษาของแอป ชื่อเพลง ชื่อศิลปิน และหมวดหมู่ YouTube Music ใช้ภาษาของข้อมูลเพลงที่เลือกด้านล่าง
+settings-language-desc = ภาษาของเมนูและปุ่ม
 settings-language-restart-desc = ภาษาจะเปลี่ยนเมื่อเปิดแอปครั้งถัดไป
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

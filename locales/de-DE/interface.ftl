@@ -92,3 +92,39 @@ ui-custom-order = Eigene Reihenfolge
 ui-newest-first = Neueste zuerst
 ui-oldest-first = Älteste zuerst
 ui-recent = Zuletzt verwendet
+
+ui-play-all = Alle abspielen
+ui-resume = Fortsetzen
+ui-resume-from = Weiter ab { $title }
+ui-audio-quality = Ton
+ui-audio-kbps = { $kbps } kbit/s
+ui-audio-bits = { $bits } Bit
+ui-audio-khz = { $khz } kHz
+ui-audio-origin-stream = Von YouTube Music
+ui-audio-origin-premium = Premium-Stream
+ui-audio-origin-downloaded = Heruntergeladen (.{ $ext })
+ui-audio-origin-podcast = Podcast
+ui-audio-origin-cached = Von YouTube Music, gespeichert
+ui-audio-origin-cached-premium = Premium-Stream, gespeichert
+ui-audio-origin-source = Von { $name }
+ui-audio-more = Klicken für Infos zum Titel
+ui-duration-seconds = { $seconds } Sek.
+ui-duration-minutes = { $minutes } Min.
+ui-duration-minutes-seconds = { $minutes } Min., { $seconds } Sek.
+ui-duration-hours = { $hours } Std.
+ui-duration-hours-minutes = { $hours } Std., { $minutes } Min.
+ui-duration-days = { $days ->
+    [one] { $days } Tag
+   *[other] { $days } Tage
+    }
+ui-duration-days-hours = { $days ->
+    [one] { $days } Tag
+   *[other] { $days } Tage
+    }, { $hours } Std.
+ui-suggested-songs = Vorgeschlagene Titel
+ui-suggested-refresh = Neu laden
+ui-suggested-add = Zu dieser Playlist
+ui-hide-song = Titel ausblenden
+ui-unhide-song = Titel einblenden
+ui-export-playlist = Exportieren
+ui-preview-album-cover = Cover ansehen

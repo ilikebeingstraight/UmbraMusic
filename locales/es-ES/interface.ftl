@@ -92,3 +92,39 @@ ui-custom-order = Orden personalizado
 ui-newest-first = Más recientes primero
 ui-oldest-first = Más antiguas primero
 ui-recent = Recientes
+
+ui-play-all = Reproducir todo
+ui-resume = Continuar
+ui-resume-from = Seguir desde { $title }
+ui-audio-quality = Audio
+ui-audio-kbps = { $kbps } kbps
+ui-audio-bits = { $bits } bits
+ui-audio-khz = { $khz } kHz
+ui-audio-origin-stream = Desde YouTube Music
+ui-audio-origin-premium = Calidad Premium
+ui-audio-origin-downloaded = Descargada (.{ $ext })
+ui-audio-origin-podcast = Pódcast
+ui-audio-origin-cached = Desde YouTube Music, guardada
+ui-audio-origin-cached-premium = Calidad Premium, guardada
+ui-audio-origin-source = De { $name }
+ui-audio-more = Clic para ver datos de la canción
+ui-duration-seconds = { $seconds } s
+ui-duration-minutes = { $minutes } min
+ui-duration-minutes-seconds = { $minutes } min y { $seconds } s
+ui-duration-hours = { $hours } h
+ui-duration-hours-minutes = { $hours } h y { $minutes } min
+ui-duration-days = { $days ->
+    [one] 1 día
+   *[other] { $days } días
+    }
+ui-duration-days-hours = { $days ->
+    [one] 1 día
+   *[other] { $days } días
+    }, { $hours } h
+ui-suggested-songs = Canciones sugeridas
+ui-suggested-refresh = Actualizar
+ui-suggested-add = Añadir a esta lista
+ui-hide-song = Ocultar canción
+ui-unhide-song = Volver a mostrar
+ui-export-playlist = Exportar
+ui-preview-album-cover = Ver portada

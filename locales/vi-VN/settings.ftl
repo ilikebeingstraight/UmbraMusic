@@ -376,7 +376,7 @@ settings-listenbrainz-not-a-server = địa chỉ máy chủ đó không phản 
 # { $language } is the system's language, in its own name.
 settings-language-system = Theo hệ thống ({ $language })
 settings-language = Ngôn ngữ
-settings-language-desc = Ngôn ngữ giao diện ứng dụng. Tên bài hát, tên nghệ sĩ và các mục YouTube Music dùng ngôn ngữ thông tin bài hát được chọn bên dưới.
+settings-language-desc = Ngôn ngữ của menu và nút bấm.
 settings-language-restart-desc = Ngôn ngữ mới sẽ được áp dụng khi mở lại ứng dụng.
 
 ## Song info: the language and country YouTube Music answers in. Separate from Language above.

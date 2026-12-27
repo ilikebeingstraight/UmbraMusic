@@ -61,3 +61,35 @@ status-downloads-moved-but = { $count ->
    *[other] { $count } Dateien konnten nicht verschoben werden und liegen weiterhin im alten Ordner
 }
 status-downloads-not-moved = Deine Musik konnte nicht verschoben werden. Sie liegt weiterhin im alten Ordner.
+
+status-added-playlists = 
+    { $count ->
+        [one] Zur Playlist hinzugefügt
+       *[other] Zu { $count } Playlists hinzugefügt
+    }
+status-removed-playlists = 
+    { $count ->
+        [one] Aus Playlist entfernt
+       *[other] Aus { $count } Playlists entfernt
+    }
+status-playlists-updated = Playlists geändert
+status-speed-dial-pinned = An „Erneut anhören“ angeheftet
+status-speed-dial-unpinned = Von „Erneut anhören“ gelöst
+status-hidden-from-sidebar = In der Seitenleiste ausgeblendet. Über das Menü unter Mediathek › Playlists zeigst du sie wieder.
+status-upload-premium = hochgeladene Titel brauchen in dieser App vorerst YouTube Music Premium
+status-monthly-audience = { $count ->
+    [one] { $shown } Hörer im Monat
+   *[other] { $shown } Hörer im Monat
+    }
+status-kept-cleaned-up = { $count ->
+    [one] { $count } Titel gelöscht, der aus einer geladenen Playlist verschwand
+   *[other] { $count } Titel gelöscht, die aus geladenen Playlists verschwanden
+    }
+status-settings-exported = Einstellungen exportiert
+status-settings-export-failed = Einstellungen nicht exportiert: { $error }
+status-settings-imported = Einstellungen importiert. Neustart…
+status-settings-not-a-settings-file = Das ist keine Einstellungsdatei dieser App oder sie ist beschädigt. Nichts wurde geändert.
+status-settings-from-newer-app = Diese Einstellungen stammen aus einer neueren Version der App. Aktualisiere sie zuerst. Nichts wurde geändert.
+status-settings-file-empty = Diese Datei enthält keine Einstellungen. Nichts wurde geändert.
+status-settings-file-unreadable = Datei nicht gelesen. Nichts wurde geändert.
+status-settings-bad-value = Die Datei hat für „{ $setting }“ einen Wert, den die App nicht nutzen kann. Nichts wurde geändert.
