@@ -310,7 +310,7 @@ settings-higher = Higher
 
 settings-mode-desc-windows = Light or dark pages, in any theme. System follows Windows' app mode. Now playing stays dark, over the album art.
 settings-mode-desc = Light or dark pages, in any theme. System follows your system's setting. Now playing stays dark, over the album art.
-settings-mode = Mode
+settings-mode = Light or dark
 settings-accent-desc-file = Follows the colors in theme.conf: the accent, the text and, if you like, the background. Save the file and the app follows in a couple of seconds. wallust or pywal can write it too.
 settings-accent-desc-windows = The theme's color, your Windows accent color, a color file, or one you pick.
 settings-accent-desc = The theme's color, a color file, or one you pick.
