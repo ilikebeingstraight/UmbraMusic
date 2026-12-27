@@ -17,6 +17,8 @@ use crate::theme::{self, icon};
 use crate::transfer::{Feed, Lists, listen};
 use crate::ytm::{Scope, Spelling};
 
+mod simple;
+
 const CARD: f32 = 180.0;
 const CARD_WIDE: f32 = 320.0;
 
@@ -2560,9 +2562,16 @@ fn spotify_library(app: &mut App, ui: &mut Ui, lists: &Lists, now: f64) {
 
 // ------------------------------------------------------------------ settings
 
-/// Settings' categories, listed in groups down the side of its sheet.
+/// Settings' categories, listed down the side of its sheet: the simple ones (`SIMPLE`), and
+/// under Advanced those with everything there is, in groups.
 #[derive(Clone, Copy, PartialEq, Eq, Default)]
 pub(super) enum SettingsTab {
+    EasySound,
+    EasyLyrics,
+    EasyLook,
+    EasyHome,
+    EasyDownloads,
+    EasyApp,
     Playback,
     Sound,
     Equalizer,
@@ -2606,7 +2615,10 @@ mod tab_icons {
 }
 
 impl SettingsTab {
-    /// In the order they're listed.
+    const SIMPLE: [Self; 8] =
+        [Self::Account, Self::EasySound, Self::EasyLyrics, Self::EasyLook, Self::EasyHome, Self::EasyDownloads, Self::EasyApp, Self::About];
+
+    /// Those with everything on them, in the order they're listed.
     pub(super) const ALL: [Self; 18] = [
         Self::Playback,
         Self::Sound,
@@ -2628,23 +2640,27 @@ impl SettingsTab {
         Self::About,
     ];
 
-    /// The categories under their group's heading.
+    /// The Advanced categories under their group's heading.
     fn groups() -> [(&'static str, &'static [Self]); 4] {
         use SettingsTab::*;
         [
             (tr!("settings-group-listening"), &[Playback, Sound, Equalizer, Lyrics, Videos, Content]),
             (tr!("settings-group-look"), &[Themes, Appearance, Mini, AppIcon]),
-            (tr!("settings-group-accounts"), &[Account, Connections, Discord]),
-            (tr!("settings-group-app"), &[General, Downloads, Shortcuts, Advanced, About]),
+            (tr!("settings-group-accounts"), &[Connections, Discord]),
+            (tr!("settings-group-app"), &[General, Downloads, Shortcuts, Advanced]),
         ]
     }
 
     pub(super) fn label(self) -> &'static str {
         match self {
+            Self::EasySound => tr!("simple-sound"),
+            Self::EasyLook => tr!("simple-look"),
+            Self::EasyHome => tr!("simple-home"),
+            Self::EasyApp => tr!("simple-app"),
             Self::Playback => tr!("settings-playback"),
             Self::Sound => tr!("settings-sound"),
             Self::Equalizer => tr!("settings-equalizer"),
-            Self::Lyrics => tr!("settings-lyrics"),
+            Self::EasyLyrics | Self::Lyrics => tr!("settings-lyrics"),
             Self::Videos => tr!("settings-music-videos"),
             Self::Content => tr!("settings-content-and-ratings"),
             Self::Themes => tr!("settings-themes"),
@@ -2656,9 +2672,9 @@ impl SettingsTab {
             // A name, as its own section has it.
             Self::Discord => "Discord",
             Self::General => tr!("settings-general"),
-            Self::Downloads => tr!("settings-downloads"),
+            Self::EasyDownloads | Self::Downloads => tr!("settings-downloads"),
             Self::Shortcuts => tr!("settings-keyboard-shortcuts"),
-            Self::Advanced => tr!("settings-advanced"),
+            Self::Advanced => tr!("simple-system"),
             Self::About => tr!("settings-about"),
         }
     }
@@ -2667,20 +2683,21 @@ impl SettingsTab {
         use TabIcon::{Glyph, Path};
         match self {
             Self::Playback => Glyph(icon::PLAY),
-            Self::Sound => Glyph(icon::VOLUME_2),
+            Self::EasySound | Self::Sound => Glyph(icon::VOLUME_2),
             Self::Equalizer => Path(tab_icons::SLIDERS),
-            Self::Lyrics => Glyph(icon::MIC_VOCAL),
+            Self::EasyLyrics | Self::Lyrics => Glyph(icon::MIC_VOCAL),
             Self::Videos => Path(tab_icons::CLAPPERBOARD),
             Self::Content => Path(tab_icons::SHIELD),
-            Self::Themes => Path(tab_icons::PALETTE),
+            Self::EasyLook | Self::Themes => Path(tab_icons::PALETTE),
+            Self::EasyHome => Glyph(icon::HOUSE),
             Self::Appearance => Path(tab_icons::PAINTBRUSH),
             Self::Mini => Glyph(icon::PICTURE_IN_PICTURE),
             Self::AppIcon => Path(tab_icons::IMAGE),
             Self::Account => Glyph(icon::CIRCLE_USER),
             Self::Connections => Glyph(icon::LINK),
             Self::Discord => Path(tab_icons::GAMEPAD),
-            Self::General => Glyph(icon::SETTINGS),
-            Self::Downloads => Glyph(icon::DOWNLOAD),
+            Self::EasyApp | Self::General => Glyph(icon::SETTINGS),
+            Self::EasyDownloads | Self::Downloads => Glyph(icon::DOWNLOAD),
             Self::Shortcuts => Path(tab_icons::KEYBOARD),
             Self::Advanced => Path(tab_icons::WRENCH),
             Self::About => Path(tab_icons::INFO),
@@ -2706,6 +2723,10 @@ struct SettingsFilter {
     /// What's shown so far, in this section and on the whole page.
     in_section: usize,
     total: usize,
+    /// On a simple page: the card's rows part themselves (`divider` doesn't), and only the
+    /// rows with these titles are wanted of the page being drawn, without its cards.
+    parts: bool,
+    only: Vec<&'static str>,
 }
 
 thread_local! {
@@ -2758,6 +2779,43 @@ pub(super) fn filtering() -> bool {
     FILTER.with_borrow(|f| !f.words.is_empty())
 }
 
+/// Whether a simple page takes rows from the one being drawn (`simple::lend`).
+fn lending() -> bool {
+    FILTER.with_borrow(|f| !f.only.is_empty())
+}
+
+/// What a setting was called before, or is elsewhere, for the search.
+fn other_names(title: &str) -> &'static str {
+    [
+        (tr!("settings-gapless-playback"), "gapless"),
+        (tr!("settings-crossfade-songs"), "crossfade"),
+        (tr!("settings-crossfade-length"), "crossfade"),
+        (tr!("settings-crossfade-style"), "crossfade"),
+        (tr!("settings-crossfade-when-skipping"), "crossfade"),
+        (tr!("simple-between"), "gapless crossfade"),
+        (tr!("simple-tone"), "equalizer eq bass treble"),
+        (tr!("settings-volume-normalization"), "volume normalization loudness"),
+        (tr!("settings-logarithmic-volume"), "logarithmic volume"),
+        (tr!("settings-headphone-crossfeed"), "crossfeed"),
+        (tr!("settings-romanization"), "romanization romaji pinyin"),
+        (tr!("settings-roman-only"), "romanization"),
+        (tr!("settings-timing-offset"), "timing offset sync"),
+        (tr!("simple-timing"), "timing offset sync delay"),
+        (tr!("settings-lyrics-full-frame-rate"), "refresh rate fps hz"),
+        (tr!("settings-close-to-tray"), "tray background"),
+        (tr!("settings-autostart"), "autostart startup boot"),
+        (tr!("settings-pinned-devices"), "pinned devices"),
+        (tr!("settings-always-show-seek-knob"), "seek knob"),
+        (tr!("settings-use-youtubes-restricted-mode"), "restricted mode"),
+        (tr!("settings-prevent-clipping"), "clipping"),
+        (tr!("settings-song-notifications"), "notifications"),
+        (tr!("settings-zoom"), "zoom scale"),
+    ]
+    .into_iter()
+    .find_map(|(t, names)| (t == title).then_some(names))
+    .unwrap_or_default()
+}
+
 /// Whether what's looked for is in `text`, and it isn't counted as shown.
 fn filter_hit(text: &str) -> bool {
     FILTER.with_borrow(|f| f.words.is_empty() || words_match(&f.words, &f.section, text))
@@ -2766,6 +2824,9 @@ fn filter_hit(text: &str) -> bool {
 /// Whether something described by `text` is shown. In a search it's counted, and set off
 /// from what's above it, as the rows that would have gone between aren't there.
 pub(super) fn filter_show(ui: &mut Ui, text: &str) -> bool {
+    if lending() {
+        return false;
+    }
     if !filtering() {
         return true;
     }
@@ -2962,7 +3023,8 @@ fn settings_body(app: &mut App, ui: &mut Ui, rect: Rect) {
         egui::Frame::new().inner_margin(egui::Margin { left: side, right: side, top: 0, bottom: 0 }).show(ui, |ui| {
             ui.set_width(col);
             if filtering() {
-                for tab in SettingsTab::ALL {
+                let easy = SettingsTab::SIMPLE.into_iter().filter(|t| !SettingsTab::ALL.contains(t));
+                for tab in easy.chain(SettingsTab::ALL) {
                     FILTER.with_borrow_mut(|f| f.tab = tab.label());
                     settings_tab(app, ui, tab);
                 }
@@ -3037,6 +3099,12 @@ fn settings_open(app: &mut App, tab: SettingsTab) {
 
 fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
     match tab {
+        SettingsTab::EasySound => simple::sound(app, ui),
+        SettingsTab::EasyLyrics => simple::lyrics(app, ui),
+        SettingsTab::EasyLook => simple::look(app, ui),
+        SettingsTab::EasyHome => simple::home(app, ui),
+        SettingsTab::EasyDownloads => simple::downloads(app, ui),
+        SettingsTab::EasyApp => simple::umbra(app, ui),
         SettingsTab::Playback => {
             settings_playback(app, ui);
             settings_tempo(app, ui);
@@ -3088,38 +3156,73 @@ fn settings_tab(app: &mut App, ui: &mut Ui, tab: SettingsTab) {
     }
 }
 
-/// The categories under their groups' headings. `chevrons`: a narrow window's list, where
-/// each one opens as a page of its own.
+/// The simple categories, and under Advanced, folded away until it's asked for, the others
+/// in their groups. `chevrons`: a narrow window's list, where each one opens as a page of
+/// its own.
 fn settings_nav(app: &mut App, ui: &mut Ui, chevrons: bool) {
     let accent = app.accent_color();
     let mut pick = None;
+    let open = app.settings_more || !chevrons && !SettingsTab::SIMPLE.contains(&app.settings_tab);
     egui::ScrollArea::vertical().id_salt("settings-nav").auto_shrink(false).show(ui, |ui| {
         ui.spacing_mut().item_spacing.y = 2.0;
         // The picked one's fill, under the rows, gliding from one to the next.
         let pill = ui.painter().add(egui::Shape::Noop);
         let mut picked = None;
-        for (i, (group, tabs)) in SettingsTab::groups().into_iter().enumerate() {
-            let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), if i == 0 { 24.0 } else { 34.0 }), Sense::hover());
-            ui.painter().text(pos2(rect.left() + 10.0, rect.bottom() - 7.0), Align2::LEFT_BOTTOM, group, theme::semibold(12.0), theme::text_faint());
+        let current = app.settings_tab;
+        let mut rows = |ui: &mut Ui, group: &'static str, tabs: &[SettingsTab]| {
             for &tab in tabs {
-                let selected = !chevrons && !filtering() && tab == app.settings_tab;
-                let row = settings_nav_row(ui, tab, selected, chevrons, accent);
+                let selected = !chevrons && !filtering() && tab == current;
+                // Lyrics and Downloads are in both lists: an id of its own for each.
+                let row = ui.push_id(group, |ui| settings_nav_row(ui, tab, selected, chevrons, accent)).inner;
                 if selected {
-                    picked = Some((egui::Id::unique(tab.label()).value(), row.rect));
+                    picked = Some((egui::Id::unique((group, tab.label())).value(), row.rect));
                 }
                 if row.clicked() {
                     pick = Some(tab);
                 }
+            }
+        };
+        ui.add_space(4.0);
+        rows(ui, "", &SettingsTab::SIMPLE);
+        ui.add_space(8.0);
+        let fold = advanced_row(ui, open, chevrons);
+        if open {
+            for (group, tabs) in SettingsTab::groups() {
+                let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 30.0), Sense::hover());
+                ui.painter().text(pos2(rect.left() + 10.0, rect.bottom() - 6.0), Align2::LEFT_BOTTOM, group, theme::semibold(12.0), theme::text_faint());
+                rows(ui, group, tabs);
             }
         }
         if let Some((r, a)) = motion::glide(ui.ctx(), egui::Id::unique("settings-pill"), picked) {
             ui.painter().set(pill, egui::epaint::RectShape::filled(r, theme::corner(8.0), theme::glass(0.09 * a)));
         }
         ui.add_space(10.0);
+        if fold.clicked() {
+            app.settings_more = !open;
+            // Folded away over the page on show, that one goes too.
+            if open && !SettingsTab::SIMPLE.contains(&app.settings_tab) {
+                app.settings_tab = SettingsTab::EasySound;
+            }
+        }
     });
     if let Some(t) = pick {
         settings_open(app, t);
     }
+}
+
+/// What unfolds the categories with everything on them.
+fn advanced_row(ui: &mut Ui, open: bool, tall: bool) -> egui::Response {
+    let (rect, resp) = ui.allocate_exact_size(vec2(ui.available_width(), if tall { 44.0 } else { 32.0 }), Sense::click());
+    let label = tr!("settings-advanced");
+    let resp = named(resp, label).on_hover_cursor(egui::CursorIcon::PointingHand);
+    let h = theme::anim_bool(ui.ctx(), resp.id.with("h"), resp.hovered(), 0.12);
+    ui.painter().rect_filled(rect, theme::corner(8.0), theme::glass(0.03 + 0.04 * h));
+    let color = theme::lerp_color(theme::text_dim(), theme::text(), h);
+    super::vector::lucide(ui, tab_icons::WRENCH, pos2(rect.left() + 20.0, rect.center().y), 16.0, color);
+    widgets::text_at(ui, pos2(rect.left() + 40.0, rect.center().y - 9.0), label, theme::semibold(13.5), color, rect.width() - 72.0);
+    let glyph = if open { icon::CHEVRON_UP } else { icon::CHEVRON_DOWN };
+    widgets::icon_at(ui, pos2(rect.right() - 16.0, rect.center().y), glyph, 15.0, theme::text_faint());
+    resp
 }
 
 fn settings_nav_row(ui: &mut Ui, tab: SettingsTab, selected: bool, chevron: bool, accent: Color32) -> egui::Response {
@@ -4198,7 +4301,11 @@ fn anim_speed_stepper(ui: &mut Ui, v: &mut f32) {
 
 /// Settings › Themes: light or dark, the accent colour, and the themes to pick from.
 fn settings_themes(app: &mut App, ui: &mut Ui) {
-    let was_theme = app.theme_id.clone();
+    settings_colours(app, ui);
+    theme_gallery(app, ui);
+}
+
+fn settings_colours(app: &mut App, ui: &mut Ui) {
     settings_section(ui, tr!("settings-colours"), None, None, |ui| {
         let desc = if cfg!(windows) {
             tr!("settings-mode-desc-windows")
@@ -4282,7 +4389,10 @@ fn settings_themes(app: &mut App, ui: &mut Ui) {
             toggle(ui, &mut app.accent_controls, tr!("settings-accent-coloured-controls"));
         });
     });
+}
 
+fn theme_gallery(app: &mut App, ui: &mut Ui) {
+    let was_theme = app.theme_id.clone();
     // The installed ones first: they're the ones that were asked for.
     installed_themes(app, ui);
     let current = crate::preset::get(&app.theme_id).name.clone();
@@ -4744,7 +4854,7 @@ fn settings_window(app: &mut App, ui: &mut Ui) {
 
 /// Settings › Advanced: how the window's drawn, which takes a restart.
 fn settings_advanced(app: &mut App, ui: &mut Ui) {
-    settings_section(ui, tr!("settings-advanced"), None, None, |ui| {
+    settings_section(ui, tr!("simple-system"), None, None, |ui| {
         if cfg!(target_os = "linux") {
             use super::titlebar::Choice;
             let dir = app.backend.data_dir().to_owned();
@@ -6187,6 +6297,10 @@ pub(super) fn settings_card(ui: &mut Ui, body: impl FnOnce(&mut Ui)) {
 /// A section of Settings: its heading, a line about it, and a card of rows. In a search
 /// it shows only the rows that match, and nothing at all if none do.
 pub(super) fn settings_section(ui: &mut Ui, title: &str, value: Option<&str>, note: Option<&str>, body: impl FnOnce(&mut Ui)) {
+    if lending() {
+        body(ui);
+        return;
+    }
     if !filtering() {
         // The page's own name, above its first card, is already in the header.
         if FILTER.with_borrow(|f| f.tab == title) {
@@ -6235,7 +6349,16 @@ pub(super) fn setting_row_wide(ui: &mut Ui, title: &str, desc: Option<&str>, con
 
 /// A settings row, and its hover response; `None` when a search leaves it out.
 fn setting_row_response(ui: &mut Ui, title: &str, desc: Option<&str>, control_w: f32, control: impl FnOnce(&mut Ui)) -> Option<egui::Response> {
-    if !filter_show(ui, &format!("{title} {}", desc.unwrap_or_default())) {
+    let (lent, parts) = FILTER.with_borrow(|f| (f.only.is_empty() || f.only.contains(&title), f.parts && f.words.is_empty()));
+    if !lent {
+        return None;
+    }
+    if parts {
+        // A simple page's card: every row but the first is parted from the one above.
+        if FILTER.with_borrow_mut(|f| std::mem::replace(&mut f.in_section, 1)) > 0 {
+            divider_line(ui);
+        }
+    } else if !filter_show(ui, &format!("{title} {} {}", desc.unwrap_or_default(), if filtering() { other_names(title) } else { "" })) {
         return None;
     }
     let w = ui.available_width();
@@ -6273,8 +6396,8 @@ fn setting_row_response(ui: &mut Ui, title: &str, desc: Option<&str>, control_w:
 }
 
 pub(super) fn divider(ui: &mut Ui) {
-    // A search has rows left out: each one it shows draws its own.
-    if !filtering() {
+    // A search and a simple page have rows left out: each one that shows draws its own.
+    if !filtering() && !FILTER.with_borrow(|f| f.parts) {
         divider_line(ui);
     }
 }

@@ -18,6 +18,7 @@ mod suggested;
 mod theme_store;
 mod dev;
 mod dialogs;
+mod easy;
 mod find;
 mod hotkeys;
 mod integrations;
@@ -1123,6 +1124,8 @@ pub struct App {
     settings_query: String,
     /// In a narrow window, a category rather than the list of them.
     settings_page: bool,
+    /// Its Advanced categories are unfolded.
+    settings_more: bool,
     palette: palette::Palette,
     fullscreen: bool,
     /// Full screen is the video alone, its controls showing while the pointer moves.
@@ -1830,6 +1833,7 @@ impl App {
             settings_tab: Default::default(),
             settings_query: String::new(),
             settings_page: false,
+            settings_more: false,
             palette: Default::default(),
             // Dev hook: the full screen layout, leaving the window where it is.
             fullscreen: dev_var("YTM_FAKE_FULLSCREEN").is_some(),
