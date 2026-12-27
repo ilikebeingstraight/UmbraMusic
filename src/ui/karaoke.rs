@@ -95,9 +95,10 @@ const SCROLL_EASE: Bezier = Bezier(0.86, 0.0, 0.2, 1.0);
 
 // ------------------------------------------------------------------ theme values
 
-/// `--blyrics-richsync-timing-offset` / `--blyrics-timing-offset`.
-pub const RICHSYNC_OFFSET: f64 = 0.150;
-pub const LINE_OFFSET: f64 = 0.115;
+/// `--blyrics-richsync-timing-offset` / `--blyrics-timing-offset`: 150 and 115 ms there. A little
+/// more here: a word takes a moment to fill and a line to glide in, and either looked late.
+pub const RICHSYNC_OFFSET: f64 = 0.230;
+pub const LINE_OFFSET: f64 = 0.250;
 /// `blyrics-lyric-ending-threshold-s`.
 const ENDING_THRESHOLD: f64 = 0.5;
 const TIME_JUMP: f64 = 0.5;
