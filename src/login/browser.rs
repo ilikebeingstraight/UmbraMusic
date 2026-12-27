@@ -73,8 +73,7 @@ enum Kind {
     Gecko,
 }
 
-/// The browsers here that can be used, the default one first. Those that greet a new profile
-/// with pages of their own, before or over the sign-in, come after all others.
+/// The browsers here that can be used, the default one first.
 fn installed() -> Vec<(PathBuf, Kind)> {
     let mut found: Vec<(PathBuf, Kind)> = Vec::new();
     for exe in default_browser().into_iter().chain(registered(HKEY_CURRENT_USER)).chain(registered(HKEY_LOCAL_MACHINE)) {
@@ -84,13 +83,7 @@ fn installed() -> Vec<(PathBuf, Kind)> {
             found.push((exe, kind));
         }
     }
-    found.sort_by_key(|(exe, _)| greets(exe));
     found
-}
-
-fn greets(exe: &Path) -> bool {
-    let name = exe.file_stem().map(|n| n.to_string_lossy().to_ascii_lowercase()).unwrap_or_default();
-    ["phi", "arc", "dia", "comet", "vivaldi", "opera", "launcher"].contains(&name.as_str())
 }
 
 /// What a browser is made of, by the files beside it (Chromium's are often in a folder named
@@ -212,6 +205,8 @@ impl Window {
                     // a key only that browser holds, so the copy the app takes would stop working
                     // after some hours. Without them it signs in the way it does with Firefox.
                     .arg("--disable-features=DeviceBoundSessions,EnableBoundSessionCredentials")
+                    // Phi's welcome would stand over the sign-in. Others don't know the switch.
+                    .arg("--skip-onboarding")
                     .args(chromium_proxy(&crate::proxy::for_window()));
             }
             Kind::Gecko => {
@@ -500,13 +495,6 @@ mod tests {
 
     fn cookie(domain: &str, name: &str, value: &str) -> Cookie {
         Cookie { domain: domain.into(), path: "/".into(), name: name.into(), value: value.into() }
-    }
-
-    #[test]
-    fn a_browser_with_a_welcome_of_its_own_comes_last() {
-        let mut all = [r"C:\Program Files\Phi Browser\Phi.exe", r"C:\Edge\msedge.exe", r"C:\Program Files\LibreWolf\librewolf.exe"].map(Path::new);
-        all.sort_by_key(|exe| greets(exe));
-        assert_eq!(all.map(|exe| exe.file_name().unwrap().to_str().unwrap()), ["msedge.exe", "librewolf.exe", "Phi.exe"]);
     }
 
     #[test]

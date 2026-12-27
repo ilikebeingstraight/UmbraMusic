@@ -38,7 +38,7 @@ The file isn't signed, so Windows may warn that it doesn't know the publisher. T
 Browsing and search work without an account. For your playlists and likes, go to **Settings › Account**:
 
 - **Sign in to Spotify** opens Spotify's own page in your normal browser. If you're signed in there already, or continue with one of the Google accounts in it, there's nothing to type.
-- **Sign in with Google** opens Google's own page in a separate window of a browser you have, with a profile made just for this, so you type your account once even if you're signed in already. The window closes by itself and the profile is deleted right after.
+- **Sign in with Google** opens Google's own page in a separate window of your browser, with a profile made just for this, so you type your account once even if you're signed in already. The window closes by itself and the profile is deleted right after.
 - **Sign in with cookies** works without that window. The cookies work like a password: never share them.
 - **On macOS and Linux** the button opens a small sign-in window instead.
 
