@@ -1,7 +1,7 @@
 <div align="center">
   <img src="docs/wordmark.png" alt="UMBRA in lit silver letters over dark folds" width="100%">
   <h1>Umbra</h1>
-  <p><strong>YouTube Music in the dark.</strong> A native desktop player with no browser inside.</p>
+  <p><strong>YouTube Music in the dark.</strong> A native player with no browser inside.</p>
 </div>
 
 Umbra is a rebranded, restyled fork of [**Aeri**](https://github.com/grapedjuice/ytm-rs) (formerly ytm-rs) by [grapedjuice](https://github.com/grapedjuice) and its contributors, who built the player underneath. Umbra adds its own look on top.
@@ -19,6 +19,7 @@ Umbra is a rebranded, restyled fork of [**Aeri**](https://github.com/grapedjuice
 - **Its own app.** Umbra keeps its own data and sign-in, so it can sit beside Aeri.
 - **Your feed, or feeds.** Home switches between YouTube Music's feed, Spotify's, and both mixed.
 - **Its own installer.** One file with Umbra's own look puts it on your computer, for you alone and without admin rights.
+- **Settings in plain words.** A few simple pages for what most people change, and everything in detail under Advanced.
 - **Updates when you want them.** Umbra tells you when a new version is out here, and asks before it downloads anything. **Settings › About** also has "Install by itself" and "Don't look".
 
 Everything else is Aeri's: synced karaoke lyrics, playlists, downloads, equalizer, Listen together, Discord Rich Presence and dozens more themes.
@@ -32,6 +33,12 @@ Download `Umbra-Setup` from the [latest release](https://github.com/ilikebeingst
 ![Umbra's installer](docs/installer.png)
 
 The file isn't signed, so Windows may warn that it doesn't know the publisher. The portable zip runs from any folder without installing.
+
+### On Android
+
+For phones with Android 8 or later and a 64-bit processor (arm64). Download `umbra-…-arm64.apk` from the [latest release](https://github.com/ilikebeingstraight/UmbraMusic/releases/latest) on your phone and open it. Android asks once whether your browser may install apps.
+
+It is the same player with screens of its own, home screen widgets and controls in the notification. Its source code is in the [`android` branch](https://github.com/ilikebeingstraight/UmbraMusic/tree/android).
 
 ## Sign in
 
