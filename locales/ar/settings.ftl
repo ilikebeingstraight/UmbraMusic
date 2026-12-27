@@ -45,13 +45,6 @@ settings-not-signed-in = غير مسجّل الدخول
 settings-not-signed-in-desc = سجّل الدخول للحصول على خلاصتك الرئيسية ومكتبتك وإعجاباتك.
 settings-sign-in-with-google = تسجيل الدخول باستخدام Google
 settings-sign-in-finish = أكمل تسجيل الدخول في النافذة التي فُتحت.
-settings-sign-in-with-cookies = تسجيل الدخول باستخدام ملفات تعريف الارتباط
-settings-sign-in-with-cookies-desc = الصق ترويسة Cookie من music.youtube.com في متصفحك.
-settings-paste-cookies = الصق ملفات تعريف الارتباط
-settings-open-in-browser = فتح في المتصفح
-settings-cookie-instructions = سجّل الدخول في music.youtube.com من نافذة متصفح خاصة وافتح أدوات المطوّر (F12، أو ⌥⌘I على جهاز Mac). ومن Network أعد تحميل الصفحة، ثم انقر على أي طلب وانسخ ترويسة Cookie الخاصة به. بعد ذلك أغلق النافذة الخاصة دون تسجيل الخروج، حتى يتوقف المتصفح عن استخدام تسجيل الدخول هذا.
-settings-cookie-hint = ترويسة Cookie (SAPISID=…; SID=…)
-settings-sign-in = تسجيل الدخول
 settings-no-channel = { $name } (بدون قناة)
 settings-another-channel = قناة أخرى
 settings-channel-not-during-transfer = غير متاح أثناء إجراء عملية نقل

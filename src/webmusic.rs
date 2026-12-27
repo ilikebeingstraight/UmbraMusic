@@ -65,6 +65,10 @@ pub struct Session {
     /// was kept get it on their next check.
     #[serde(default)]
     pub user: Option<String>,
+    /// Made in a window of Umbra's, so nothing else uses it. Versions up to 0.6.1 also took
+    /// the cookies of a listener's browser and didn't keep which it was.
+    #[serde(default)]
+    own: bool,
     /// Cookies Google replaced while answering a request made from here (the Premium
     /// check, the web player), for the API to take into the session.
     #[serde(skip)]
@@ -93,17 +97,24 @@ impl std::fmt::Display for Revoked {
 
 impl std::error::Error for Revoked {}
 
+/// Whether a login that may be a browser's too was let go of at this start.
+static LET_GO: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Tells it once.
+pub fn let_go_of_a_shared_login() -> bool {
+    LET_GO.swap(false, std::sync::atomic::Ordering::Relaxed)
+}
+
 /// The credential the session is saved under (see [`crate::vault`]).
 const VAULT: &str = "google session";
-/// Where versions up to 0.2.12 kept the session, in plain text; moved into the
-/// credential store on first launch.
+/// Where versions up to 0.2.12 kept the session, in plain text.
 const FILE: &str = "account.json";
 /// Where versions up to 0.2.11 kept the session (rustypipe's cache).
 const LEGACY: &str = "rustypipe_cache.json";
 
 impl Session {
     pub fn new(cookie: String, session_index: u32, page_id: Option<String>) -> Self {
-        Self { cookie, session_index, page_id, cache_id: uuid::Uuid::new_v4().to_string(), visitor_data: None, user: None, replaced: Default::default(), login: new_login() }
+        Self { cookie, session_index, page_id, cache_id: uuid::Uuid::new_v4().to_string(), visitor_data: None, user: None, own: true, replaced: Default::default(), login: new_login() }
     }
 
     pub fn cache_id(&self) -> &str {
@@ -139,32 +150,23 @@ impl Session {
         Self { page_id, ..self.clone() }
     }
 
-    /// `None` when signed out. A session saved by an older version is carried over.
+    /// `None` when signed out. Two that renew the same login, a browser and Umbra, look to
+    /// Google like a thief and the owner: it then signs out both, with every account in that
+    /// browser. So one that may be shared is forgotten here, and only here: it goes on in the
+    /// browser.
     pub fn load(data_dir: &Path) -> Option<Self> {
-        if let Some(mut s) = crate::vault::get(VAULT, data_dir).and_then(|b| serde_json::from_slice::<Self>(&b).ok()) {
-            if s.add_cache_id() {
-                s.save(data_dir);
-            }
-            // No plain copy may outlive the move (an interrupted one, or an older version run since).
-            Self::forget_plain(data_dir);
-            return Some(s);
+        let saved = crate::vault::get(VAULT, data_dir).and_then(|b| serde_json::from_slice::<Self>(&b).ok());
+        // No plain copy may outlive this (an older version's).
+        Self::forget_plain(data_dir);
+        let mut s = saved?;
+        if !s.own {
+            log::info!("letting go of a login that a browser may use too");
+            Self::remove(data_dir);
+            LET_GO.store(true, std::sync::atomic::Ordering::Relaxed);
+            return None;
         }
-        if let Some(mut s) = std::fs::read(data_dir.join(FILE)).ok().and_then(|b| serde_json::from_slice::<Self>(&b).ok()) {
-            s.add_cache_id();
-            // Only delete the plain copies once the credential store has it.
-            if s.save(data_dir) {
-                Self::forget_plain(data_dir);
-                log::info!("signed-in session moved into the credential store");
-            }
-            return Some(s);
-        }
-        let cache: Value = serde_json::from_str(&std::fs::read_to_string(data_dir.join(LEGACY)).ok()?).ok()?;
-        let auth = &cache["auth_cookie"];
-        let index = auth["session_index"].as_u64().or_else(|| auth["session_index"].as_str()?.parse().ok()).unwrap_or(0);
-        let s = Self::new(auth["cookie"].as_str()?.to_owned(), index as u32, auth["channel_syncid"].as_str().map(str::to_owned));
-        log::info!("signed-in session carried over from the previous version");
-        if s.save(data_dir) {
-            Self::forget_plain(data_dir);
+        if s.add_cache_id() {
+            s.save(data_dir);
         }
         Some(s)
     }
@@ -631,33 +633,30 @@ mod tests {
     }
 
     #[test]
-    fn carries_over_and_forgets_an_older_versions_session() {
+    fn only_a_login_of_its_own_is_kept() {
         let dir = std::env::temp_dir().join(format!("umbra-music-session-test-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let legacy = json!({
-            "clients": {"desktop_music": {"data": {"version": "1.0"}}},
-            "auth_cookie": {"cookie": "SAPISID=abc; SID=x", "session_index": "1", "channel_syncid": "brand"}
-        });
-        std::fs::write(dir.join(LEGACY), legacy.to_string()).unwrap();
-
+        let own = Session::new("SAPISID=abc; SID=x".into(), 1, Some("brand".into()));
+        assert!(own.save(&dir));
         let s = Session::load(&dir).unwrap();
         assert_eq!((s.cookie.as_str(), s.session_index, s.page_id.as_deref()), ("SAPISID=abc; SID=x", 1, Some("brand")));
-        // Kept in the credential store only.
-        assert!(!dir.join(FILE).exists());
-        assert!(crate::vault::get(VAULT, &dir).is_some());
         assert!(s.authorization("https://music.youtube.com").unwrap().starts_with("SAPISIDHASH "));
+        assert!(!let_go_of_a_shared_login());
+        // Newer cookies and another channel are still the same login.
+        assert!(s.updated(["SIDCC=c; Domain=.youtube.com"]).unwrap().own && s.on_channel(None).own);
 
-        // A plain account.json from 0.2.12 moves into the store too.
-        std::fs::write(dir.join(FILE), serde_json::to_vec(&s).unwrap()).unwrap();
-        crate::vault::delete(VAULT, &dir);
-        assert_eq!(Session::load(&dir).unwrap().cookie, s.cookie);
-        assert!(!dir.join(FILE).exists());
-
-        Session::remove(&dir);
+        // As versions up to 0.6.1 saved it: it may be a browser's.
+        let mut old = serde_json::to_value(&own).unwrap();
+        old.as_object_mut().unwrap().remove("own");
+        crate::vault::set(VAULT, &dir, &serde_json::to_vec(&old).unwrap()).unwrap();
+        // And the plain copies of much older ones.
+        std::fs::write(dir.join(FILE), "{}").unwrap();
+        std::fs::write(dir.join(LEGACY), json!({ "clients": {}, "auth_cookie": { "cookie": "SAPISID=abc" } }).to_string()).unwrap();
         assert!(Session::load(&dir).is_none());
-        assert!(crate::vault::get(VAULT, &dir).is_none());
+        assert!(crate::vault::get(VAULT, &dir).is_none() && !dir.join(FILE).exists());
         let left: Value = serde_json::from_slice(&std::fs::read(dir.join(LEGACY)).unwrap()).unwrap();
         assert!(left.get("auth_cookie").is_none() && left.get("clients").is_some());
+        assert!(let_go_of_a_shared_login() && !let_go_of_a_shared_login(), "told once");
         let _ = std::fs::remove_dir_all(&dir);
     }
 }

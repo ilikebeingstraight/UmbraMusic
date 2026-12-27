@@ -1,4 +1,4 @@
-//! Signing in with a browser that's installed, the default one first. It opens the service's
+//! Signing in with the default browser. It opens the service's
 //! own page in a profile made for this sign-in, and once that is through, its cookies are
 //! read and the profile is deleted. The browser's own profiles are never touched.
 //!
@@ -73,10 +73,15 @@ enum Kind {
     Gecko,
 }
 
-/// The browsers here that can be used, the default one first.
+/// The browsers to try: the default one alone, or if that can't be used the others here.
 fn installed() -> Vec<(PathBuf, Kind)> {
+    if let Some(exe) = default_browser()
+        && let Some(kind) = kind(&exe)
+    {
+        return vec![(exe, kind)];
+    }
     let mut found: Vec<(PathBuf, Kind)> = Vec::new();
-    for exe in default_browser().into_iter().chain(registered(HKEY_CURRENT_USER)).chain(registered(HKEY_LOCAL_MACHINE)) {
+    for exe in registered(HKEY_CURRENT_USER).into_iter().chain(registered(HKEY_LOCAL_MACHINE)) {
         if !found.iter().any(|(f, _)| f.as_os_str().eq_ignore_ascii_case(&exe))
             && let Some(kind) = kind(&exe)
         {

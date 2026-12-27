@@ -1450,6 +1450,9 @@ impl Backend {
         }
         let backend = Self { rt: Arc::new(rt), api, tx, audio, wake, prefetched: Default::default(), staged: Default::default(), current: Default::default(), data_dir, lyrics, translate, jsc, premium: Arc::new(tokio::sync::Mutex::new(Err(None))), hq: Default::default(), audio_cache: Default::default(), audio_cache_writes: Default::default(), backup_stream: Default::default(), clean: Default::default(), visionos_hls: Default::default(), refusals: Default::default(), lookups: Default::default(), listed: Default::default(), songs: Default::default(), batch: Default::default(), new_playlists: Default::default() };
         backend.keep_signed_in();
+        if crate::webmusic::let_go_of_a_shared_login() {
+            let _ = backend.tx.send(Resp::Error(crate::tr!("backend-own-login").to_owned()));
+        }
         Ok(backend)
     }
 

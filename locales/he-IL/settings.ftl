@@ -45,13 +45,6 @@ settings-not-signed-in = לא מחובר
 settings-not-signed-in-desc = אפשר להתחבר כדי לקבל דף בית, ספרייה ולייקים.
 settings-sign-in-with-google = התחברות עם Google
 settings-sign-in-finish = יש להשלים את ההתחברות בחלון שנפתח.
-settings-sign-in-with-cookies = התחברות עם עוגיות
-settings-sign-in-with-cookies-desc = יש להדביק את כותרת Cookie מ-music.youtube.com בדפדפן.
-settings-paste-cookies = הדבקת עוגיות
-settings-open-in-browser = פתיחה בדפדפן
-settings-cookie-instructions = יש להתחבר ל-music.youtube.com בחלון גלישה פרטית ולפתוח את כלי הפיתוח (F12, או ⌥⌘I ב-Mac). תחת Network יש לטעון מחדש את הדף, ללחוץ על בקשה כלשהי ולהעתיק את כותרת Cookie שלה. לאחר מכן יש לסגור את חלון הגלישה הפרטית בלי להתנתק, כדי שהדפדפן יפסיק להשתמש בהתחברות הזו.
-settings-cookie-hint = כותרת Cookie (SAPISID=…; SID=…)
-settings-sign-in = התחברות
 settings-no-channel = { $name } (ללא ערוץ)
 settings-another-channel = ערוץ אחר
 settings-channel-not-during-transfer = לא בזמן העברה

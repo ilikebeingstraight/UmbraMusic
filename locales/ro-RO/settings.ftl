@@ -45,13 +45,6 @@ settings-not-signed-in = Nu ești conectat
 settings-not-signed-in-desc = Conectează-te pentru a vedea recomandările, biblioteca și aprecierile tale.
 settings-sign-in-with-google = Conectează-te prin Google
 settings-sign-in-finish = Finalizează conectarea în fereastra care s-a deschis.
-settings-sign-in-with-cookies = Conectează-te cu ajutorul cookie-urilor
-settings-sign-in-with-cookies-desc = Lipește antetul Cookie din browser de pe youtube.com sau music.youtube.com.
-settings-paste-cookies = Lipește cookie-urile
-settings-open-in-browser = Deschide în browser
-settings-cookie-instructions = Conectează-te la youtube.com sau music.youtube.com într-o fereastră privată a browserului și deschide instrumentele pentru dezvoltatori (F12 sau ⌥⌘I pe Mac). În fila Network, reîncarcă pagina, dă clic pe o solicitare și copiază antetul Cookie. Apoi închide fereastra privată fără să te deconectezi, ca browserul să nu mai folosească acea sesiune.
-settings-cookie-hint = Antet Cookie (SAPISID=…; SID=…)
-settings-sign-in = Conectează-te
 settings-no-channel = { $name } (fără canal)
 settings-another-channel = Alt canal
 settings-channel-not-during-transfer = Indisponibil în timpul transferului

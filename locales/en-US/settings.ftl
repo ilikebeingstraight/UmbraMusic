@@ -50,13 +50,6 @@ settings-sign-in-finish-browser = Finish signing in in your browser.
 settings-sign-in-window = Sign in in a separate window
 settings-sign-in-window-desc = If it doesn't work in your browser. You type your account there once.
 settings-sign-in-window-open = Open window
-settings-sign-in-with-cookies = Sign in with cookies
-settings-sign-in-with-cookies-desc = Paste the Cookie header from youtube.com or music.youtube.com in your browser.
-settings-paste-cookies = Paste cookies
-settings-open-in-browser = Open in browser
-settings-cookie-instructions = Sign in at youtube.com or music.youtube.com in a private browser window and open the developer tools (F12, or ⌥⌘I on a Mac). Under Network, reload the page, click any request and copy its Cookie header. Then close the private window without signing out, so the browser stops using that sign-in.
-settings-cookie-hint = Cookie header (SAPISID=…; SID=…)
-settings-sign-in = Sign in
 settings-no-channel = { $name } (No channel)
 settings-another-channel = Another channel
 settings-channel-not-during-transfer = Not while a transfer runs

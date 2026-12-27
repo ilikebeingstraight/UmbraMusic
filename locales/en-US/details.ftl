@@ -11,9 +11,9 @@ nav-your-mixes = Your mixes
 login-youtube = Sign in to YouTube Music
 login-lyrics = Verifying lyrics access
 # On Windows, where signing in opens the listener's own browser. Shown after login-failed's colon.
-login-no-browser = no browser found that Umbra can open for it. Settings › Account also takes your cookies.
+login-no-browser = no browser found that Umbra can open for it
 # No browser could be used for it, or it stopped halfway.
-login-browser-failed = { $error }. Settings › Account also takes your cookies.
+login-browser-failed = { $error }
 # In the listener's browser, once they've agreed there.
 login-browser-done = Signed in. You can close this tab and go back to Umbra.
 # The same page after they said no.
@@ -38,6 +38,8 @@ backend-signed-out = YouTube Music signed this session out; sign in again
 # { $status } is an HTTP status code, like 500; { $message } is what YouTube Music said, as it said it.
 backend-http-status = YouTube Music returned HTTP { $status }
 backend-http-status-message = YouTube Music returned HTTP { $status }: { $message }
+# Once after an update, when the old login may have been one copied from a browser.
+backend-own-login = Umbra now uses a Google login of its own, so your browser stays signed in. Please sign in once more.
 backend-session-expired = Your YouTube sign-in expired. Sign in again to get your library back.
 backend-cookie-no-sapisid = these cookies have no SAPISID cookie, so they aren't from a signed-in session; sign in again
 backend-empty-download = “{ $title }” has no songs to download

@@ -45,13 +45,6 @@ settings-not-signed-in = 未ログイン
 settings-not-signed-in-desc = ログインすると、ホームフィード、ライブラリ、高評価を利用できます。
 settings-sign-in-with-google = Google でログイン
 settings-sign-in-finish = 開いたウィンドウでログインを完了してください。
-settings-sign-in-with-cookies = Cookie でログイン
-settings-sign-in-with-cookies-desc = ブラウザーで youtube.com または music.youtube.com の Cookie ヘッダーをコピーして貼り付けてください。
-settings-paste-cookies = Cookie を貼り付け
-settings-open-in-browser = ブラウザーで開く
-settings-cookie-instructions = ブラウザーのプライベートウィンドウで youtube.com または music.youtube.com にログインし、開発者ツール（F12、Mac では ⌥⌘I）を開きます。「Network」でページを再読み込みし、任意のリクエストをクリックして Cookie ヘッダーをコピーします。その後、ログアウトせずにプライベートウィンドウを閉じて、ブラウザー側でそのログインセッションが使われないようにします。
-settings-cookie-hint = Cookie ヘッダー（SAPISID=…; SID=…）
-settings-sign-in = ログイン
 settings-no-channel = { $name }（チャンネルなし）
 settings-another-channel = 別のチャンネル
 settings-channel-not-during-transfer = 移行中は利用できません
