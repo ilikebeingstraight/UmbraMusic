@@ -111,7 +111,7 @@ mod tests {
         app.play_loose(vec![Track { id: "now".into(), duration: Some(200), ..Default::default() }], 0);
         for (id, text) in [("now", "First\nSecond"), ("before", "[00:01.00]First\n[00:02.00]Second")] {
             let lyrics = from_local_file(text, 30_000).unwrap();
-            app.lyrics = Some((id.into(), LyricsSet { sources: vec![lyrics], incomplete: false }));
+            app.lyrics = Some((id.into(), LyricsSet { sources: vec![lyrics], ..Default::default() }));
             assert!(lyric_type::current(&app).is_none());
         }
     }
@@ -122,7 +122,7 @@ mod tests {
         let size = [480.0, 1067.0];
         app.play_loose(vec![Track { id: "local".into(), duration: Some(200), ..Default::default() }], 0);
         let lyrics = from_local_file("[00:00.00]First\n[00:03.00]Second", 30_000).unwrap();
-        app.lyrics = Some(("local".into(), LyricsSet { sources: vec![lyrics], incomplete: false }));
+        app.lyrics = Some(("local".into(), LyricsSet { sources: vec![lyrics], ..Default::default() }));
         app.lyric_prefs.global_offset = -0.2;
         app.lyric_prefs.word_trim = 0.3;
         app.lyric_prefs.line_trim = 0.4;

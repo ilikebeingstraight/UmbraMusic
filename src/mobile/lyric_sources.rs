@@ -297,7 +297,7 @@ mod tests {
         app.frame([360.0, 640.0], 0.1);
         app.play_loose(vec![crate::model::Track { id: "local".into(), ..Default::default() }], 0);
         let text = from_local_file("One line\nTwo lines", 30_000).unwrap();
-        app.lyrics = Some(("local".into(), LyricsSet { sources: vec![text], incomplete: false }));
+        app.lyrics = Some(("local".into(), LyricsSet { sources: vec![text], ..Default::default() }));
         app.frame([480.0, 1067.0], 0.2);
         assert_eq!(app.lyric_choice().unwrap().provider, Provider::LocalPlain);
     }

@@ -690,7 +690,7 @@ mod tests {
         let (mut app, mut time) = (App::for_tests(), 0.0);
         app.play_loose(songs(1), 0);
         let lines = (0..60).map(|i| Line { text: format!("line {i}"), ..Default::default() }).collect();
-        app.lyrics = Some(("song0".into(), LyricsSet { sources: vec![Lyrics { lines, sync: Sync::None, provider: Provider::BLyricsRich, language: None, songwriters: vec![], unison: None }], incomplete: false }));
+        app.lyrics = Some(("song0".into(), LyricsSet { sources: vec![Lyrics { lines, sync: Sync::None, provider: Provider::BLyricsRich, language: None, songwriters: vec![], unison: None }], ..Default::default() }));
         app.set_np_open(true);
         app.np_tab = NpTab::Lyrics;
         run(&mut app, &mut time, 1.0);
@@ -1530,7 +1530,7 @@ mod tests {
         app.toggle();
         let lines = (0..30).map(|i| crate::lyrics::Line { start: i * 4000, dur: 3900, text: format!("line {i}"), ..Default::default() }).collect();
         let lyrics = crate::lyrics::Lyrics { lines, sync: crate::lyrics::Sync::Line, provider: crate::lyrics::Provider::BLyricsRich, language: None, songwriters: vec![], unison: None };
-        app.lyrics = Some(("song0".into(), crate::lyrics::LyricsSet { sources: vec![lyrics], incomplete: false }));
+        app.lyrics = Some(("song0".into(), crate::lyrics::LyricsSet { sources: vec![lyrics], ..Default::default() }));
         app.set_np_open(true);
         for tab in [NpTab::Art, NpTab::Lyrics, NpTab::UpNext] {
             app.np_tab = tab;

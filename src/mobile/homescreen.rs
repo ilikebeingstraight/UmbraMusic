@@ -238,7 +238,8 @@ fn ask_words(app: &mut App) {
         app.ask_lyrics_now(track);
     }
     // This pass reads replies after tell(). Make sure the next one hands the reply to Java.
-    if app.lyrics.is_some() {
+    // The same goes for their times, once held against the song.
+    if app.lyrics.as_ref().is_some_and(|(_, set)| app.lyrics_custom || !crate::lyric_timing::due(set)) {
         app.mobile.told.awaiting = None;
         return;
     }
@@ -936,13 +937,21 @@ mod tests {
         app.mobile.prefs.widgets.style[0] = 5;
         let lines = lyrics(vec![Line { text: "One".into(), ..Default::default() }]);
         app.lyrics_custom = true;
-        app.lyrics = Some(("song0".into(), crate::lyrics::LyricsSet { sources: vec![lines], incomplete: false }));
+        app.lyrics = Some(("song0".into(), crate::lyrics::LyricsSet { sources: vec![lines], ..Default::default() }));
         tell(&mut app);
         let before = app.mobile.told.lines.clone().unwrap();
         app.lyrics.as_mut().unwrap().1.sources[0].lines[0].text = "Two".into();
         app.lyrics_extras_gen += 1;
         tell(&mut app);
         assert_ne!(app.mobile.told.lines.as_ref(), Some(&before));
+        // Held against the song, the same words can have other times.
+        let told = app.mobile.told.lines.clone();
+        let (id, mut set) = app.lyrics.clone().unwrap();
+        (set.sources[0].lines[0].start, set.checked) = (700, 1);
+        app.take_checked_lyrics(id, set);
+        assert!(app.mobile.told.words_changed);
+        tell(&mut app);
+        assert!(!app.mobile.told.words_changed && app.mobile.told.lines == told);
         app.lyrics.as_mut().unwrap().0 = "previous".into();
         tell(&mut app);
         assert!(app.mobile.told.lines.is_none());

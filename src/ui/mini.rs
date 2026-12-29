@@ -2155,6 +2155,8 @@ fn pill_lyrics(app: &mut App, ui: &mut Ui, area: Rect, clip: Rect, now: f64) {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         id.hash(&mut h);
         lyrics.provider.key().hash(&mut h);
+        // Held against the song, the lines may start elsewhere.
+        lyrics.lines.iter().for_each(|l| l.start.hash(&mut h));
         "lucid".hash(&mut h);
         13.0_f32.to_bits().hash(&mut h);
         super::nowplaying::hash_roman(&roman, &mut h);
@@ -2240,6 +2242,8 @@ fn card_lyrics(app: &mut App, ui: &mut Ui, area: Rect, open: f32, now: f64) {
         let mut h = std::collections::hash_map::DefaultHasher::new();
         id.hash(&mut h);
         lyrics.provider.key().hash(&mut h);
+        // Held against the song, the lines may start elsewhere.
+        lyrics.lines.iter().for_each(|l| l.start.hash(&mut h));
         // A download's submitter arrives after its lyrics.
         lyrics.unison.hash(&mut h);
         app.theme_id.hash(&mut h);
