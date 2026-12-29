@@ -305,6 +305,17 @@ pub struct LyricsSet {
     /// more: a download's lyrics saved from it are looked up again, not believed for weeks.
     #[serde(default, skip_serializing_if = "std::ops::Not::not")]
     pub incomplete: bool,
+    /// Sources timed for another version of the song, which don't go with this one: shown
+    /// only when picked by hand (see `lyric_timing`).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub astray: Vec<Provider>,
+    /// The timing has been held against the song (`lyric_timing::CHECKED`); 0: not yet.
+    #[serde(default, skip_serializing_if = "unchecked")]
+    pub checked: u8,
+}
+
+fn unchecked(checked: &u8) -> bool {
+    *checked == 0
 }
 
 /// A downloaded song's saved lyrics without any source the app can't read: the rest of
@@ -345,12 +356,16 @@ pub fn usable(l: &Lyrics) -> bool {
 }
 
 /// Sources that have lyrics for a song, in the listener's `order` (switched-off ones
-/// left out), then local-file and saved Musixmatch lyrics.
+/// left out), then local-file and saved Musixmatch lyrics. Those timed for another
+/// version of the song come last.
 pub fn available(order: &[(Provider, bool)], set: &LyricsSet) -> Vec<Provider> {
     let extra = [Provider::LocalSynced, Provider::LocalPlain, Provider::MusixmatchSaved]
         .into_iter()
         .filter(|p| set.get(*p).is_some_and(usable));
-    order.iter().filter(|(p, on)| *on && set.get(*p).is_some_and(usable)).map(|(p, _)| *p).chain(extra).collect()
+    let all = order.iter().filter(|(p, on)| *on && set.get(*p).is_some_and(usable)).map(|(p, _)| *p).chain(extra);
+    let (astray, mut found): (Vec<_>, Vec<_>) = all.partition(|p| set.astray.contains(p));
+    found.extend(astray);
+    found
 }
 
 /// The source a song's lyrics come from: its pick when that has lyrics, else the first
@@ -628,7 +643,7 @@ impl Client {
             }
         }
         sources.sort_by_key(|l| Provider::ALL.iter().position(|p| *p == l.provider));
-        let set = LyricsSet { sources, incomplete: !all_ok };
+        let set = LyricsSet { sources, incomplete: !all_ok, ..Default::default() };
         if crate::lyrics_cache::cacheable(all_ok, q.duration) {
             let (disk, id, keep) = (self.disk.clone(), q.video_id.to_owned(), set.clone());
             tokio::task::spawn_blocking(move || disk.store(&id, netease_on, &keep, crate::unix_secs()));
@@ -650,6 +665,28 @@ impl Client {
             recent.pop_front();
         }
         recent.push_back((video_id.to_owned(), netease_on, set.clone()));
+    }
+
+    /// `set` is what was fetched for a song, held against it: replays get it like this.
+    /// `sure`: one of its sources was heard to fit. Then it's kept for a few days even if
+    /// not every source answered, so the song's next play needn't find out again.
+    /// Blocking IO: call from `spawn_blocking`.
+    pub fn keep_checked(&self, video_id: &str, set: &LyricsSet, sure: bool) {
+        let netease_on = NETEASE_ENABLED.load(Ordering::Relaxed);
+        self.disk.replace(video_id, netease_on, set, sure, crate::unix_secs());
+        let mut recent = self.recent.lock().unwrap();
+        if let Some(kept) = recent.iter_mut().find(|(id, on, _)| id == video_id && *on == netease_on) {
+            kept.2 = set.clone();
+        }
+    }
+
+    /// Every upload LRCLib has of a song's timed lyrics, for a recording of its length: the
+    /// first of them can be timed for another version. Each timing once.
+    pub async fn uploads(&self, title: &str, artist: &str, duration: u32) -> anyhow::Result<Vec<Lyrics>> {
+        if title.is_empty() || artist.is_empty() || duration == 0 {
+            return Ok(vec![]);
+        }
+        Ok(timings_in(&self.search_lrclib(title, artist, None).await?, duration as i32 * 1000))
     }
 
     pub fn invalidate_recent(&self, video_id: &str) {
@@ -742,7 +779,7 @@ impl Client {
         sources.sort_by_key(|l| Provider::ALL.iter().position(|p| *p == l.provider));
         let mut seen = std::collections::HashSet::new();
         sources.retain(|l| seen.insert(l.provider));
-        Ok(LyricsSet { sources, incomplete: false })
+        Ok(LyricsSet { sources, ..Default::default() })
     }
 
     /// The stream's lyrics, and whether it was a clean answer (see `stream_clean`): from the
@@ -1403,6 +1440,19 @@ fn netease_lyrics(value: &Value, song_ms: i32) -> Vec<Lyrics> {
     out
 }
 
+/// The different timings among LRCLib's search hits for a song `dur_ms` long.
+fn timings_in(hits: &[Value], dur_ms: i32) -> Vec<Lyrics> {
+    const MOST: usize = 8;
+    let mut out: Vec<Lyrics> = Vec::new();
+    for l in hits.iter().filter_map(|h| from_lrclib(std::slice::from_ref(h), dur_ms).into_iter().find(|l| l.sync != Sync::None)) {
+        let same = |x: &Lyrics| x.lines.len() == l.lines.len() && x.lines.iter().zip(&l.lines).all(|(a, b)| (a.start - b.start).abs() <= 50);
+        if out.len() < MOST && !out.iter().any(same) {
+            out.push(l);
+        }
+    }
+    out
+}
+
 /// The best of LRCLib's search hits for a song `dur_ms` long.
 fn from_lrclib(hits: &[Value], dur_ms: i32) -> Vec<Lyrics> {
     let off = |h: &Value| h["duration"].as_f64().map_or(i32::MAX, |d| ((d * 1000.0) as i32 - dur_ms).abs());
@@ -1585,7 +1635,7 @@ fn from_unison(data: &Value, video_id: &str, dur_ms: i32) -> Vec<Lyrics> {
 const INSTRUMENTAL_GAP_MS: i32 = 5000;
 
 /// `et`: instrumental lines for long gaps before, between and after the sung lines.
-fn insert_instrumentals(mut lines: Vec<Line>, song_ms: i32) -> Vec<Line> {
+pub(crate) fn insert_instrumentals(mut lines: Vec<Line>, song_ms: i32) -> Vec<Line> {
     if lines.is_empty() {
         return lines;
     }
@@ -2426,11 +2476,11 @@ mod incomplete_tests {
         let client = Client::new(reqwest::Client::new(), &dir);
         let sources = vec![Lyrics::new(Provider::YoutubePlain, parse_plain("a line"), None, vec![]).unwrap()];
         let kept = |id: &str| client.recent.lock().unwrap().iter().any(|(k, _, _)| k == id);
-        client.remember("partial", false, &LyricsSet { sources: sources.clone(), incomplete: true });
+        client.remember("partial", false, &LyricsSet { sources: sources.clone(), incomplete: true, ..Default::default() });
         assert!(!kept("partial"), "a source failed: the next play looks again");
         client.remember("none", false, &LyricsSet::default());
         assert!(!kept("none"));
-        client.remember("whole", false, &LyricsSet { sources, incomplete: false });
+        client.remember("whole", false, &LyricsSet { sources, ..Default::default() });
         assert!(kept("whole"));
         let _ = std::fs::remove_dir_all(dir);
     }
@@ -3239,7 +3289,7 @@ Two");
         let order: Vec<(Provider, bool)> = Provider::ALL.iter().map(|p| (*p, true)).collect();
         let synced = from_local_file("[00:01.00]Synced", 5000).unwrap();
         let plain = from_local_file("Plain", 0).unwrap();
-        let set = LyricsSet { sources: vec![synced, plain], incomplete: false };
+        let set = LyricsSet { sources: vec![synced, plain], ..Default::default() };
 
         assert_eq!(available(&order, &set), vec![Provider::LocalSynced, Provider::LocalPlain]);
         let empty_pins = HashMap::new();

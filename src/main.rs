@@ -48,6 +48,7 @@ mod listenbrainz;
 mod locale;
 mod lookups;
 mod lyrics;
+mod lyric_timing;
 mod lyrics_cache;
 #[cfg(target_os = "macos")]
 mod macos;

@@ -8,7 +8,7 @@ use std::time::Duration;
 use crate::audio::AudioCmd;
 use crate::backend::{self, Req};
 use crate::link::Link;
-use crate::lyrics::Lyrics;
+use crate::lyrics::{Lyrics, LyricsSet};
 use crate::model::Track;
 
 use super::queue::{Entry, QueueFill};
@@ -154,6 +154,21 @@ impl App {
             .choose(id, set)
             .and_then(|p| set.get(p))
             .or_else(|| self.lyrics_custom.then(|| set.sources.first()).flatten())
+    }
+
+    /// The playing song's lyrics, held against it, in place of the ones shown so far.
+    pub(super) fn take_checked_lyrics(&mut self, video_id: String, lyrics: LyricsSet) {
+        let shown = |app: &Self| app.lyric_choice().map(|l| (l.provider, l.lines.iter().map(|x| (x.instrumental, x.text.clone())).collect::<Vec<_>>()));
+        let before = shown(self);
+        self.lyrics = Some((video_id, lyrics));
+        let after = shown(self);
+        if before != after {
+            log::info!("lyrics: showing {} instead", after.map_or("nothing", |(p, _)| p.key()));
+            // Romanizations and translations go by a line's place, which has changed.
+            self.lyrics_extras = None;
+            self.extras_asked = None;
+            self.lyrics_extras_gen += 1;
+        }
     }
 
     /// Lyrics have loaded, and no enabled source has any.

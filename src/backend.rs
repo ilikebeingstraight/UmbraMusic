@@ -669,6 +669,8 @@ pub enum Resp {
     Lyrics { video_id: String, lyrics: LyricsSet, custom: bool, edit: u64 },
     /// Results of a manual lyrics search (`generation` matches the request).
     ManualLyricsSearch { video_id: String, generation: u64, results: Result<LyricsSet, String> },
+    /// The lyrics `Lyrics` brought, held against the song itself (`lyric_timing`).
+    LyricsChecked { video_id: String, lyrics: LyricsSet, edit: u64 },
     /// User-chosen or imported lyrics saved for `video_id` (`edit`: the request's).
     CustomLyricsSaved { video_id: String, lyrics: LyricsSet, edit: u64 },
     /// Who submitted a song's saved Unison lyrics, found after they were shown crediting
@@ -1872,6 +1874,9 @@ impl Backend {
                 Req::Lyrics { track, edit } => {
                     let video_id = track.id.clone();
                     let (lyrics, custom) = self.lyrics_for(&track).await;
+                    if !custom && crate::lyric_timing::due(&lyrics) {
+                        self.check_timing(track, lyrics.clone(), edit);
+                    }
                     Resp::Lyrics { lyrics, video_id, custom, edit }
                 }
                 Req::ManualLyricsSearch { video_id, title, artist, album, duration, generation } => {
@@ -1882,7 +1887,7 @@ impl Backend {
                     Resp::ManualLyricsSearch { video_id, generation, results }
                 }
                 Req::SaveCustomLyrics { video_id, lyrics, edit } => {
-                    let set = LyricsSet { sources: vec![lyrics], incomplete: false };
+                    let set = LyricsSet { sources: vec![lyrics], ..Default::default() };
                     let (store, id, keep) = (self.lyrics.clone(), video_id.clone(), set.clone());
                     tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
                         // Held to the end, so a reset or save after it waits its turn.
@@ -1936,6 +1941,9 @@ impl Backend {
                             if let Err(e) = reset {
                                 log::warn!("couldn't remove the downloaded lyrics of {}: {e}", track.id);
                                 let _ = self.tx.send(Resp::Error(crate::tr!("toast-lyrics-reset-failed").to_owned()));
+                            }
+                            if crate::lyric_timing::due(&set) {
+                                self.check_timing(track.clone(), set.clone(), edit);
                             }
                             Resp::Lyrics { video_id: track.id, lyrics: set, custom: false, edit }
                         }
@@ -2871,6 +2879,69 @@ impl Backend {
             None => fresh.await.unwrap_or_default(),
         };
         (set, false)
+    }
+
+    /// Holds `set`, what was found for the playing song `t`, against the song once all of it
+    /// has come (`lyric_timing`), and has the lyrics shown and kept as they came out of that.
+    fn check_timing(&self, t: Track, set: LyricsSet, edit: u64) {
+        let this = self.clone();
+        tokio::spawn(async move {
+            let Some(song) = this.whole_song(&t.id).await else { return };
+            let length = (song.length_ms() / 1000) as u32;
+            let started = std::time::Instant::now();
+            let Ok(Some(rise)) = tokio::task::spawn_blocking(move || crate::lyric_timing::listen(song)).await else { return };
+            let heard = started.elapsed();
+            let (set, rise) = (Arc::new(set), Arc::new(rise));
+            let check = |more: Vec<lyrics::Lyrics>| {
+                let (set, rise) = (set.clone(), rise.clone());
+                tokio::task::spawn_blocking(move || crate::lyric_timing::check(&set, &more, &rise))
+            };
+            let Ok(mut done) = check(vec![]).await else { return };
+            if !done.sure {
+                // None of them was heard to fit: another upload may.
+                let (title, artist) = ytm::lyrics_names(&t);
+                match this.lyrics.uploads(&title, &artist, length).await {
+                    Ok(more) if !more.is_empty() => {
+                        let Ok(again) = check(more).await else { return };
+                        done = again;
+                    }
+                    Ok(_) => {}
+                    Err(e) => log::info!("lyrics timing: other uploads: {e:#}"),
+                }
+            }
+            log::info!("lyrics timing: {} ({}, listened for {heard:?}): {}", t.id, if done.sure { "sure" } else { "not sure" }, done.said);
+            let (store, id, keep, sure) = (this.lyrics.clone(), t.id.clone(), done.set.clone(), done.sure);
+            let _ = tokio::task::spawn_blocking(move || {
+                store.keep_checked(&id, &keep, sure);
+                let edits = lyrics_edits();
+                if lyrics_edit_now(&edits, &id).is_none_or(|e| e == edit) {
+                    crate::downloads::save_lyrics_if(&id, &keep, || !store.has_custom(&id));
+                }
+            })
+            .await;
+            let _ = this.tx.send(Resp::LyricsChecked { video_id: t.id, lyrics: done.set, edit });
+            this.wake();
+        });
+    }
+
+    /// The playing song's audio, once all of it is in memory. `None`: another plays by then,
+    /// or it's too long to be kept whole.
+    async fn whole_song(&self, video_id: &str) -> Option<Arc<Shared>> {
+        let mut seen = false;
+        // Lyrics can come before the song's stream does, and one that breaks off is opened
+        // again from elsewhere. Ten minutes at most: a song can stay paused with half of it.
+        for tries in 0..1200 {
+            let playing = self.current.lock().unwrap().as_ref().filter(|(id, _)| id == video_id).map(|(_, s)| s.clone());
+            match playing {
+                Some(s) if s.length_ms() > crate::lyric_timing::LONGEST_MS => return None,
+                Some(s) if s.error().is_none() && s.is_complete() => return Some(s),
+                Some(_) => seen = true,
+                None if seen || tries > 60 => return None,
+                None => {}
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        }
+        None
     }
 
     async fn fetch_lyrics(&self, t: &Track) -> LyricsSet {

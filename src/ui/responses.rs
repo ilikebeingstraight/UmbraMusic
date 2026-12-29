@@ -515,6 +515,12 @@ impl App {
                     self.lyrics_custom = custom;
                 }
             }
+            Resp::LyricsChecked { video_id, lyrics, edit } => {
+                // The user's own lyrics, saved meanwhile, stay.
+                if self.playing_id() == Some(video_id.as_str()) && self.lyric_edits.current(&video_id, edit) && !self.lyrics_custom {
+                    self.take_checked_lyrics(video_id, lyrics);
+                }
+            }
             Resp::ManualLyricsSearch { video_id, generation, results } => {
                 if let Some(Dialog::ManualLyrics(d)) = &mut self.dialog
                     && d.video_id == video_id

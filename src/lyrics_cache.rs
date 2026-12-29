@@ -160,6 +160,17 @@ impl DiskCache {
         }
     }
 
+    /// Keep `set` in place of what's kept for the song, for as long as that would have been.
+    /// Nothing kept: with `stopgap`, it's kept for as long as a "no lyrics" is. Blocking IO.
+    pub fn replace(&self, video_id: &str, netease: bool, set: &LyricsSet, stopgap: bool, now: u64) {
+        let kept = self.file(video_id, netease).and_then(|p| std::fs::read(p).ok()).and_then(|b| decode::<Entry>(&b)).filter(|e| e.version == VERSION);
+        match kept {
+            Some(e) => self.store(video_id, netease, set, e.saved),
+            None if stopgap => self.store(video_id, netease, set, now.saturating_sub(self.ttl_found.saturating_sub(self.ttl_none))),
+            None => {}
+        }
+    }
+
     /// Delete expired and unreadable entries, then the least recently used until the folder
     /// is within `CAP`.
     pub fn sweep(&self, now: u64) {
