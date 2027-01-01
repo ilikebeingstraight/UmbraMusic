@@ -613,7 +613,7 @@ impl Updater {
     /// count added up (installers, plus the copies the updater fetched). A file published
     /// under both names (`ASSET_APPS`) has a count for each, so none counts twice. Fetched in
     /// the background the first time it's asked for; `None` until it arrives.
-    #[allow(dead_code)] // Upstream's count: kept to ease merging from it.
+    #[allow(dead_code)]
     pub fn downloads(&self) -> Option<u64> {
         {
             let mut d = self.downloads.lock().unwrap();
@@ -1089,7 +1089,7 @@ mod tests {
         assert!(!in_flatpak(&info, false));
         assert!(in_flatpak(&info, true));
         std::fs::write(&info, "[Application]
-name=io.github.grapedjuice.umbra-music
+name=io.github.ilikebeingstraight.umbra-music
 ").unwrap();
         assert!(in_flatpak(&info, false));
         // A folder by that name isn't the file.
@@ -1158,17 +1158,17 @@ name=io.github.grapedjuice.umbra-music
     fn a_release_is_read_by_its_own_name() {
         let release = |names: &[&str]| json!({ "assets": names.iter().map(|n| json!({ "name": n })).collect::<Vec<_>>() });
         let old: Vec<&str> = OLD_NAMES.iter().flat_map(|n| [n.3, n.4]).collect();
-        // The files of Aeri, which Umbra comes from, are never Umbra's.
-        let aeri: Vec<String> = old.iter().map(|n| n.replacen("umbra-music", "aeri", 1)).collect();
-        let aeri: Vec<&str> = aeri.iter().map(String::as_str).collect();
-        let (before, both) = (release(&old), release(&[aeri.clone(), old.clone()].concat()));
+        // Another app's files are never Umbra's.
+        let other: Vec<String> = old.iter().map(|n| n.replacen("umbra-music", "other-app", 1)).collect();
+        let other: Vec<&str> = other.iter().map(String::as_str).collect();
+        let (before, both) = (release(&old), release(&[other.clone(), old.clone()].concat()));
         assert_eq!(ASSET_APPS, ["umbra-music"]);
         for (kind, os, arch, stable, nightly) in OLD_NAMES {
             for (version, name) in [("0.4.1", stable), ("0.4.1-nightly.20261126", nightly)] {
                 let found = |r: &serde_json::Value| find_asset(r, kind, version, os, arch).map(|a| a["name"].as_str().unwrap().to_owned());
                 assert_eq!(found(&before).as_deref(), Some(name));
                 assert_eq!(found(&both).as_deref(), Some(name));
-                assert_eq!(found(&release(&aeri)), None);
+                assert_eq!(found(&release(&other)), None);
                 // Never another kind's, nor another version's.
                 let others: Vec<&str> = old.iter().copied().filter(|n| *n != name).collect();
                 assert_eq!(found(&release(&others)), None);

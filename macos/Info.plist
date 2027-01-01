@@ -13,7 +13,7 @@
 	<key>CFBundleIconFile</key>
 	<string>umbra-music</string>
 	<key>CFBundleIdentifier</key>
-	<string>io.github.grapedjuice.umbra-music</string>
+	<string>io.github.ilikebeingstraight.umbra-music</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>

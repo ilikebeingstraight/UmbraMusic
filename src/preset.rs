@@ -14,9 +14,8 @@ use serde::Deserialize;
 
 /// Id of the app's own look, used when a saved theme no longer exists.
 pub const DEFAULT_ID: &str = "umbra";
-/// Ids the own look of this app, or of the one it was forked from, has had: still in saved
-/// settings, files and links.
-const OLD_DEFAULT_IDS: [&str; 3] = ["umbra-music", "aeri", "ytm-rs"];
+/// Ids the app's own look had before: still in saved settings, files and links.
+const OLD_DEFAULT_IDS: [&str; 1] = ["umbra-music"];
 
 /// The id a theme has now, given that one or one it had before.
 pub fn current_id(id: &str) -> &str {
@@ -2586,19 +2585,12 @@ mod tests {
         }
     }
 
-    /// The app this one was forked from has no theme here, and none is credited to its name.
+    /// The app's own look is found by the id it had before, and Classic names its maker.
     #[test]
-    fn no_theme_shows_the_old_apps_name() {
-        for p in all() {
-            for text in p.creators.iter().chain([&p.id, &p.name, &p.blurb, &p.source]) {
-                let text = text.to_lowercase();
-                assert!(!text.contains("aeri") && !text.contains("ytm-rs"), "{}: {text}", p.id);
-            }
-        }
+    fn the_own_look_goes_by_its_old_id_too() {
         assert_eq!((get("classic").creators.as_slice(), get("classic").source.as_str()), (&["grapedjuice".to_owned()][..], "grapedjuice"));
-        for old in ["aeri", "ytm-rs", "umbra-music"] {
-            assert!(current_id(old) == DEFAULT_ID && std::ptr::eq(get(old), &all()[0]) && is_builtin(old), "{old}");
-        }
+        let old = "umbra-music";
+        assert!(current_id(old) == DEFAULT_ID && std::ptr::eq(get(old), &all()[0]) && is_builtin(old));
     }
 
     /// No theme gets a feature by name: nothing outside this file's tests looks at an id.

@@ -1714,7 +1714,7 @@ impl App {
             update_seen: get("update_seen"),
             notes_dialog: None,
             // First launch of a newer version than last time: show what changed.
-            // Not in this fork: the notes at hand are upstream's.
+            // Off: the notes at hand aren't Umbra's.
             // YTM_WHATS_NEW=1 shows the card for this version regardless.
             whats_new: {
                 let current = crate::update::current_version();
@@ -4127,9 +4127,7 @@ mod time_tests {
     fn the_saved_theme_goes_by_the_id_it_has_now() {
         let saved = |theme: &'static str| move |k: &str| (k == "theme").then(|| theme.to_owned());
         assert_eq!(saved_theme(None, &|_| None), "umbra");
-        for old in ["umbra-music", "aeri", "ytm-rs"] {
-            assert_eq!(saved_theme(None, &saved(old)), "umbra", "{old}");
-        }
+        assert_eq!(saved_theme(None, &saved("umbra-music")), "umbra");
         assert_eq!(saved_theme(None, &saved("lucid")), "lucid");
         assert_eq!(saved_theme(Some("umbra-music".into()), &saved("lucid")), "umbra");
         assert_eq!(saved_theme(None, &|k| (k == "default_theme").then(|| "1".to_owned())), "classic");
