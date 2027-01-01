@@ -116,7 +116,7 @@ impl NativeActivityGlue {
         glue
     }
 
-    /// ytm-rs: points `activity`'s callbacks (and `instance`) at this glue: for the first
+    /// patched: points `activity`'s callbacks (and `instance`) at this glue: for the first
     /// activity, and for each one after it that takes over the still-running app.
     unsafe fn attach(&self, activity: *mut ndk_sys::ANativeActivity) {
         let weak_ref = Arc::downgrade(&self.inner);
@@ -144,7 +144,7 @@ impl NativeActivityGlue {
         }
     }
 
-    /// ytm-rs: a new activity for the app whose `android_main` is still running after the
+    /// patched: a new activity for the app whose `android_main` is still running after the
     /// last one was destroyed (Android destroys activities in the background while the app
     /// plays on). Its lifecycle and window callbacks feed the same event loop, which sees
     /// it as coming back from the background.
@@ -469,7 +469,7 @@ impl WaitableNativeActivityState {
         }
         guard.destroyed = true;
 
-        // ytm-rs: the app (its playback, its state) outlives the activity: Android destroys
+        // patched: the app (its playback, its state) outlives the activity: Android destroys
         // activities in the background while the app plays on, and the next activity takes
         // the app over (`adopt`). Waiting here for `android_main` to end, as upstream does,
         // blocked the Java main thread for good: "not responding", then a black screen or a
@@ -729,7 +729,7 @@ extern "Rust" {
     pub fn android_main(app: AndroidApp);
 }
 
-/// ytm-rs: the glue of the running `android_main`, for a new activity to take over.
+/// patched: the glue of the running `android_main`, for a new activity to take over.
 static LIVE: Mutex<Option<Weak<WaitableNativeActivityState>>> = Mutex::new(None);
 
 unsafe fn try_with_waitable_activity_ref(
@@ -964,7 +964,7 @@ extern "C" fn ANativeActivity_onCreate(
             init_java_main_thread_on_create(jvm, jni_activity as _, saved_state);
         };
 
-        // ytm-rs: the app is still running (its last activity was destroyed): this activity
+        // patched: the app is still running (its last activity was destroyed): this activity
         // takes it over rather than starting a second one.
         if let Some(live) = LIVE.lock().unwrap().as_ref().and_then(Weak::upgrade) {
             let glue = NativeActivityGlue { inner: live };
@@ -1077,7 +1077,7 @@ fn rust_glue_entry(
                     })
                     .unwrap_or_else(|e| {
                         log_panic(e);
-                        // ytm-rs: the app outlives its activities, so a panic here would leave a
+                        // patched: the app outlives its activities, so a panic here would leave a
                         // process playing on with no app to control it (and one that can't
                         // start the app again: a second event loop isn't allowed). It ends
                         // instead; the crash report (panic file) tells what happened.
@@ -1088,7 +1088,7 @@ fn rust_glue_entry(
                     //
                     // "Note that this method can be called from any thread; it will send a message
                     //  to the main thread of the process where the Java finish call will take place"
-                    // ytm-rs: the activity now (the one it started with may be gone), under the
+                    // patched: the activity now (the one it started with may be gone), under the
                     // lock so it can't be deleted in between.
                     let guard = rust_glue.mutex.lock().unwrap();
                     if !guard.activity.is_null() {

@@ -285,7 +285,7 @@ mod tests {
             assert_eq!(super::super::saved_theme(None, &|k| settings.get(k).cloned()), "umbra", "{app}");
         }
         // Written so that older versions take it too.
-        assert!(export(|k| (k == "theme").then(|| "aeri".to_owned())).contains(r#""app": "umbra-music settings""#));
+        assert!(export(|k| (k == "theme").then(|| "umbra".to_owned())).contains(r#""app": "umbra-music settings""#));
     }
 
     #[test]

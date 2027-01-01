@@ -510,7 +510,7 @@ impl WinitApp for GlowWinitApp<'_> {
             profiling::function_scope!();
 
             running.integration.egui_ctx.on_exit();
-            // ytm-rs: Android may have no window then (quitting in the background).
+            // patched: Android may have no window then (quitting in the background).
             let window = running.glutin.borrow().window_opt(ViewportId::ROOT);
             running.integration.save(running.app.as_mut(), window.as_deref());
             running.app.on_exit(Some(running.painter.borrow().gl()));
@@ -524,7 +524,7 @@ impl WinitApp for GlowWinitApp<'_> {
         window_id: WindowId,
         mode: PassMode,
     ) -> Result<EventResult> {
-        // ytm-rs: Android in the background: no window to paint, the logic still runs.
+        // patched: Android in the background: no window to paint, the logic still runs.
         // Umbra: or a window whose surface couldn't be had.
         if cfg!(target_os = "android")
             && self.running.as_ref().is_some_and(|r| !r.glutin.borrow().viewports.values().any(|v| v.gl_surface.is_some()))
@@ -532,7 +532,7 @@ impl WinitApp for GlowWinitApp<'_> {
             return self.run_logic_without_window();
         }
         if let Some(running) = &mut self.running {
-            // ytm-rs: frame timing, when asked for (crate::ytm_android::perf).
+            // patched: frame timing, when asked for (crate::ytm_android::perf).
             let start = std::time::Instant::now();
             let r = running.run_ui_and_paint(event_loop, window_id, mode);
             crate::ytm_android::perf::frame(start.elapsed());
@@ -564,7 +564,7 @@ impl WinitApp for GlowWinitApp<'_> {
     }
 
     fn suspended(&mut self, _: &ActiveEventLoop) -> crate::Result<EventResult> {
-        // ytm-rs: one logic pass now, so a repaint egui was waiting on is done and the
+        // patched: one logic pass now, so a repaint egui was waiting on is done and the
         // next request reaches the event loop (see `run_logic_without_window`).
         // Umbra: while the GPU context is still current. The app drops its pictures in this
         // pass (`SUSPENDING`): textures are only freed when a frame is painted, and none is
@@ -597,13 +597,13 @@ impl WinitApp for GlowWinitApp<'_> {
             ..Default::default()
         };
         let _ = running.integration.update_logic_only(running.app.as_mut(), raw_input);
-        // ytm-rs: saved every so often in the background too (where the song is), in case
+        // patched: saved every so often in the background too (where the song is), in case
         // the app is ended from outside, which gives it no chance to save.
         running.integration.maybe_autosave(running.app.as_mut(), None);
         let quit = running.integration.should_close()
             || crate::ytm_android::QUIT.load(std::sync::atomic::Ordering::Relaxed);
         if quit {
-            // ytm-rs: saved, then the loop ends (android_main then ends the process).
+            // patched: saved, then the loop ends (android_main then ends the process).
             self.save_and_destroy();
             return Ok(EventResult::Exit);
         }

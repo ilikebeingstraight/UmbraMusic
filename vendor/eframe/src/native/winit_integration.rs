@@ -119,7 +119,7 @@ pub trait WinitApp {
 
     fn suspended(&mut self, event_loop: &ActiveEventLoop) -> crate::Result<EventResult>;
 
-    /// ytm-rs: Android takes the window away while the app is in the background; the app's
+    /// patched: Android takes the window away while the app is in the background; the app's
     /// `logic` still runs on each repaint it asks for (the next song, the media buttons).
     fn run_logic_without_window(&mut self) -> crate::Result<EventResult> {
         Ok(EventResult::Wait)

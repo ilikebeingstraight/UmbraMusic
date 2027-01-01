@@ -1,7 +1,7 @@
 //! Links the app is launched with: jam links (`umbramusic://jam/CODE`,
 //! `https://aerimusic.app/jam/?c=CODE`) and YouTube Music or YouTube links
 //! (`link::parse`), which take a shared theme's link too (`umbramusic://theme/ID`). The scheme
-//! and address from before the app was renamed (`SCHEMES`, `JAM_PAGES`) work as well.
+//! from before the app was renamed (`SCHEMES`) works as well.
 //!
 //! Clicking a link launches a new process with the URL as its argument. If another
 //! instance is already running, the new one hands the link over a named pipe (a Unix
@@ -15,8 +15,8 @@ use crate::link::Link;
 
 /// The app's own URL schemes: its name, and the one it had before.
 pub const SCHEMES: [&str; 2] = ["umbramusic", "umbra-music"];
-/// The website's page that share links go to, and where it was before.
-const JAM_PAGES: [&str; 2] = ["aerimusic.app/jam", "grapedjuice.github.io/ytm-rs/jam"];
+/// The web page that share links go to.
+const JAM_PAGES: [&str; 1] = ["aerimusic.app/jam"];
 
 /// Whether a link's scheme (any case) is one of the app's own.
 pub fn own_scheme(scheme: &str) -> bool {
@@ -515,9 +515,6 @@ mod tests {
         assert_eq!(parse("https://aerimusic.app/jam/?c=ABC234").as_deref(), Some("ABC234"));
         assert_eq!(parse("https://AeriMusic.app/jam?c=abc234").as_deref(), Some("ABC234"));
         assert_eq!(parse("https://aerimusic.app/jam/index.html?x=1&c=abc234#top").as_deref(), Some("ABC234"));
-        assert_eq!(parse("https://grapedjuice.github.io/ytm-rs/jam/?c=ABC234").as_deref(), Some("ABC234"));
-        assert_eq!(parse("https://grapedjuice.github.io/ytm-rs/jam?c=abc234").as_deref(), Some("ABC234"));
-        assert_eq!(parse("https://grapedjuice.github.io/ytm-rs/jam/index.html?x=1&c=abc234#top").as_deref(), Some("ABC234"));
     }
 
     #[test]
@@ -541,8 +538,6 @@ mod tests {
             "https://aerimusic.app/jam/",
             "https://aerimusic.app/umbra-music/jam/?c=ABC234",
             "https://aerimusic.app.evil.example/jam/?c=ABC234",
-            "https://grapedjuice.github.io/ytm-rs/?c=ABC234",
-            "https://grapedjuice.github.io/ytm-rs/jam/",
             "--login",
         ] {
             assert_eq!(parse(bad), None, "{bad}");

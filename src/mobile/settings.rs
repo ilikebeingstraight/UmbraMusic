@@ -164,7 +164,7 @@ fn about(app: &mut App, pen: &mut Pen, y: f32) -> f32 {
         reveal::wordmark(pen.ui.painter(), pos2(mid.x, mid.y - 18.0), 148.0);
         let version = tr!("settings-version", version = crate::update::build_version());
         pen.write(pos2(mid.x, mid.y + 20.0), Align::Center, Role::Body, version.trim_end_matches('.'), pen.look.ink2, 260.0);
-        pen.write(pos2(mid.x, mid.y + 42.0), Align::Center, Role::Body, tr!("phone-set-about-origin"), pen.look.ink3, pen.wide() - 40.0);
+        pen.write(pos2(mid.x, mid.y + 42.0), Align::Center, Role::Body, "GPL-3.0", pen.look.ink3, pen.wide() - 40.0);
     }
     super::about::draw(app, pen, cloth.bottom())
 }
@@ -363,7 +363,6 @@ fn licences(app: &mut App, pen: &mut Pen, id: Id, at: f32) -> f32 {
     let mut y = head(app, pen, id, at, tr!("phone-licenses"));
     let (x, w, look) = (pen.left + M, pen.wide() - 2.0 * M, pen.look.clone());
     for (title, text) in [
-        ("Umbra", tr!("phone-set-about-credits")),
         (tr!("recognize-song"), tr!("phone-lib-recognition-credit")),
         (tr!("settings-lyrics"), tr!("settings-about-lyrics-sources")),
         (tr!("settings-background"), tr!("settings-about-background-credit")),

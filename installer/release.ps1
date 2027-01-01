@@ -21,7 +21,7 @@ $pack = "$dist\portable"
 New-Item -ItemType Directory -Force $pack | Out-Null
 Copy-Item $Exe "$dist\Umbra-Setup-$version.exe" -Force
 Copy-Item $Exe "$pack\umbra-music.exe" -Force
-Copy-Item "$root\installer\portable.txt", "$root\README.md" $pack -Force
+Copy-Item "$root\installer\portable.txt", "$root\README.md", "$root\NOTICE.md" $pack -Force
 Copy-Item "$root\LICENSE" "$pack\LICENSE.txt" -Force
 $zip = "$dist\umbra-music-portable-$version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Confirm:$false }

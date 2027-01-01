@@ -191,7 +191,6 @@ mod tests {
         assert_eq!(parse("umbramusic://jam/ABC234"), Some(Link::Jam("ABC234".into())));
         assert_eq!(parse("join me: https://aerimusic.app/jam/?c=abc234."), Some(Link::Jam("ABC234".into())));
         assert_eq!(parse("umbra-music://jam/ABC234"), Some(Link::Jam("ABC234".into())));
-        assert_eq!(parse("https://grapedjuice.github.io/ytm-rs/jam/?c=abc234"), Some(Link::Jam("ABC234".into())));
     }
 
     #[test]

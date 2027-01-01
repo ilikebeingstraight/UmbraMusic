@@ -155,7 +155,7 @@ fn simple() -> Vec<Section> {
         ]),
         Section::new(Sub::About, Glyph(icon::DISC_3), tr!("settings-version", version = crate::update::build_version()), &[
             tr!("phone-licenses"), tr!("phone-source-code"), tr!("settings-fonts-and-icons"),
-            "GPL-3.0", "Aeri", "Enormeer", "Feather", "Braccato", "QuickJS", "OpenH264", "Kawarp", tr!("settings-about-lyrics-sources"),
+            "GPL-3.0", "Feather", "Braccato", "QuickJS", "OpenH264", "Kawarp", tr!("settings-about-lyrics-sources"),
             tr!("settings-about-background-credit"), tr!("phone-set-about-fonts"),
             tr!("phone-set-about-copy"), tr!("settings-updates"), tr!("settings-whats-new"), tr!("settings-check-now"),
         ]),
@@ -290,7 +290,7 @@ mod tests {
         assert_eq!(hits("language country"), [Sub::Language]);
         assert_eq!(hits("spotify"), [Sub::Accounts]);
         assert_eq!(hits("shadow"), [Sub::Widgets]);
-        for q in ["GPL", "Aeri", "Lucide", "Kawarp", "Enormeer"] {
+        for q in ["GPL", "Lucide", "Kawarp"] {
             assert_eq!(hits(q), [Sub::About]);
         }
         assert_eq!(hits("folder for each album"), [Sub::Downloads]);

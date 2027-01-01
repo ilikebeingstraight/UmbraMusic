@@ -329,7 +329,7 @@ impl<T: 'static> EventLoop<T> {
             }
         }
 
-        // ytm-rs: a paused activity that still has its window (picture-in-picture, the
+        // patched: a paused activity that still has its window (picture-in-picture, the
         // unfocused half of split screen) is on screen, and resizes and draws.
         let visible = self.running || self.android_app.native_window().is_some();
         if visible {
@@ -572,7 +572,7 @@ impl<T: 'static> EventLoop<T> {
 
         self.pending_redraw |= self.redraw_flag.get_and_reset();
 
-        // ytm-rs: the app's own events (a media button reaching eframe) are handled with no
+        // patched: the app's own events (a media button reaching eframe) are handled with no
         // window too, in the background; only redraws need one. Ignoring them left the app
         // deaf to the media controls once nothing kept a timer running (paused).
         let visible = self.running || self.android_app.native_window().is_some();
@@ -943,7 +943,7 @@ impl Window {
 
     pub fn set_ime_cursor_area(&self, _position: Position, _size: Size) {}
 
-    // ytm-rs: the app shows the soft keyboard itself, for a view of its own that takes the
+    // patched: the app shows the soft keyboard itself, for a view of its own that takes the
     // keyboard's text (NativeActivity's takes key presses only): see `text_begin` in
     // src/platform/mod.rs and TextInput.java.
     pub fn set_ime_allowed(&self, _allowed: bool) {}

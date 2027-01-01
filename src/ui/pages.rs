@@ -5287,7 +5287,7 @@ fn settings_about(app: &mut App, ui: &mut Ui) {
     });
 }
 
-/// The last thing on the page: the mark and wordmark on the fabric, and what Umbra is made from.
+/// The last thing on the page: the mark and wordmark on the fabric, and the licence, which opens the copyright notice.
 fn settings_sign_off(app: &mut App, ui: &mut Ui) {
     ui.add_space(40.0);
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), 236.0), Sense::hover());
@@ -5297,7 +5297,11 @@ fn settings_sign_off(app: &mut App, ui: &mut Ui) {
     let mark = Rect::from_center_size(pos2(x, rect.top() + 72.0), vec2(84.0, 84.0));
     icon_at(ui, crate::appicon::get(crate::appicon::CLASSIC), mark);
     super::reveal::wordmark(ui.painter(), pos2(x, rect.top() + 148.0), 148.0);
-    ui.painter().text(pos2(x, rect.top() + 196.0), Align2::CENTER_CENTER, "Based on Aeri by grapedjuice · GPL-3.0", theme::regular(13.0), Color32::from_rgb(0x9e, 0xa3, 0xb0));
+    let line = ui.painter().text(pos2(x, rect.top() + 196.0), Align2::CENTER_CENTER, "GPL-3.0 · Copyright", theme::regular(13.0), Color32::from_rgb(0x9e, 0xa3, 0xb0));
+    let notice = widgets::named(ui.interact(line.expand(6.0), ui.scope_id().with("notice"), Sense::click()), "GPL-3.0 · Copyright").on_hover_cursor(egui::CursorIcon::PointingHand);
+    if notice.clicked() {
+        ui.ctx().open_url(egui::OpenUrl::new_tab("https://github.com/ilikebeingstraight/UmbraMusic/blob/main/NOTICE.md"));
+    }
     // The mark plays the reveal again.
     let resp = widgets::named(ui.interact(mark, ui.scope_id().with("replay-reveal"), Sense::click()), "Umbra").on_hover_cursor(egui::CursorIcon::PointingHand);
     if resp.clicked() {

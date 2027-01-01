@@ -237,7 +237,7 @@ impl<T: WinitApp> WinitAppWrapper<T> {
                     }
                 } else {
                     log::trace!("No window found for {window_id:?}");
-                    // ytm-rs: Android, in the background: no window, but the logic runs.
+                    // patched: Android, in the background: no window, but the logic runs.
                     if cfg!(target_os = "android") {
                         headless = true;
                     }
@@ -387,7 +387,7 @@ impl<T: WinitApp> ApplicationHandler<UserEvent> for WinitAppWrapper<T> {
                             {
                                 when.max(Instant::now() + INVISIBLE_WINDOW_REPAINT_INTERVAL)
                             } else if cfg!(target_os = "android") && self.winit_app.window(window_id).is_none() {
-                                // ytm-rs: in the background the logic runs on a slow timer
+                                // patched: in the background the logic runs on a slow timer
                                 // (crate::ytm_android), not at the frame rate it asks for;
                                 // an event (a media button, the song ending) goes now.
                                 use std::sync::atomic::Ordering;

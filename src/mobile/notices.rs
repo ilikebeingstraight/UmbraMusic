@@ -3,6 +3,7 @@
 //! with the copyright lines from the Noto and Ubuntu font name tables.
 
 pub(super) const NOTICES: &[(&str, &str)] = &[
+    ("Umbra · Copyright", include_str!("../../NOTICE.md")),
     ("Umbra · GPL-3.0", include_str!("../../LICENSE")),
     ("Kawarp", KAWARP),
     ("Braccato", BRACCATO),

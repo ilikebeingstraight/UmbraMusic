@@ -407,7 +407,7 @@ where
     D: FnMut(&mut Data, &OutputCallbackInfo) + Send + 'static,
     E: FnMut(Error) + Send + 'static,
 {
-    // ytm-rs: Android's power-saving mode: its deep-buffer output, where the audio
+    // patched: Android's power-saving mode: its deep-buffer output, where the audio
     // hardware plays from a large buffer and the CPU sleeps between refills (cpal asks for
     // no mode, which gets the normal mixer path and far more wakeups). Usage and content
     // type are already media and music by default (setting them needs API 28).
